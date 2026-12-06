@@ -623,7 +623,10 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       const box = app.backupPrompt()
       await expect(box).toBeVisible({ timeout: 10_000 })
       await expect(box.getByText(exactly('backupPrompt.body'))).toBeVisible()
-      await expect(box.getByText(exactly('backupPrompt.homeScreenOther'))).toBeVisible()
+      // On Android the Home Screen line is the install hint's own text since
+      // 7 Dec (none on Samsung Internet, which can't install safely).
+      await expect(box.getByText(exactly('installPrompt.androidBody'))).toBeVisible()
+      await expect(box.getByText(exactly('backupPrompt.homeScreenOther'))).toHaveCount(0)
       // Never tapped: the suite never signs in.
       await expect(box.getByRole('button', { name: exactly('backupPrompt.signIn') })).toBeVisible()
       await box.getByRole('button', { name: exactly('backupPrompt.dismiss') }).click()
