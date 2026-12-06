@@ -3,27 +3,21 @@
 // the tab's history, which is what those do, and ParkProof gets the same
 // `popstate` a phone's back press gives it.
 //
-// What it should do (the plan's behaviours list, and the fix's design): the
-// phone's back does what the screen's own back button does, so from
-// Settings it lands on Home, from History on Home, from a record opened
-// from History on History, and only a back on Home leaves ParkProof (to
-// the page before it; in the installed app, the app closes).
+// What it should do (src/lib/back-nav.ts, live since the 7 Dec 2026 deploy):
+// the phone's back does what the screen's own Back does. It closes an open
+// sheet first, then goes up one screen, and only a back on Home leaves
+// ParkProof (to the page before it; in the installed app, the app closes).
+// A record goes back where it was opened from: History to History, Home's
+// card to Home, the "Currently parked" list to the list. A new screen opens
+// at its top, and back puts the screen below where the driver left it.
 //
-// KNOWN BUG on the live site (6 Dec 2026): ParkProof adds no history
-// entries of its own, so the phone's back from any screen leaves ParkProof
-// at once. A fix (branch fix/android-back-install) is being deployed. The
-// tests that check the fixed behaviour call test.fail() just before the
-// first back press: everything before it (opening ParkProof, saving a
-// record, reaching the screen) must still pass, and only the back press
-// is expected to fail. REMOVE EACH test.fail() LINE ONCE THE FIX IS LIVE:
-// a test that then passes is reported as "expected to fail, but passed".
-//
-// Left for a person: the real phone. page.goBack() moves to the previous
-// entry by its index, so it can't show Chrome skipping entries a page added
-// without a tap (Chrome's back-button intervention), nor the installed
-// app closing. The fix's device check (the field tester's Android phone)
-// covers those.
-import { test, expect } from '../support/test'
+// Left for a person (the plan's BK steps): the real phone. page.goBack()
+// moves to the previous entry by its index, so it can't show Chrome
+// skipping entries a page added without a tap (Chrome's back-button
+// intervention), Android's back swipe reaching the page as a cancelled
+// touch, nor the installed app closing.
+import type { Page } from '@playwright/test'
+import { test, expect, escapeRegExp, exactly, t } from '../support/test'
 import {
   ANOTHER_PAGE_TITLE,
   inParkProof,
@@ -31,20 +25,38 @@ import {
   openFromAnotherPage,
   phoneBack,
   quickNoSignRecord,
+  scrollToBottom,
   sessionHistory,
   settleHistory,
 } from '../support/area-fixes'
 
-/** Why the tests below are expected to fail today. Remove the test.fail() calls once the fix is live. */
-const KNOWN_BUG =
-  "Known bug on the live site (6 Dec 2026): the phone's back leaves ParkProof from every screen. Fix on branch fix/android-back-install. Remove this test.fail() once the fix is live."
+/** The window's scroll position, in px from the top. */
+function scrollY(page: Page): Promise<number> {
+  return page.evaluate(() => Math.round(window.scrollY))
+}
 
-test("[back] Settings: the phone's back lands on Home, and a back on Home then leaves ParkProof", async ({ app, page }) => {
+/** Back put the screen where the driver left it: within a few px (a font or an image can settle a pixel or two). */
+async function expectScrollNear(page: Page, y: number, what: string): Promise<void> {
+  await expect.poll(() => scrollY(page), { message: what, timeout: 5_000 }).toBeGreaterThanOrEqual(y - 4)
+  expect(await scrollY(page), what).toBeLessThanOrEqual(y + 4)
+}
+
+/** "Currently parked", the list behind Home's "+1 more" pill. */
+function activeListHeading(page: Page) {
+  return page.getByRole('heading', { name: exactly('active.allActiveHeader') })
+}
+
+/** A record's row on the "Currently parked" list ("Open parking record at ..."). */
+function activeListRows(page: Page) {
+  const prefix = t('active.listCardAria').split('{{')[0]
+  return page.getByRole('button', { name: new RegExp(`^\\s*${escapeRegExp(prefix)}`) })
+}
+
+test("[back][BK1] Settings: the phone's back lands on Home, and a back on Home then leaves ParkProof", async ({ app, page }) => {
   expect(await openFromAnotherPage(app)).toBe('welcome')
   await app.tap('home.settings')
   await expect(app.heading('prefs.header')).toBeVisible()
 
-  test.fail(true, KNOWN_BUG) // REMOVE once the back-button fix is live.
   await phoneBack(page)
   expect(inParkProof(page), `the phone's back from Settings stays in ParkProof (it went to ${page.url()})`).toBe(true)
   expect(await app.waitForHome(10_000)).toBe('welcome')
@@ -55,20 +67,19 @@ test("[back] Settings: the phone's back lands on Home, and a back on Home then l
   await expect(page).toHaveTitle(ANOTHER_PAGE_TITLE)
 })
 
-test("[back] History: the phone's back lands on Home", async ({ app, page }) => {
+test("[back][BK1] History: the phone's back lands on Home", async ({ app, page }) => {
   expect(await openFromAnotherPage(app)).toBe('welcome')
   await quickNoSignRecord(app)
   await app.openHistory()
   await expect(noSignHistoryRow(page)).toHaveCount(1)
 
-  test.fail(true, KNOWN_BUG) // REMOVE once the back-button fix is live.
   await phoneBack(page)
   expect(inParkProof(page), `the phone's back from History stays in ParkProof (it went to ${page.url()})`).toBe(true)
   expect(await app.waitForHome(10_000)).toBe('home')
   await expect(app.heading('history.header')).toHaveCount(0)
 })
 
-test("[back] a record opened from History: the phone's back lands on History, then Home, then leaves ParkProof", async ({
+test("[back][BK1] a record opened from History: the phone's back lands on History, then Home, then leaves ParkProof", async ({
   app,
   page,
 }) => {
@@ -77,8 +88,8 @@ test("[back] a record opened from History: the phone's back lands on History, th
   await app.openHistory()
   await noSignHistoryRow(page).first().click()
   await expect(app.heading('session.header')).toBeVisible()
+  await expect(app.backButton()).toHaveText(exactly('common.backToHistory'))
 
-  test.fail(true, KNOWN_BUG) // REMOVE once the back-button fix is live.
   await phoneBack(page)
   expect(inParkProof(page), `the phone's back from a record stays in ParkProof (it went to ${page.url()})`).toBe(true)
   await expect(app.heading('history.header')).toBeVisible({ timeout: 10_000 })
@@ -92,9 +103,8 @@ test("[back] a record opened from History: the phone's back lands on History, th
   await expect(page).toHaveTitle(ANOTHER_PAGE_TITLE)
 })
 
-// Not a known bug: today the phone's back leaves ParkProof from Home, and
-// it must still do so once the fix is live, also after the screen's own
-// back buttons were used (the fix must never trap the driver in ParkProof).
+// The phone's back must still leave ParkProof from Home, also after the
+// screens' own back buttons were used: the fix must never trap the driver.
 test("[back] Home: the phone's back leaves ParkProof, also after a screen's own back button brought the driver Home", async ({
   app,
   page,
@@ -113,4 +123,144 @@ test("[back] Home: the phone's back leaves ParkProof, also after a screen's own 
   await phoneBack(page)
   await expect(page).toHaveTitle(ANOTHER_PAGE_TITLE)
   expect(inParkProof(page)).toBe(false)
+})
+
+test("[back][BK5] a record opened from Home's card: its Back reads Home, and the phone's back and the Back both land on Home", async ({
+  app,
+  page,
+}) => {
+  expect(await openFromAnotherPage(app)).toBe('welcome')
+  await quickNoSignRecord(app)
+
+  await app.activeCard().first().click()
+  await expect(app.heading('session.header')).toBeVisible()
+  await expect(app.backButton()).toHaveText(exactly('common.backToHome'))
+  await phoneBack(page)
+  expect(inParkProof(page), `the phone's back from the card's record stays in ParkProof (it went to ${page.url()})`).toBe(true)
+  expect(await app.waitForHome(10_000)).toBe('home')
+  await expect(app.heading('session.header')).toHaveCount(0)
+
+  // The screen's own Back goes to the same place.
+  await app.activeCard().first().click()
+  await expect(app.heading('session.header')).toBeVisible()
+  await app.back()
+  expect(await app.waitForHome(10_000)).toBe('home')
+
+  // Home: the next back leaves ParkProof.
+  await phoneBack(page)
+  await expect(page).toHaveTitle(ANOTHER_PAGE_TITLE)
+})
+
+test("[back][BK5] a record opened from the Currently parked list goes back to the list, then Home, then leaves ParkProof", async ({
+  app,
+  page,
+}) => {
+  expect(await openFromAnotherPage(app)).toBe('welcome')
+  await quickNoSignRecord(app)
+  await quickNoSignRecord(app)
+
+  const pill = page.getByRole('button', { name: exactly('active.morePillAria', { count: 1 }) })
+  await pill.click()
+  await expect(activeListHeading(page)).toBeVisible()
+  await expect(app.backButton()).toHaveText(exactly('common.back'))
+  await expect(activeListRows(page)).toHaveCount(2)
+
+  await activeListRows(page).first().click()
+  await expect(app.heading('session.header')).toBeVisible()
+  await expect(app.backButton()).toHaveText(exactly('common.back'))
+
+  await phoneBack(page)
+  await expect(activeListHeading(page), 'the first back lands on the list').toBeVisible({ timeout: 10_000 })
+  await phoneBack(page)
+  expect(await app.waitForHome(10_000)).toBe('home')
+
+  // The screens' own Backs go to the same places.
+  await pill.click()
+  await expect(activeListHeading(page)).toBeVisible()
+  await activeListRows(page).first().click()
+  await expect(app.heading('session.header')).toBeVisible()
+  await app.back()
+  await expect(activeListHeading(page)).toBeVisible()
+  await app.back()
+  expect(await app.waitForHome(10_000)).toBe('home')
+
+  await phoneBack(page)
+  await expect(page).toHaveTitle(ANOTHER_PAGE_TITLE)
+})
+
+test('[back][BK4] Settings and Privacy open at their top, and back puts Settings and Home where they were left', async ({
+  app,
+  page,
+}) => {
+  expect(await openFromAnotherPage(app)).toBe('welcome')
+  // Home scrolled down to its Settings row (a tap that has to scroll first
+  // would move the page itself).
+  await scrollToBottom(page)
+  await app.button('home.settings').scrollIntoViewIfNeeded()
+  const homeY = await scrollY(page)
+  expect(homeY, 'Home is long enough to scroll on this phone').toBeGreaterThan(100)
+
+  await app.tap('home.settings')
+  await expect(app.heading('prefs.header')).toBeVisible()
+  expect(await scrollY(page), 'Settings opens at its top').toBeLessThanOrEqual(1)
+  await expect(app.backButton()).toBeInViewport()
+
+  await scrollToBottom(page)
+  await app.button('prefs.privacyCta').scrollIntoViewIfNeeded()
+  const settingsY = await scrollY(page)
+  expect(settingsY, 'Settings is long enough to scroll on this phone').toBeGreaterThan(100)
+  await app.tap('prefs.privacyCta')
+  await expect(app.heading('privacy.header')).toBeVisible()
+  expect(await scrollY(page), 'Privacy opens at its top').toBeLessThanOrEqual(1)
+  await expect(app.backButton()).toBeInViewport()
+
+  await phoneBack(page)
+  await expect(app.heading('prefs.header')).toBeVisible({ timeout: 10_000 })
+  await expectScrollNear(page, settingsY, 'back puts Settings where it was left')
+
+  await phoneBack(page)
+  expect(await app.waitForHome(10_000)).toBe('welcome')
+  await expectScrollNear(page, homeY, 'back puts Home where it was left')
+
+  // Settings opened again is a new visit: at its top.
+  await app.tap('home.settings')
+  await expect(app.heading('prefs.header')).toBeVisible()
+  expect(await scrollY(page), 'Settings opened again starts at its top').toBeLessThanOrEqual(1)
+})
+
+test("[back][BK3][BK6] back closes the record's sheets first: Share, then I've left as Cancel, and the record stays where it was", async ({
+  app,
+  page,
+}) => {
+  expect(await openFromAnotherPage(app)).toBe('welcome')
+  await quickNoSignRecord(app)
+  await app.activeCard().first().click()
+  await expect(app.heading('session.header')).toBeVisible()
+
+  // Share where the car is, then back: only the sheet closes, and the record doesn't move.
+  const share = app.button('share.action')
+  await share.scrollIntoViewIfNeeded()
+  const recordY = await scrollY(page)
+  await share.click()
+  const shareSheet = page.getByRole('dialog')
+  await expect(shareSheet).toHaveCount(1)
+  await phoneBack(page)
+  await expect(shareSheet, 'back closes the Share sheet').toHaveCount(0)
+  await expect(app.heading('session.header'), 'and leaves the record on screen').toBeVisible()
+  expect(inParkProof(page)).toBe(true)
+  await expectScrollNear(page, recordY, 'the record behind the sheet did not move')
+
+  // I've left, then back: the sheet closes as Cancel would. The record isn't ended.
+  await app.button('session.endSession').click()
+  const departure = page.getByRole('dialog')
+  await expect(departure.getByRole('button', { name: exactly('departure.confirm') })).toBeVisible()
+  await phoneBack(page)
+  await expect(departure, "back closes the I've left sheet").toHaveCount(0)
+  await expect(app.heading('session.header')).toBeVisible()
+  await expect(app.button('session.endSession'), "the record isn't ended: I've left is still offered").toBeVisible()
+
+  // The next back goes Home, where the car is still parked.
+  await phoneBack(page)
+  expect(await app.waitForHome(10_000)).toBe('home')
+  await expect(app.activeCard()).toHaveCount(1)
 })

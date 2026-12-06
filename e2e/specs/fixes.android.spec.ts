@@ -9,6 +9,9 @@
 //       the next visit only
 //   L6  once installed, Home offers no install card
 //   L6a the card's x removes it at once, and for good in that browser
+//   and, since 7 Dec 2026: the app icons Chrome needs before it offers
+//   (L3, BK10), and the menu hint only in browsers that make no offer of
+//   their own (BK9 Firefox and Edge, BK10 Chrome, BK14 Samsung Internet)
 //
 // Neither a new deploy nor a real install happens here. The new version is
 // simulated (the page's service worker registration reads as having one
@@ -27,6 +30,7 @@
 //   screen, ParkProof opening full screen with no address bar, and closing
 //   the Chrome tab.
 // - L7 and L10 to L17: they sign in, and the suite never does.
+import type { Page } from '@playwright/test'
 import { test, expect, exactly, DEVICES } from '../support/test'
 import {
   INSTALL_DISMISSED_KEY,
@@ -274,5 +278,159 @@ test.describe('at the computer', () => {
     expect(await app.waitForHome()).toBe('welcome')
     expect(await offerInstall(page)).toBe(true)
     await expectStaysAway(page, card.title, 'the closed card is not offered again in this browser')
+  })
+})
+
+// ─── The app icons and the install hint (7 Dec 2026) ───────────────────────
+//
+// Chrome makes its install offer only when the manifest has a real icon of
+// at least 144 px. From 10 Nov to 7 Dec every icon URL answered with the
+// app's index.html (the icons weren't in git, so the deploys shipped none),
+// and Chrome never offered: the missing Install card of 28 Nov. Chrome's
+// own install check can't run in the suite's Chromium, so this checks what
+// it needs: each icon a real PNG of the size the manifest says.
+
+/** Width and height from a PNG's header, or null when the bytes aren't a PNG. */
+function pngSize(body: Buffer): string | null {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  if (body.length < 24 || signature.some((v, i) => body[i] !== v)) return null
+  return `${body.readUInt32BE(16)}x${body.readUInt32BE(20)}`
+}
+
+test('[L3][BK10] every icon the manifest names is a real PNG of its size, one of them at least 144 px, and so is the Apple touch icon', async ({
+  app,
+  page,
+}) => {
+  expect(await app.open()).toBe('welcome')
+  const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href')
+  expect(manifestHref, 'the page links its manifest').toBeTruthy()
+  const manifestUrl = new URL(manifestHref ?? '', page.url()).toString()
+  const manifestResponse = await page.request.get(manifestUrl)
+  expect(manifestResponse.ok(), manifestUrl).toBe(true)
+  const manifest = (await manifestResponse.json()) as { icons?: Array<{ src: string; sizes: string; purpose?: string }> }
+  const icons = manifest.icons ?? []
+  expect(icons.length, 'the manifest lists icons').toBeGreaterThan(0)
+
+  for (const icon of icons) {
+    const url = new URL(icon.src, manifestUrl).toString()
+    const response = await page.request.get(url)
+    expect(response.status(), url).toBe(200)
+    expect(response.headers()['content-type'] ?? '', `${url} is an image, not a page`).toMatch(/^image\/png/)
+    expect(pngSize(await response.body()), `${url} is a PNG of the size the manifest says`).toBe(icon.sizes)
+  }
+  const usable = icons.filter((i) => !i.purpose || i.purpose.split(/\s+/).includes('any'))
+  expect(
+    usable.some((i) => Number.parseInt(i.sizes, 10) >= 144),
+    "an icon of 144 px or more for Chrome's install check",
+  ).toBe(true)
+
+  const touchHref = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
+  expect(touchHref, 'the page links an Apple touch icon').toBeTruthy()
+  const touchUrl = new URL(touchHref ?? '', page.url()).toString()
+  const touch = await page.request.get(touchUrl)
+  expect(touch.headers()['content-type'] ?? '', `${touchUrl} is an image`).toMatch(/^image\/png/)
+  expect(pngSize(await touch.body()), touchUrl).toBe('180x180')
+})
+
+/** The Android menu hint ("Install ParkProof", its body and Got it), shown when the browser makes no offer of its own. */
+function androidHint(page: Page) {
+  const body = page.getByText(exactly('installPrompt.androidBody'))
+  const gotIt = page.getByRole('button', { name: exactly('installPrompt.androidDismiss') })
+  return { body, gotIt }
+}
+
+/** What ParkProof stores once Got it was tapped on the Android menu hint (src/lib/install-offer.ts). */
+const ANDROID_HINT_DISMISSED_KEY = 'parkproof.android-install-hint-dismissed.v1'
+
+/** ParkProof waits this long after startup for the browser's own offer before it shows the hint (INSTALL_OFFER_WAIT_MS). */
+const HINT_WAIT_MS = 5_000
+
+test("[BK10] Chrome never gets the menu hint: no offer means no card and no hint, and Chrome's offer brings the card", async ({
+  app,
+  page,
+  context,
+}) => {
+  await takeOverInstallOffer(context)
+  expect(await app.open()).toBe('welcome')
+  await page.waitForTimeout(HINT_WAIT_MS + 3_000)
+  const hint = androidHint(page)
+  await expect(hint.body, 'no menu hint in Chrome').toHaveCount(0)
+  const card = installCard(page)
+  await expect(card.title, 'no card before Chrome offers').toHaveCount(0)
+
+  expect(await offerInstall(page)).toBe(true)
+  await expect(card.title).toBeVisible()
+  await expect(hint.body).toHaveCount(0)
+})
+
+test.describe('in Firefox for Android', () => {
+  // Firefox never fires beforeinstallprompt; its menu adds ParkProof to the home screen.
+  test.use({ userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0' })
+
+  test('[BK9] the menu hint shows about 5 s after startup, and Got it removes it for good in that browser', async ({
+    app,
+    page,
+    context,
+  }) => {
+    await takeOverInstallOffer(context)
+    const opened = Date.now()
+    expect(await app.open()).toBe('welcome')
+    const hint = androidHint(page)
+    await expect(hint.body).toBeVisible({ timeout: HINT_WAIT_MS + 10_000 })
+    expect(Date.now() - opened, 'not before the browser had its chance to offer').toBeGreaterThanOrEqual(HINT_WAIT_MS - 500)
+    await expect(page.getByText(exactly('installPrompt.androidTitle'))).toBeVisible()
+    await expect(installCard(page).title, 'no Install card: Firefox made no offer').toHaveCount(0)
+
+    await hint.gotIt.click()
+    await expect(hint.body).toHaveCount(0)
+    expect(await stored(page, ANDROID_HINT_DISMISSED_KEY)).toBe('1')
+
+    await page.reload()
+    expect(await app.waitForHome()).toBe('welcome')
+    await page.waitForTimeout(HINT_WAIT_MS + 3_000)
+    await expect(hint.body, 'Got it holds after a reload').toHaveCount(0)
+  })
+})
+
+test.describe('in Edge for Android', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36 EdgA/143.0.0.0',
+  })
+
+  test('[BK9] the menu hint shows when Edge makes no offer, and an offer that comes later replaces it with the card', async ({
+    app,
+    page,
+    context,
+  }) => {
+    await takeOverInstallOffer(context)
+    expect(await app.open()).toBe('welcome')
+    const hint = androidHint(page)
+    await expect(hint.body).toBeVisible({ timeout: HINT_WAIT_MS + 10_000 })
+
+    expect(await offerInstall(page)).toBe(true)
+    const card = installCard(page)
+    await expect(card.title).toBeVisible()
+    await expect(hint.body, 'a real offer replaces the hint').toHaveCount(0)
+  })
+})
+
+test.describe('in Samsung Internet', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/30.0 Chrome/143.0.0.0 Mobile Safari/537.36',
+  })
+
+  test('[BK14] no Install card and no menu hint, even when the browser offers (Play Protect blocks installs from it)', async ({
+    app,
+    page,
+    context,
+  }) => {
+    await takeOverInstallOffer(context)
+    expect(await app.open()).toBe('welcome')
+    expect(await offerInstall(page), 'ParkProof still catches the offer, so no browser banner either').toBe(true)
+    await page.waitForTimeout(HINT_WAIT_MS + 3_000)
+    await expect(installCard(page).title, 'no Install card').toHaveCount(0)
+    await expect(androidHint(page).body, 'no menu hint').toHaveCount(0)
   })
 })
