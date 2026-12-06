@@ -72,6 +72,13 @@ interface Props {
   session: ParkingSession
   onBack: () => void
   /**
+   * The Back's label, matching where it goes (App's backViewFor and
+   * backLabelFor): "← Home" from the Home card or a reminder tap, "← Back"
+   * from the active records list or a workday view. Default: "← Back to
+   * history".
+   */
+  backLabelKey?: 'common.backToHome' | 'common.back' | 'common.backToHistory'
+  /**
    * Called when the driver confirms Delete. App.handleDeleteRecord owns the
    * whole delete path (the record, its photos, the cloud copy, push and
    * in-tab reminders) and leaves this screen; this screen only asks.
@@ -106,6 +113,7 @@ function fmtLocal(iso: string, timeZone: string): string {
 export default function SessionDetail({
   session: initialSession,
   onBack,
+  backLabelKey = 'common.backToHistory',
   onDelete,
   onDraftAppeal,
   onEndSession,
@@ -367,7 +375,7 @@ export default function SessionDetail({
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>
-        {t('common.backToHistory')}
+        {t(backLabelKey)}
       </BackButton>
 
       <h2 className="font-display text-3xl font-extrabold tracking-tight text-paper-50 mb-1">

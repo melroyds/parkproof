@@ -3,7 +3,11 @@
 // The one-time backup prompt (build spec T2, item 12): after the first
 // signed photo, once, add to Home Screen or sign in to back up, with
 // Safari's 7-day reason. Never for a driver who is signed in or uses the
-// Home Screen app, never before a photo is signed, and never twice.
+// Home Screen app, never before a photo is signed, and never twice. It
+// counts as shown only once the driver closed it or acted on it (round 2,
+// M2). Rendered on its own here, with no system back running, it opens at
+// once; when it may open in the app is covered in lib/use-back-nav.test.tsx
+// and the app-back-nav tests.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
@@ -68,7 +72,7 @@ describe('shouldOfferBackup', () => {
 })
 
 describe('BackupPrompt', () => {
-  it('appears when the first photo gets signed, once, with the 7-day reason; Not now closes it for good', () => {
+  it('appears when the first photo gets signed, with the 7-day reason; it counts as shown only once Not now closes it', () => {
     saveSession(record())
     const onSignIn = vi.fn()
     const first = render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={onSignIn} />)
@@ -82,16 +86,57 @@ describe('BackupPrompt', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(screen.getByText(i18n.t('backupPrompt.title'))).toBeTruthy()
     expect(screen.getByText(/Safari can clear a site's data after 7 days without a visit/)).toBeTruthy()
-    expect(backupPromptShown()).toBe(true)
-    expect(localStorage.getItem(BACKUP_PROMPT_KEY)).toBe('1')
+    // On screen is not seen yet: only the driver's own close counts.
+    expect(backupPromptShown()).toBe(false)
 
     fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(backupPromptShown()).toBe(true)
+    expect(localStorage.getItem(BACKUP_PROMPT_KEY)).toBe('1')
     first.unmount()
 
     // Another screen, later: never again.
     render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={onSignIn} />)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+    ['Sign in to back up', () => fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.signIn') }))],
+    ['a tap outside, a second after it opened', () => fireEvent.mouseDown(screen.getByRole('dialog'))],
+  ])('%s closes it and counts it as shown', (_name, closeIt) => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    saveSession(record({ signature: LINK0 }))
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    now.mockReturnValue(1_000_000 + 1500)
+    closeIt()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(backupPromptShown()).toBe(true)
+  })
+
+  it('[R2-A58] a tap outside straight after it opened (meant for the screen below) closes it without counting it as shown', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    saveSession(record({ signature: LINK0 }))
+    const first = render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    now.mockReturnValue(1_000_000 + 100)
+    fireEvent.mouseDown(screen.getByRole('dialog'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(backupPromptShown()).toBe(false)
+    first.unmount()
+    // The next calm screen offers it again.
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('gone without the driver closing it (the screen changed under it): not counted as shown, so it comes back', () => {
+    saveSession(record({ signature: LINK0 }))
+    const first = render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    first.unmount()
+    expect(backupPromptShown()).toBe(false)
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
   it('"Sign in to back up" goes to sign-in; without sign-in set up, only the Home Screen advice shows', () => {
@@ -130,5 +175,56 @@ describe('BackupPrompt', () => {
     saveSession(record({ signature: LINK0 }))
     render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
     expect(screen.getByText(i18n.t('backupPrompt.homeScreenIos'))).toBeTruthy()
+  })
+
+  // The Home Screen line on Android (R2-A50, R2-A54): the install hint's own
+  // text, so Home never gives two instructions for one action; none where
+  // the install can't work.
+  const ANDROID_CHROME =
+    'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Mobile Safari/537.36'
+  const homeScreenLines = () =>
+    [
+      i18n.t('backupPrompt.homeScreenIos'),
+      i18n.t('backupPrompt.homeScreenOther'),
+      i18n.t('installPrompt.androidBody'),
+    ].filter((text) => screen.queryByText(text) !== null)
+
+  it.each([
+    ['Chrome on Android', ANDROID_CHROME],
+    ['Firefox on Android', 'Mozilla/5.0 (Android 16; Mobile; rv:155.0) Gecko/155.0 Firefox/155.0'],
+  ])('%s: the install hint\'s own instruction', (_name, ua) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua)
+    saveSession(record({ signature: LINK0 }))
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    expect(homeScreenLines()).toEqual([i18n.t('installPrompt.androidBody')])
+  })
+
+  it.each([
+    [
+      'Samsung Internet (Play Protect blocks the install)',
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/148.0.0.0 Mobile Safari/537.36',
+    ],
+    [
+      "an app's own browser (it can't install)",
+      'Mozilla/5.0 (Linux; Android 16; Pixel 7 Build/BP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/148.0.0.0 Mobile Safari/537.36',
+    ],
+  ])('%s: no Home Screen line; the body, Sign in and Not now stay', (_name, ua) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua)
+    saveSession(record({ signature: LINK0 }))
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(homeScreenLines()).toEqual([])
+    expect(screen.getByText(/Safari can clear a site's data after 7 days without a visit/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: i18n.t('backupPrompt.signIn') })).toBeTruthy()
+    expect(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') })).toBeTruthy()
+  })
+
+  it('on a desktop browser it keeps the general Home Screen line', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
+    )
+    saveSession(record({ signature: LINK0 }))
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
+    expect(homeScreenLines()).toEqual([i18n.t('backupPrompt.homeScreenOther')])
   })
 })

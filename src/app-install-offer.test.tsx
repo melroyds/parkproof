@@ -5,12 +5,18 @@
 // the bottom of every screen, they covered its bottom buttons (Translate,
 // Done) until closed. The Android offer still works when the browser's
 // prompt came before Home was on screen. Home mounts them again on every
-// return, so a close has to outlast the mount it happened in.
+// return, so a close has to outlast the mount it happened in. So does the
+// Android menu hint, shown in a browser that makes no offer of its own when
+// none came within a few seconds of startup
+// (src/components/android-install-hint.test.tsx has the rest of its rules).
+// Chrome's Home never shows it: no offer there means an incognito tab, whose
+// menu has no install item. Samsung Internet's Home shows neither: Play
+// Protect blocks the apps it installs (src/lib/install-offer.ts).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from './lib/i18n'
 import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
-import { listenForInstallOffer, resetInstallOfferForTests } from './lib/install-offer'
+import { INSTALL_OFFER_WAIT_MS, listenForInstallOffer, resetInstallOfferForTests } from './lib/install-offer'
 import { IOS_INSTALL_HINT_DISMISSED_KEY, resetIosInstallHintForTests } from './components/IosInstallHint'
 import type { ParkingSession } from './types'
 import App from './App'
@@ -54,6 +60,11 @@ vi.mock('./components/SignScanner', () => ({
 const ANON: AuthContextValue = { user: null, loading: false, configured: false, refresh: async () => {}, signOut: () => {} }
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+const ANDROID_CHROME =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+const ANDROID_FIREFOX = 'Mozilla/5.0 (Android 16; Mobile; rv:155.0) Gecko/155.0 Firefox/155.0'
+const ANDROID_SAMSUNG =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/148.0.0.0 Mobile Safari/537.36'
 
 function renderApp() {
   return render(
@@ -207,5 +218,80 @@ describe('the iPhone Safari install hint', () => {
       renderApp()
       expect(screen.queryByText(i18n.t('installPrompt.iosTitle'))).toBeNull()
     })
+  })
+})
+
+describe('the Android menu hint', () => {
+  beforeEach(() => {
+    // The wait for the browser's offer starts with the listener, as in
+    // main.tsx: start it again on fake timers.
+    stop()
+    vi.useFakeTimers()
+    stop = listenForInstallOffer(window)
+    Object.defineProperty(navigator, 'userAgent', { value: ANDROID_FIREFOX, configurable: true })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  const hint = () => screen.queryByText(i18n.t('installPrompt.androidBody'))
+
+  it('is on Home, in its flow, and on no other screen', () => {
+    renderApp()
+    act(() => {
+      vi.advanceTimersByTime(INSTALL_OFFER_WAIT_MS)
+    })
+    expect(hint()).toBeTruthy()
+    expect(hint()!.closest('.fixed')).toBeNull()
+    expect(screen.queryByRole('button', { name: i18n.t('installPrompt.install') })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fake start scan' }))
+    expect(screen.getByText('Fake scanner')).toBeTruthy()
+    expect(hint()).toBeNull()
+  })
+
+  it('Got it keeps it closed when Home comes back', () => {
+    renderApp()
+    act(() => {
+      vi.advanceTimersByTime(INSTALL_OFFER_WAIT_MS)
+    })
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('installPrompt.androidDismiss') }))
+    expect(hint()).toBeNull()
+
+    cleanup()
+    renderApp()
+    expect(hint()).toBeNull()
+  })
+
+  it("Chrome's Home shows no hint when no offer came (an incognito tab, whose menu has no install item), and the Install card when one comes", () => {
+    Object.defineProperty(navigator, 'userAgent', { value: ANDROID_CHROME, configurable: true })
+    renderApp()
+    act(() => {
+      vi.advanceTimersByTime(INSTALL_OFFER_WAIT_MS * 4)
+    })
+    expect(hint()).toBeNull()
+    expect(screen.queryByText(i18n.t('installPrompt.androidTitle'))).toBeNull()
+    // The Home that would show it is on screen.
+    expect(screen.getByRole('button', { name: 'Fake start scan' })).toBeTruthy()
+    offerAndroidInstall()
+    expect(screen.getByRole('button', { name: i18n.t('installPrompt.install') })).toBeTruthy()
+    expect(hint()).toBeNull()
+  })
+
+  it("Samsung Internet's Home shows neither the hint nor the Install card, even when it offers", () => {
+    Object.defineProperty(navigator, 'userAgent', { value: ANDROID_SAMSUNG, configurable: true })
+    renderApp()
+    act(() => {
+      vi.advanceTimersByTime(INSTALL_OFFER_WAIT_MS)
+    })
+    expect(hint()).toBeNull()
+    offerAndroidInstall()
+    expect(screen.queryByText(i18n.t('installPrompt.available'))).toBeNull()
+    expect(screen.queryByRole('button', { name: i18n.t('installPrompt.install') })).toBeNull()
+    expect(screen.queryByText(i18n.t('installPrompt.androidTitle'))).toBeNull()
+    // The Home that shows them is on screen.
+    expect(screen.getByRole('button', { name: 'Fake start scan' })).toBeTruthy()
   })
 })

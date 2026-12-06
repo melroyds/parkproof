@@ -140,6 +140,35 @@ describe('the empty note line', () => {
   })
 })
 
+describe('[M5] the Back says where it goes', () => {
+  it('"← Back to history" without a label of its own', () => {
+    renderDetail(makeSession())
+    expect(screen.getByRole('button', { name: i18n.t('common.backToHistory') })).toBeTruthy()
+  })
+
+  it.each(['common.backToHome', 'common.back', 'common.backToHistory'] as const)('backLabelKey %s is the label, and its tap is onBack', (key) => {
+    const session = makeSession()
+    saveSession(session)
+    let backs = 0
+    render(
+      withAuth(
+        <SessionDetail
+          session={session}
+          onBack={() => backs++}
+          backLabelKey={key}
+          onDelete={() => {}}
+          onDraftAppeal={() => {}}
+          onEndSession={() => {}}
+        />,
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: i18n.t(key) }))
+    expect(backs).toBe(1)
+    const others = (['common.backToHome', 'common.back', 'common.backToHistory'] as const).filter((k) => k !== key)
+    for (const other of others) expect(screen.queryByRole('button', { name: i18n.t(other) })).toBeNull()
+  })
+})
+
 describe('destructive actions on the vault', () => {
   it('Delete record uses the danger style, not the old accent text', () => {
     renderDetail(makeSession())

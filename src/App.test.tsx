@@ -1200,8 +1200,15 @@ describe('The one-time backup prompt (T2)', () => {
     })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     expect(screen.queryByText(i18n.t('backupPrompt.title'))).toBeNull()
-    // Closing the sheet lets the prompt show.
+    // Escape closes the sheet only. It is no tap, so the prompt keeps
+    // waiting (it opens only where it can have its own back step).
     fireEvent.keyDown(window, { key: 'Escape' })
+    await act(async () => {})
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(i18n.t('backupPrompt.title'))).toBeNull()
+    // The next screen the driver reaches with a tap shows it: the record's
+    // Back (a reminder tap's record goes back Home).
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common.backToHome') }))
     expect(await screen.findByText(i18n.t('backupPrompt.title'))).toBeTruthy()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
   })

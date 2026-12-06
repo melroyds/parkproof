@@ -36,10 +36,13 @@ export default function NoReadableSign({ result, signPhoto, onRetake, onLogWitho
   // The model's notes on what the photo shows instead (its own words).
   const notes = signIssuesOf(result)
   // Focus the heading on this route-like change so a screen reader reads the
-  // outcome first, as the result screen does with its verdict.
+  // outcome first, as the result screen does with its verdict. Without
+  // scrolling: App's scroll memory owns where the page is
+  // (lib/use-screen-scroll.ts), and Cancel from the logger puts this screen
+  // back where the driver left it.
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    headingRef.current?.focus()
+    headingRef.current?.focus({ preventScroll: true })
   }, [])
 
   return (

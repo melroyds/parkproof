@@ -1055,7 +1055,10 @@
     "installing": "正在安装…",
     "iosTitle": "在 iPhone 上安装 ParkProof",
     "iosBody": "点击分享按钮，然后选择\"添加到主屏幕\"。它会全屏打开，而且你在那里保存的记录即使没有网络也能打开。已经在 Safari 中保存的记录仍留在 Safari 中。",
-    "iosDismiss": "知道了"
+    "iosDismiss": "知道了",
+    "androidTitle": "安装 ParkProof",
+    "androidBody": "打开浏览器菜单（通常是三个点），然后点击用于安装 ParkProof 或将其添加到主屏幕的选项。有些浏览器把它放在“更多”里。",
+    "androidDismiss": "知道了"
   },
   "verifier": {
     "link": {

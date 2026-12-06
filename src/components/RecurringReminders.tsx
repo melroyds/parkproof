@@ -8,6 +8,7 @@ import { useNow } from '../lib/use-now'
 import { useRecurringRules } from '../lib/use-recurring-rules'
 import { recurringAlertReach } from '../lib/recurring-push'
 import { useRecurringPushRevision } from '../lib/use-recurring-push'
+import { useBackLayer } from '../lib/use-back-nav'
 import Icon from './Icon'
 import RecurringRuleEditor from './RecurringRuleEditor'
 import { ReminderHelp } from './ReminderStatus'
@@ -47,6 +48,9 @@ export default function RecurringReminders({ onBack }: Props) {
   useEffect(() => {
     titleRef.current?.focus()
   }, [mode.name])
+  // For system back too (lib/back-nav.ts): the editor is a step of its own,
+  // and a press goes back to the list without saving, as its Back does.
+  useBackLayer(mode.name === 'edit', () => setMode({ name: 'list' }))
 
   const addCalendar = async (rule: RecurringRule) => {
     try {

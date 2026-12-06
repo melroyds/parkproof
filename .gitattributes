@@ -8,3 +8,6 @@
 # fail to parse them.
 *.mjs text eol=lf
 *.sh text eol=lf
+# Images and icons are bytes, never text: no line-ending rewrite, no diff.
+*.png binary
+*.ico binary

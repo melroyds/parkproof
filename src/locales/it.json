@@ -1055,7 +1055,10 @@
     "installing": "Installazione…",
     "iosTitle": "Installa ParkProof sul tuo iPhone",
     "iosBody": "Tocca il pulsante Condividi, poi scegli \"Aggiungi alla schermata Home\". Si apre a tutto schermo e i record che salvi lì si aprono anche senza connessione. I record già salvati in Safari restano in Safari.",
-    "iosDismiss": "Ho capito"
+    "iosDismiss": "Ho capito",
+    "androidTitle": "Installa ParkProof",
+    "androidBody": "Apri il menu del browser (di solito i tre puntini), poi tocca l'opzione per installare ParkProof o aggiungerlo alla schermata Home. In alcuni browser si trova in \"Altro\".",
+    "androidDismiss": "Ho capito"
   },
   "verifier": {
     "link": {

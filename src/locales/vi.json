@@ -1055,7 +1055,10 @@
     "installing": "Đang cài…",
     "iosTitle": "Cài ParkProof trên iPhone của bạn",
     "iosBody": "Nhấn nút Chia sẻ, rồi chọn 'Thêm vào Màn hình chính'. Ứng dụng mở toàn màn hình, và các bản ghi bạn lưu ở đó vẫn mở được kể cả khi không có kết nối. Các bản ghi đã lưu trong Safari vẫn ở trong Safari.",
-    "iosDismiss": "Đã hiểu"
+    "iosDismiss": "Đã hiểu",
+    "androidTitle": "Cài đặt ParkProof",
+    "androidBody": "Mở menu của trình duyệt (thường là biểu tượng ba chấm), rồi nhấn vào tùy chọn để cài đặt ParkProof hoặc thêm ParkProof vào Màn hình chính. Ở một số trình duyệt, tùy chọn này nằm trong mục 'Thêm'.",
+    "androidDismiss": "Đã hiểu"
   },
   "verifier": {
     "link": {

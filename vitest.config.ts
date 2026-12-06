@@ -19,6 +19,13 @@ import react from '@vitejs/plugin-react'
  * Vitest picks the env per-test-file based on a `// @vitest-environment`
  * comment at the top, or falls back to the global default below.
  */
+// Node 25 and later have their own localStorage on globalThis, which reads
+// as undefined unless Node is given --localstorage-file. It hides happy-dom's
+// localStorage, so every test that touches storage fails. The test workers
+// switch Node's off. Node 24 and earlier (CI runs 22) have it off already and
+// get no flag.
+const nodeMajor = Number(process.versions.node.split('.')[0])
+
 export default defineConfig({
   plugins: [react()],
   test: {
@@ -26,6 +33,7 @@ export default defineConfig({
     // an in-file directive when they don't need a DOM at all.
     environment: 'happy-dom',
     globals: true,
+    execArgv: nodeMajor >= 25 ? ['--no-experimental-webstorage'] : [],
     // Co-located *.test.ts files next to source — Vite/Vitest convention.
     // Tests in /lambda are also picked up so the Lambda's refresh-mode
     // logic gets the same exercise.

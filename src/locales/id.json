@@ -1055,7 +1055,10 @@
     "installing": "Memasang…",
     "iosTitle": "Pasang ParkProof di iPhone-mu",
     "iosBody": "Ketuk tombol Bagikan, lalu pilih 'Tambah ke Layar Utama'. Aplikasinya terbuka layar penuh, dan catatan yang kamu simpan di sana tetap bisa dibuka tanpa koneksi. Catatan yang sudah tersimpan di Safari tetap di Safari.",
-    "iosDismiss": "Mengerti"
+    "iosDismiss": "Mengerti",
+    "androidTitle": "Pasang ParkProof",
+    "androidBody": "Buka menu browsermu (biasanya ikon titik tiga), lalu ketuk opsi untuk memasang ParkProof atau menambahkannya ke Layar Utama. Di beberapa browser, opsi ini ada di 'Lebih banyak'.",
+    "androidDismiss": "Mengerti"
   },
   "verifier": {
     "link": {

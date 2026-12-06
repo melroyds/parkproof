@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react'
+import { useScreenBack } from '../../lib/use-back-nav'
 
 /**
  * The canonical "← Back" link, hand-written 15+ times and previously
  * inconsistent on its touch target. Bakes in the 44px minimum hit area.
  * The label (← Back / ← Home / etc.) is the children; the destination is
  * the onClick.
+ *
+ * It is also the system back (the Android back key and gesture, the
+ * browser's back button, the iPhone swipe, see lib/back-nav.ts): while it
+ * is mounted, a back press runs its onClick, and nothing while it is
+ * disabled. The newest mounted one wins, so render it only as a screen's
+ * own Back, never as some other action that happens to say Back.
  *
  * Every back button sits straight on the dark vault (brand-800 #073B25),
  * so the colour is fixed here: sage #A9CFBE (7.4:1 on the vault), paper-50
@@ -25,6 +32,7 @@ interface Props {
 }
 
 export default function BackButton({ onClick, children, className = '', disabled = false }: Props) {
+  useScreenBack(onClick, disabled)
   return (
     <button
       onClick={onClick}

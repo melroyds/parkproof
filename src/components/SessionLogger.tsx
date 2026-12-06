@@ -29,6 +29,7 @@ import {
 import { discardUnreferencedPhotos } from '../lib/record-photos'
 import { DRIVER_NAME_MAX, defaultDriverName, driverBadgeText, savedDriverName } from '../lib/driver-name'
 import { usePhotoSlots } from '../lib/use-photo-slots'
+import { isTypingTarget } from '../lib/typing-target'
 import { useNow } from '../lib/use-now'
 import { loadSessions } from '../lib/storage'
 import { isWorkdayEnabled } from '../lib/features'
@@ -134,17 +135,6 @@ type CarWriteResult = PhotoRef | 'inRecord' | null
  * the workday stops. Other records save at once, as before.
  */
 export const WORKDAY_PLACE_WAIT_MS = 5_000
-
-/** Input types that take typing: focus is never pulled away from one. */
-const NON_TYPING_INPUTS = new Set(['radio', 'checkbox', 'button', 'submit', 'reset', 'file', 'image', 'range', 'color'])
-
-/** Whether the driver is typing in this element (a text field, a text area, an editable region). */
-function isTypingTarget(el: Element | null): boolean {
-  if (!el) return false
-  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true
-  if (el instanceof HTMLInputElement) return !NON_TYPING_INPUTS.has(el.type)
-  return el instanceof HTMLElement && el.isContentEditable
-}
 
 type GpsState =
   | { status: 'idle' }
