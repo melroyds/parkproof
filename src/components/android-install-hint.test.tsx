@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
 //
-// The Android menu hint on Home (InstallPromptBanner). When an Android
-// browser gives no install offer (Chrome holds `beforeinstallprompt` back
-// until it judges the site used enough), a card points at the browser's
-// menu a few seconds after startup. The browser's own offer wins: one that
-// comes within the wait shows instead, and one that comes later replaces
-// the hint, so the two never show together. Never on an iPhone (the iPhone
-// hint covers it), on a desktop, in the installed app, after Got it, or
-// after an offer this visit. The wait runs on fake timers, started before
-// each listenForInstallOffer, as main.tsx starts it before the first render.
+// The Android menu hint on Home (InstallPromptBanner). In an Android
+// browser that makes no install offer of its own (Firefox never fires
+// `beforeinstallprompt`, and Edge, Opera and DuckDuckGo are reported not
+// to), a card points at the browser's menu a few seconds after startup.
+// The browser's own offer wins: one that comes within the wait shows
+// instead, and one that comes later replaces the hint, so the two never
+// show together. Never in Chrome (it offers on a first visit, so no offer
+// there means an incognito tab, whose menu has no install item), on Samsung
+// Internet (no offer either: Play Protect blocks the apps it installs), on
+// an iPhone (the iPhone hint covers it), on a desktop, in an app's own
+// browser, in the installed app, after Got it, or after an offer this
+// visit. The wait runs on fake timers, started before each
+// listenForInstallOffer, as main.tsx starts it before the first render.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
@@ -22,6 +26,16 @@ import InstallPromptBanner from './InstallPromptBanner'
 
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+const ANDROID_FIREFOX = 'Mozilla/5.0 (Android 16; Mobile; rv:155.0) Gecko/155.0 Firefox/155.0'
+const ANDROID_EDGE = `${ANDROID_CHROME} EdgA/131.0.0.0`
+const ANDROID_OPERA = `${ANDROID_CHROME} OPR/86.0.0.0`
+const ANDROID_DUCKDUCKGO =
+  'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile DuckDuckGo/5 Safari/537.36'
+const ANDROID_SAMSUNG =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/148.0.0.0 Mobile Safari/537.36'
+/** An app's own browser (here Facebook's): an Android WebView. */
+const ANDROID_IN_APP =
+  'Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.40.109;]'
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
 const DESKTOP_CHROME =
@@ -72,7 +86,8 @@ beforeEach(() => {
   resetInstallOfferForTests()
   vi.useFakeTimers()
   stop = listenForInstallOffer(window)
-  useUserAgent(ANDROID_CHROME)
+  // Edge: it can show the hint, and (being Chromium) could still offer.
+  useUserAgent(ANDROID_EDGE)
 })
 
 afterEach(() => {
@@ -138,6 +153,31 @@ describe('the Android menu hint', () => {
   })
 
   it.each([
+    ['Firefox, which never offers', ANDROID_FIREFOX],
+    ['Edge', ANDROID_EDGE],
+    ['Opera', ANDROID_OPERA],
+    ['DuckDuckGo', ANDROID_DUCKDUCKGO],
+  ])('shows in %s when no offer came, with the same body for every browser', (_, ua) => {
+    useUserAgent(ua)
+    render(<InstallPromptBanner />)
+    wait(INSTALL_OFFER_WAIT_MS)
+    expect(hint()).toBeTruthy()
+    expect(screen.getByText(i18n.t('installPrompt.androidTitle'))).toBeTruthy()
+  })
+
+  it('Chrome: nothing when no offer came (an incognito tab, whose menu has no install item), and the Install card when one comes', () => {
+    useUserAgent(ANDROID_CHROME)
+    const { container } = render(<InstallPromptBanner />)
+    wait(INSTALL_OFFER_WAIT_MS * 4)
+    expect(container.innerHTML).toBe('')
+    offerInstall()
+    expect(installButton()).toBeTruthy()
+    expect(hint()).toBeNull()
+  })
+
+  it.each([
+    ['Samsung Internet, whose installs Play Protect blocks', ANDROID_SAMSUNG],
+    ["an app's own browser, which can't install", ANDROID_IN_APP],
     ['an iPhone (its own hint covers it)', IPHONE_SAFARI],
     ['a desktop browser', DESKTOP_CHROME],
   ])('never shows on %s', (_, ua) => {
@@ -145,6 +185,20 @@ describe('the Android menu hint', () => {
     const { container } = render(<InstallPromptBanner />)
     wait(INSTALL_OFFER_WAIT_MS)
     expect(container.innerHTML).toBe('')
+  })
+
+  it('Samsung Internet: nothing after the wait, and nothing when it offers either', () => {
+    useUserAgent(ANDROID_SAMSUNG)
+    const { container } = render(<InstallPromptBanner />)
+    wait(1000)
+    offerInstall()
+    expect(container.innerHTML).toBe('')
+    wait(INSTALL_OFFER_WAIT_MS)
+    expect(container.innerHTML).toBe('')
+    // An offer after the wait: still nothing.
+    offerInstall()
+    expect(container.innerHTML).toBe('')
+    expect(installButton()).toBeNull()
   })
 
   it('never shows in the installed app', () => {

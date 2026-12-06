@@ -17,24 +17,38 @@
  * ADDITIONS (new keys):
  *   - `installPrompt.androidTitle`, `installPrompt.androidBody` and
  *     `installPrompt.androidDismiss`: the hint on Home
- *     (InstallPromptBanner.tsx, AndroidInstallHint) for an Android browser
- *     tab that got no `beforeinstallprompt` within a few seconds of
- *     startup (src/lib/install-offer.ts, androidInstallHintAvailable).
- *     Chrome holds that event back until it judges the site used enough,
- *     so a first visit usually gets none, and Firefox never fires it, but
- *     the browser's menu installs ParkProof all the same. Got it closes the
- *     hint for good on this browser. It looks like the iPhone hint
+ *     (InstallPromptBanner.tsx, AndroidInstallHint) for a tab of an Android
+ *     browser that makes no install offer of its own (Firefox, Edge, Opera
+ *     and DuckDuckGo: isMenuInstallBrowser in src/lib/platform.ts) when no
+ *     `beforeinstallprompt` came within a few seconds of startup
+ *     (src/lib/install-offer.ts, androidInstallHintAvailable). Chrome fires
+ *     that event on a first visit (it stopped waiting for the site to be
+ *     used enough in Chrome 131), so Chrome never shows the hint: a Chrome
+ *     tab with no offer is an incognito tab, whose menu has no install
+ *     item, or ParkProof is installed already. Samsung Internet never shows
+ *     it: Play Protect blocks the apps it installs on Android 14 and later
+ *     (install-offer.ts says more). Got it closes the hint for good on
+ *     this browser. It looks like the iPhone hint
  *     (installPrompt.iosTitle, iosBody, iosDismiss), and its title says
  *     what installPrompt.available says in each locale (el takes the
- *     iPhone title's imperative, as the hint's heading).
- * The body names the browser's two menu items exactly as
- * `backupPrompt.homeScreenOther` already does in each locale (MENU_ITEMS
- * below, checked against both), so the two never disagree. The terms follow
- * each locale's existing install, menu and Home screen strings
- * (installPrompt.*, backupPrompt.homeScreenOther), in the register the i18n
- * rules set (CLAUDE.md): el εσύ, id kamu, zh-CN 你, gender-neutral hi and pa.
- * The hi and pa Got it is "OK" (ठीक है, ਠੀਕ ਹੈ): the iPhone hint's समझ गया
- * and ਸਮਝ ਗਿਆ are masculine.
+ *     iPhone title's imperative, as the hint's heading). The backup prompt
+ *     (BackupPrompt.tsx) shows the same body as its Home screen line on
+ *     Android, so the body has to read on its own there too.
+ * The body names no browser and no install item. Each browser calls its
+ * item something different and renames it now and then, so the body says
+ * what to look for instead (the option to install ParkProof or add it to
+ * the home screen). Its last sentence is for Firefox, which keeps that
+ * option under More: the word is Firefox's own label in each locale
+ * (`browser_menu_more_settings` in mozilla-l10n/android-l10n): 更多, Thêm,
+ * Lebih banyak, 더보기, Altro, Περισσότερα. hi and pa say 'More' in English,
+ * as their other strings give browser menu labels in English. (The body
+ * used to name Chrome's two old items, as `backupPrompt.homeScreenOther`
+ * still does, with a check that the two agreed. The check went with the
+ * names.) The terms follow each locale's existing install and Home screen
+ * strings (installPrompt.*, backupPrompt.*), in the register the i18n rules
+ * set (CLAUDE.md): el εσύ, id kamu, zh-CN 你, gender-neutral hi and pa. The
+ * hi and pa Got it is "OK" (ठीक है, ਠੀਕ ਹੈ): the iPhone hint's समझ गया and
+ * ਸਮਝ ਗਿਆ are masculine.
  *
  * Writes nothing (exit 1) when:
  *   - an addition has no text for one of the 9 locales;
@@ -43,9 +57,7 @@
  *     <tags>, plural pairs);
  *   - its text has an em-dash or a symbol, or the en text says "session",
  *     uses banned wording or says "ticket" alone;
- *   - a title doesn't say ParkProof, or a locale's body or its
- *     `backupPrompt.homeScreenOther` doesn't name both of that locale's
- *     MENU_ITEMS;
+ *   - a title or a body doesn't say ParkProof, or a body names a browser;
  *   - a copy-pass or T10 review file writes any of its keys (running that
  *     pass again would overwrite it).
  *
@@ -93,15 +105,15 @@ export const ADDITIONS = {
     pa: 'ParkProof ਇੰਸਟਾਲ ਕਰੋ',
   },
   'installPrompt.androidBody': {
-    en: "Open your browser's menu (the three dots), then tap Install app or Add to Home screen.",
-    'zh-CN': '打开浏览器菜单（三个点），然后点击“安装应用”或“添加到主屏幕”。',
-    vi: "Mở menu của trình duyệt (biểu tượng ba chấm), rồi nhấn 'Cài đặt ứng dụng' hoặc 'Thêm vào Màn hình chính'.",
-    id: "Buka menu browsermu (ikon titik tiga), lalu ketuk 'Instal aplikasi' atau 'Tambahkan ke Layar utama'.",
-    ko: "브라우저 메뉴(점 세 개 아이콘)를 연 다음 '앱 설치' 또는 '홈 화면에 추가'를 누르세요.",
-    it: 'Apri il menu del browser (i tre puntini), poi tocca "Installa app" o "Aggiungi a schermata Home".',
-    el: 'Άνοιξε το μενού του browser σου (το εικονίδιο με τις τρεις τελείες) και μετά πάτα «Εγκατάσταση εφαρμογής» ή «Προσθήκη στην αρχική οθόνη».',
-    hi: "अपने ब्राउज़र का मेन्यू खोलें (तीन बिंदुओं वाला आइकॉन), फिर 'Install app' या 'Add to Home screen' पर टैप करें।",
-    pa: "ਆਪਣੇ ਬ੍ਰਾਊਜ਼ਰ ਦਾ ਮੀਨੂ ਖੋਲ੍ਹੋ (ਤਿੰਨ ਬਿੰਦੀਆਂ ਵਾਲਾ ਆਈਕਨ), ਫਿਰ 'Install app' ਜਾਂ 'Add to Home screen' 'ਤੇ ਟੈਪ ਕਰੋ।",
+    en: "Open your browser's menu (usually the three dots), then tap the option to install ParkProof or add it to your home screen. In some browsers it's under More.",
+    'zh-CN': '打开浏览器菜单（通常是三个点），然后点击用于安装 ParkProof 或将其添加到主屏幕的选项。有些浏览器把它放在“更多”里。',
+    vi: "Mở menu của trình duyệt (thường là biểu tượng ba chấm), rồi nhấn vào tùy chọn để cài đặt ParkProof hoặc thêm ParkProof vào Màn hình chính. Ở một số trình duyệt, tùy chọn này nằm trong mục 'Thêm'.",
+    id: "Buka menu browsermu (biasanya ikon titik tiga), lalu ketuk opsi untuk memasang ParkProof atau menambahkannya ke Layar Utama. Di beberapa browser, opsi ini ada di 'Lebih banyak'.",
+    ko: "브라우저 메뉴(보통 점 세 개 아이콘)를 연 다음 ParkProof를 설치하거나 홈 화면에 추가하는 옵션을 누르세요. 일부 브라우저에서는 '더보기' 안에 있습니다.",
+    it: 'Apri il menu del browser (di solito i tre puntini), poi tocca l\'opzione per installare ParkProof o aggiungerlo alla schermata Home. In alcuni browser si trova in "Altro".',
+    el: 'Άνοιξε το μενού του browser σου (συνήθως το εικονίδιο με τις τρεις τελείες) και μετά πάτα την επιλογή για να εγκαταστήσεις το ParkProof ή να το προσθέσεις στην αρχική οθόνη. Σε κάποιους browser βρίσκεται στο «Περισσότερα».',
+    hi: "अपने ब्राउज़र का मेन्यू खोलें (आमतौर पर तीन बिंदुओं वाला आइकॉन), फिर ParkProof को इंस्टॉल करने या होम स्क्रीन पर जोड़ने वाले विकल्प पर टैप करें। कुछ ब्राउज़रों में यह 'More' में होता है।",
+    pa: "ਆਪਣੇ ਬ੍ਰਾਊਜ਼ਰ ਦਾ ਮੀਨੂ ਖੋਲ੍ਹੋ (ਆਮ ਤੌਰ 'ਤੇ ਤਿੰਨ ਬਿੰਦੀਆਂ ਵਾਲਾ ਆਈਕਨ), ਫਿਰ ParkProof ਨੂੰ ਇੰਸਟਾਲ ਕਰਨ ਜਾਂ ਹੋਮ ਸਕਰੀਨ 'ਤੇ ਜੋੜਨ ਵਾਲੇ ਵਿਕਲਪ 'ਤੇ ਟੈਪ ਕਰੋ। ਕੁਝ ਬ੍ਰਾਊਜ਼ਰਾਂ ਵਿੱਚ ਇਹ 'More' ਵਿੱਚ ਹੁੰਦਾ ਹੈ।",
   },
   'installPrompt.androidDismiss': {
     en: 'Got it',
@@ -129,26 +141,14 @@ export const REMOVED = []
 /** Every key this script owns, added or rewritten. */
 const OWNED = { ...ADDITIONS, ...REWRITES }
 
-/**
- * The browser's two menu items in each locale (Chrome's Install app and Add
- * to Home screen), as `backupPrompt.homeScreenOther` names them. The body
- * must name both, and so must that key, so a later change to one shows up
- * here before the two disagree.
- */
-export const MENU_ITEMS = {
-  en: ['Install app', 'Add to Home screen'],
-  'zh-CN': ['安装应用', '添加到主屏幕'],
-  vi: ['Cài đặt ứng dụng', 'Thêm vào Màn hình chính'],
-  id: ['Instal aplikasi', 'Tambahkan ke Layar utama'],
-  ko: ['앱 설치', '홈 화면에 추가'],
-  it: ['Installa app', 'Aggiungi a schermata Home'],
-  el: ['Εγκατάσταση εφαρμογής', 'Προσθήκη στην αρχική οθόνη'],
-  hi: ['Install app', 'Add to Home screen'],
-  pa: ['Install app', 'Add to Home screen'],
-}
 const BODY = 'installPrompt.androidBody'
 const TITLE = 'installPrompt.androidTitle'
-const MENU_KEY = 'backupPrompt.homeScreenOther'
+
+/**
+ * A browser's name, which the body must not say: it is for every Android
+ * browser that makes no offer, and Samsung Internet never shows it.
+ */
+export const BROWSER_NAME = /\b(Chrome|Firefox|Samsung|Edge|Opera)\b/
 
 // ── helpers ─────────────────────────────────────────────────────────────
 function fail(msg) {
@@ -236,19 +236,11 @@ function validate(all) {
         problems.push(`${locale}: ${k} must use {{count}} (its _one form also covers 0)`)
       }
     }
-    // The hint and the backup prompt name the browser's menu items alike.
-    const items = MENU_ITEMS[locale]
-    if (!Array.isArray(items) || items.length !== 2) {
-      problems.push(`${locale}: no MENU_ITEMS`)
-    } else {
-      for (const item of items) {
-        if (!String(flat[BODY] ?? '').includes(item)) problems.push(`${locale}: ${BODY} doesn't name "${item}"`)
-        if (!String(flat[MENU_KEY] ?? '').includes(item)) {
-          problems.push(`${locale}: ${MENU_KEY} doesn't name "${item}" any more: change MENU_ITEMS and ${BODY} with it`)
-        }
-      }
-    }
     if (!String(flat[TITLE] ?? '').includes('ParkProof')) problems.push(`${locale}: ${TITLE} doesn't say ParkProof`)
+    // The body says what to install, and names no browser (it is generic).
+    const body = String(flat[BODY] ?? '')
+    if (!body.includes('ParkProof')) problems.push(`${locale}: ${BODY} doesn't say ParkProof`)
+    if (BROWSER_NAME.test(body)) problems.push(`${locale}: ${BODY} names a browser ("${body.match(BROWSER_NAME)[0]}")`)
   }
   for (const [path, byLocale] of Object.entries(OWNED)) {
     if (typeof byLocale.en !== 'string') problems.push(`${path} has no en text`)

@@ -13,15 +13,17 @@ import {
 const GLASS = { background: 'rgba(255,255,255,0.055)' }
 
 /**
- * "Install ParkProof" on Android Chrome, Edge and Samsung Internet: the
- * browser's own install dialog behind a clearly branded offer
- * (src/lib/install-offer.ts catches the browser's event from startup).
+ * "Install ParkProof" on Android browsers that offer it (Chrome; never
+ * Samsung Internet, see src/lib/install-offer.ts): the browser's own install
+ * dialog behind a clearly branded offer (install-offer.ts catches the
+ * browser's event from startup).
  *
- * When an Android browser gives no offer (Chrome holds it back until it
- * judges the site used enough, Firefox never gives one), a hint that points
- * at the browser's menu takes its place, a few seconds after startup
- * (AndroidInstallHint). The two never show together: an offer that comes
- * later replaces the hint.
+ * In an Android browser that makes no offer of its own but has the item in
+ * its menu (Firefox, Edge, Opera, DuckDuckGo), a hint that points at the
+ * menu takes its place when no offer has come within a few seconds of
+ * startup (AndroidInstallHint). Never in Chrome, where no offer means an
+ * incognito tab with no such item, or ParkProof installed already. The
+ * two never show together: an offer that comes later replaces the hint.
  *
  * Home renders it in its own flow, under the menu. It used to float over
  * every screen, fixed to the bottom, where it covered each screen's bottom
@@ -75,10 +77,11 @@ export default function InstallPromptBanner() {
 }
 
 /**
- * The Android hint when the browser gives no offer: its menu (the three
- * dots) has Install app or Add to Home screen. Got it closes it for good on
- * this browser (dismissAndroidInstallHint). Styled as the iPhone hint
- * (IosInstallHint), with the same card and 44 px button.
+ * The Android hint when the browser gives no offer: it points at the
+ * browser's menu (usually the three dots) without naming its item, since
+ * each browser's is different and they get renamed. Got it closes it for
+ * good on this browser (dismissAndroidInstallHint). Styled as the iPhone
+ * hint (IosInstallHint), with the same card and 44 px button.
  */
 function AndroidInstallHint() {
   const { t } = useTranslation()

@@ -1,22 +1,40 @@
-// "Install ParkProof" on Android Chrome, Edge and Samsung Internet
-// (InstallPromptBanner, on Home). Those browsers fire `beforeinstallprompt`
-// once the page meets their install criteria, which can happen before Home
-// is on screen (a reminder tap opens a record, a scan is in progress). So
-// the event is caught here from startup (main.tsx) and kept until Home
-// offers it. Catching it (preventDefault) also stops the browser's own
-// mini-infobar; the browser menu's Install app stays.
+// "Install ParkProof" on Android (InstallPromptBanner, on Home), from the
+// browser's own `beforeinstallprompt`. Chrome fires it once the page passes
+// its install checks, a first visit included (Chrome 131 stopped waiting for
+// the site to be used enough first). It can come before Home is on screen (a
+// reminder tap opens a record, a scan is in progress), so it is caught here
+// from startup (main.tsx) and kept until Home offers it. Catching it
+// (preventDefault) also stops the browser's own mini-infobar; the browser
+// menu's install item stays.
 //
-// A browser can also hold the event back: Chrome waits until it judges the
-// site used enough, so a first visit usually gets none, and Firefox never
-// fires it. Their menus install ParkProof all the same. So on Android, when
-// no event has come INSTALL_OFFER_WAIT_MS after startup, Home shows a hint
-// that points at the browser's menu instead (androidInstallHintAvailable).
-// An event that comes later replaces the hint with the offer.
+// Firefox never fires it, and Edge, Opera and DuckDuckGo are reported not
+// to on Android (isMenuInstallBrowser), but their menus add ParkProof to the
+// home screen all the same. So in those browsers, when no event has come
+// INSTALL_OFFER_WAIT_MS after startup, Home shows a hint that points at the
+// browser's menu (androidInstallHintAvailable). It names no menu item: each
+// browser's is different, and they get renamed. An event that comes later
+// replaces the hint with the offer.
+//
+// Never in Chrome, or a browser whose user agent reads as Chrome's. Chrome
+// offers on a first visit, so a Chrome tab with no offer is an incognito
+// tab (no event, and no install item in its menu: the hint would send the
+// driver looking for an item that isn't there), a phone with ParkProof
+// installed already, or an offer still on its way (the card shows when it
+// comes).
+//
+// Never on Samsung Internet (isSamsungInternet). It fires the event, but on
+// Android 14 and later Play Protect blocks the app it installs as built for
+// an older version of Android, and a report says push reminders never arrive
+// in an app installed that way (SamsungInternet/support#123 on GitHub, open
+// since April 2026, no fix from Samsung yet). Reminders do work in its tab.
+// So Samsung Internet gets neither the offer nor the hint. Its event is still
+// caught, as every browser's is, so its own install prompt stays away too.
+// Look again when that issue reports a fix.
 //
 // The offer used to float over every screen, fixed to the bottom, where it
 // covered each screen's bottom buttons (Translate, Done) until it was closed.
 // It now sits in Home's own flow and nowhere else.
-import { isAndroid, isStandalone } from './platform'
+import { isAndroidWebView, isMenuInstallBrowser, isSamsungInternet, isStandalone } from './platform'
 
 /** Set once the offer was dismissed or ParkProof installed, so it isn't offered again. */
 export const INSTALL_DISMISSED_KEY = 'parkproof.install-dismissed.v1'
@@ -98,16 +116,6 @@ function isHintDismissed(): boolean {
 }
 
 /**
- * An app's own browser on Android (Facebook, Instagram, LinkedIn and the
- * like): a WebView, which says "wv" in its user agent. It can't install a
- * site, and its menu has no Install app.
- */
-function isAndroidWebView(): boolean {
-  if (typeof navigator === 'undefined') return false
-  return /;\s*wv\)/.test(navigator.userAgent || '')
-}
-
-/**
  * Catch `beforeinstallprompt` and `appinstalled` on `target` from now on,
  * and start the wait for the browser's offer (INSTALL_OFFER_WAIT_MS).
  * main.tsx calls it once, before the first render. Returns the remover.
@@ -151,23 +159,28 @@ export function subscribeInstallOffer(listener: () => void): () => void {
 /**
  * Is there an install to offer: the browser gave its prompt, the driver
  * hasn't closed the offer or installed ParkProof, and hasn't declined the
- * browser's dialog during this visit?
+ * browser's dialog during this visit? Never on Samsung Internet (see the top
+ * of this file), whatever it offers.
  */
 export function installOfferAvailable(): boolean {
+  if (isSamsungInternet()) return false
   return deferred !== null && !dismissedThisVisit && !declinedThisVisit && !isDismissed()
 }
 
 /**
- * Should Home point at the browser's menu instead: an Android browser tab
- * (not the installed app, not an app's own browser), the wait for the
- * browser's offer is over and no offer came this visit, and the driver
- * hasn't tapped Got it, closed the offer or installed ParkProof on this
- * browser. Never true while installOfferAvailable is: that needs an offer.
+ * Should Home point at the browser's menu instead: a tab of an Android
+ * browser that makes no offer of its own but has the item in its menu
+ * (isMenuInstallBrowser: never Chrome or Samsung Internet, see the top of
+ * this file; not the installed app, not an app's own browser), the wait
+ * for the browser's offer is over and no offer came this visit, and the
+ * driver hasn't tapped Got it, closed the offer or installed ParkProof on
+ * this browser. Never true while installOfferAvailable is: that needs an
+ * offer.
  */
 export function androidInstallHintAvailable(): boolean {
   if (!waitOver || offeredThisVisit || hintDismissedThisVisit || dismissedThisVisit || installedThisVisit) return false
   if (isHintDismissed() || isDismissed()) return false
-  return isAndroid() && !isAndroidWebView() && !isStandalone()
+  return isMenuInstallBrowser() && !isAndroidWebView() && !isStandalone()
 }
 
 /**
@@ -188,7 +201,7 @@ export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unava
     return outcome
   } catch (err) {
     // prompt() throws when the event was already used, or the browser is in
-    // a state it doesn't expect. The browser menu's Install app still works.
+    // a state it doesn't expect. The browser menu's install item still works.
     console.warn('[install-offer] prompt() failed:', err)
     return 'unavailable'
   } finally {
