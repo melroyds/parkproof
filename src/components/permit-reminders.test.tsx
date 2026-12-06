@@ -86,9 +86,16 @@ function record(over: Partial<ParkingSession> = {}): ParkingSession {
   }
 }
 
-/** A time as the reminder screen and copy show it (Melbourne, the record's place). */
-const label = (iso: string) =>
-  formatExpiryAbsolute(iso, { timeZone: 'Australia/Melbourne', now: new Date() }).combined
+/**
+ * A time as the reminder screen and copy show it (Melbourne, the record's
+ * place), with its date when it falls on another day than `shownAt`. The
+ * screen counts from the moment it shows (now); a reminder's words count
+ * from the moment it fires (reminderCopy's fireAt). Passing the right one
+ * keeps these tests independent of the time of day: late in the evening the
+ * permit time is tomorrow from now, but the same day as a reminder before it.
+ */
+const label = (iso: string, shownAt: string | Date = new Date()) =>
+  formatExpiryAbsolute(iso, { timeZone: 'Australia/Melbourne', now: new Date(shownAt) }).combined
 
 beforeAll(async () => {
   await i18n.changeLanguage('en')
@@ -139,9 +146,9 @@ describe('the reminder screen', () => {
       [STANDARD, new Date(Date.parse(PERMIT) - 30 * 60_000).toISOString(), new Date(Date.parse(PERMIT) - 5 * 60_000).toISOString()].sort(),
     )
     expect(copyFor(new Date(STANDARD)).body).toBe(
-      `The standard limit on this sign ends now. Your permit time runs to ${label(PERMIT)}.`,
+      `The standard limit on this sign ends now. Your permit time runs to ${label(PERMIT, STANDARD)}.`,
     )
-    expect(copyFor(new Date(Date.parse(PERMIT) - 30 * 60_000)).body).toContain(label(PERMIT))
+    expect(copyFor(new Date(minus(PERMIT, 30))).body).toContain(label(PERMIT, minus(PERMIT, 30)))
 
     // The push copies carry the same fire times, the server's delivery window follows the permit time.
     await waitFor(() => expect(mocks.schedulePushReminders).toHaveBeenCalledTimes(1))
@@ -186,7 +193,7 @@ describe('the reminder screen', () => {
     // The default picks (30 and 5 min) plus the standard limit, which the 30 min chip shares.
     expect(pushes.map((p) => p.fire_at).sort()).toEqual([STANDARD, minus(permit, 5)].sort())
     expect(pushes.find((p) => p.fire_at === STANDARD)?.body).toBe(
-      `The standard limit on this sign ends now. Your permit time runs to ${label(permit)}.`,
+      `The standard limit on this sign ends now. Your permit time runs to ${label(permit, STANDARD)}.`,
     )
     const [, fireAts] = mocks.scheduleAbsoluteReminders.mock.calls[0] as [ParkingSession, Date[]]
     expect(fireAts).toHaveLength(2)
@@ -225,10 +232,10 @@ describe('the reminder copy', () => {
   it('calls the permit time the time the driver entered, never the parking expiry', () => {
     const s = record()
     const at = reminderCopy(s, new Date(PERMIT), i18n.t).body
-    expect(at).toBe(`The permit time you entered from the sign ends at ${label(PERMIT)}. Time to move the car.`)
+    expect(at).toBe(`The permit time you entered from the sign ends at ${label(PERMIT, PERMIT)}. Time to move the car.`)
     const before = reminderCopy(s, new Date(minus(PERMIT, 15)), i18n.t).body
     expect(before).toBe(
-      `The permit time you entered from the sign ends at ${label(PERMIT)}. This is your 15-minute reminder.`,
+      `The permit time you entered from the sign ends at ${label(PERMIT, minus(PERMIT, 15))}. This is your 15-minute reminder.`,
     )
     for (const body of [at, before]) expect(body).not.toMatch(/parking expires/i)
   })
