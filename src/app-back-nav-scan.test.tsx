@@ -13,11 +13,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import i18n from './lib/i18n'
 import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
 import { createMemoryPhotoBackend, setPhotoBackendForTests, type PhotoBackend } from './lib/photo-store'
-import { loadSessions, saveSession } from './lib/storage'
+import { loadSessions, notifyRecordsChanged, saveSession, setArrivalSignature } from './lib/storage'
 import { levelOf } from './lib/back-nav'
 import BackButton from './components/ui/BackButton'
 import type { NoticeSnapshot } from './lib/notice-read'
-import type { ParkingRules, ParkingSession } from './types'
+import type { ParkingRules, ParkingSession, SignatureBundle } from './types'
 import App from './App'
 
 const mocks = vi.hoisted(() => ({
@@ -115,21 +115,33 @@ vi.mock('./components/ReminderOptions', () => ({
     </div>
   ),
 }))
-vi.mock('./components/NoticeLookup', () => ({
-  default: (p: {
-    initial: NoticeSnapshot | null
-    onBack: () => void
-    onDraftAppeal: (session: ParkingSession | null, snapshot: NoticeSnapshot | null) => void
-  }) => (
-    <div>
-      <BackButton onClick={p.onBack}>Fake notice back</BackButton>
-      <h2>Fake notice {p.initial ? 'read' : 'empty'}</h2>
-      <button onClick={() => p.onDraftAppeal(null, { photo: { dataUrl: 'data:image/jpeg;base64,TQ==', mediaType: 'image/jpeg' } } as NoticeSnapshot)}>
-        Fake draft
-      </button>
-    </div>
-  ),
-}))
+vi.mock('./components/NoticeLookup', async () => {
+  const { useState } = await import('react')
+  return {
+    default: function FakeNoticeLookup(p: {
+      initial: NoticeSnapshot | null
+      onBack: () => void
+      onDraftAppeal: (session: ParkingSession | null, snapshot: NoticeSnapshot | null) => void
+    }) {
+      // "Fake read": a reading arriving inside the screen (its own state, no new view).
+      const [read, setRead] = useState(!!p.initial)
+      return (
+        <div>
+          <BackButton onClick={p.onBack}>Fake notice back</BackButton>
+          <h2>Fake notice {read ? 'read' : 'empty'}</h2>
+          <button onClick={() => setRead(true)}>Fake read</button>
+          <button
+            onClick={() =>
+              p.onDraftAppeal(null, { photo: { dataUrl: 'data:image/jpeg;base64,TQ==', mediaType: 'image/jpeg' } } as NoticeSnapshot)
+            }
+          >
+            Fake draft
+          </button>
+        </div>
+      )
+    },
+  }
+})
 vi.mock('./components/AppealFlow', () => ({
   default: (p: { onBack: () => void }) => (
     <div>
@@ -187,6 +199,16 @@ const press = () =>
   act(() => {
     window.history.back()
   })
+/** Android's back swipe (round 2, M1): a touch the system cancels, then the press. */
+async function swipe() {
+  act(() => {
+    window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+    window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' }))
+  })
+  await settle()
+  press()
+  await settle()
+}
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const showing = (heading: string) => screen.queryAllByRole('heading', { name: heading }).length > 0
 const onHome = () => !!document.getElementById('home-scan')
@@ -400,6 +422,146 @@ describe('result, logger and save', () => {
   })
 })
 
+describe('[M2] the backup prompt after Save', () => {
+  /** Link 0 with a photo inside it: the backup prompt becomes due (lib/backup-prompt.ts). */
+  const SIGNED_LINK0: SignatureBundle = {
+    schema: 'parkproof-evidence-v1',
+    signed_at: new Date().toISOString(),
+    algorithm: 'ECDSA_SHA_256',
+    key_alias: 'alias/parkproof-evidence-signing',
+    canonical_payload: JSON.stringify({ schema: 'parkproof-evidence-v1', sign_photo_sha256: 'a'.repeat(64) }),
+    signature_base64: 'MEUCIQ',
+  }
+  const prompt = () => screen.queryByRole('dialog', { name: t('backupPrompt.title') }) !== null
+
+  /** Scan, Log this park, Save; the photo is signed while the reminders show. */
+  async function savedAndSigned() {
+    mocks.translateSign.mockResolvedValueOnce(READING)
+    await openScanner()
+    click('Fake capture')
+    await waitFor(() => expect(showing('Fake result')).toBe(true))
+    click('Fake log')
+    await settle()
+    await act(async () => {
+      click(t('logger.saveSession'))
+    })
+    await waitFor(() => expect(showing('Fake reminders')).toBe(true))
+    await settle()
+    const saved = loadSessions().find((s) => s.id !== 'old-1')!
+    act(() => {
+      setArrivalSignature(saved.id, SIGNED_LINK0)
+    })
+    await settle()
+    // The reminder screen is mid-flow: the prompt waits.
+    expect(prompt()).toBe(false)
+  }
+
+  it('back swiped on the reminders: Home with no prompt; back up to Home by a tap, it opens with its own entry, and a press closes it', async () => {
+    await savedAndSigned()
+    await swipe()
+    expect(onHome()).toBe(true)
+    expect(prompt()).toBe(false)
+    expect(level()).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('home.history')}`) }))
+    await settle()
+    expect(prompt()).toBe(false)
+    click(t('common.backToHome'))
+    await settle()
+    expect(onHome()).toBe(true)
+    expect(prompt()).toBe(true)
+    expect(level()).toBe(1)
+    press()
+    expect(prompt()).toBe(false)
+    expect(onHome()).toBe(true)
+    expect(level()).toBe(0)
+  })
+
+  it('Done on the reminders: the prompt shows on Home at once with its own entry; a press closes it and Home stays', async () => {
+    await savedAndSigned()
+    click('Fake done')
+    await settle()
+    expect(onHome()).toBe(true)
+    expect(prompt()).toBe(true)
+    expect(level()).toBe(1)
+    press()
+    expect(prompt()).toBe(false)
+    expect(onHome()).toBe(true)
+    expect(level()).toBe(0)
+  })
+})
+
+describe('[M4] scroll through the scan flow', () => {
+  /** The driver scrolls (happy-dom moves the page but sends no scroll event). */
+  const driverScrolls = (y: number) =>
+    act(() => {
+      window.scrollTo(0, y)
+      window.dispatchEvent(new Event('scroll'))
+    })
+
+  it('a new screen at the top; Cancel puts the result where it was; Save, then Done, puts Home where it was; typing never moves the page', async () => {
+    window.scrollTo(0, 0)
+    renderApp()
+    await settle()
+    driverScrolls(375)
+    mocks.translateSign.mockResolvedValueOnce(READING)
+    fireEvent.click(document.getElementById('home-scan')!)
+    await settle()
+    expect(window.scrollY).toBe(0)
+    click('Fake capture')
+    await waitFor(() => expect(showing('Fake result')).toBe(true))
+    expect(window.scrollY).toBe(0)
+    driverScrolls(600)
+    click('Fake log')
+    await settle()
+    expect(showing(t('logger.header'))).toBe(true)
+    expect(window.scrollY).toBe(0)
+    // Typing in the logger (who's driving) never moves the page.
+    const scrollTo = vi.spyOn(window, 'scrollTo')
+    click(new RegExp(t('logger.driver.label').replace(/[?()]/g, '\\$&')))
+    fireEvent.change(screen.getByLabelText(t('logger.driver.label')), { target: { value: 'Sam' } })
+    await settle()
+    expect(scrollTo).not.toHaveBeenCalled()
+    scrollTo.mockRestore()
+    // Cancel (the logger's Back): the result where it was.
+    click(t('common.back'))
+    await settle()
+    expect(showing('Fake result')).toBe(true)
+    expect(window.scrollY).toBe(600)
+    click('Fake log')
+    await settle()
+    expect(window.scrollY).toBe(0)
+    await act(async () => {
+      click(t('logger.saveSession'))
+    })
+    await waitFor(() => expect(showing('Fake reminders')).toBe(true))
+    // The reminders are a new screen (not the result, at the same depth): the top.
+    expect(window.scrollY).toBe(0)
+    click('Fake done')
+    await settle()
+    expect(onHome()).toBe(true)
+    expect(window.scrollY).toBe(375)
+  })
+
+  it('a records change and a reading arriving on the same screen never move the page', async () => {
+    window.scrollTo(0, 0)
+    renderApp()
+    await settle()
+    driverScrolls(220)
+    const scrollTo = vi.spyOn(window, 'scrollTo')
+    act(() => notifyRecordsChanged())
+    await settle()
+    // The notice lookup reading a notice (a state change inside one screen).
+    click(t('home.fineStart'))
+    await settle()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    scrollTo.mockClear()
+    click('Fake read')
+    await settle()
+    expect(showing('Fake notice read')).toBe(true)
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+})
+
 describe('the other scan screens', () => {
   it('the error screen: back goes home, as its "Back to home" does', async () => {
     for (const how of ['tap', 'press'] as const) {
@@ -469,6 +631,46 @@ describe('the other scan screens', () => {
     press()
     expect(onHome()).toBe(true)
     expect(level()).toBe(0)
+  })
+
+  // Review, round 2: the logger and the reminder screen are both one press
+  // from Home, and the logger's disabled Back goes without settling, so
+  // only the change of screen ends the run of presses that stood.
+  it('"No sign here": three swipes stand while Save waits for a photo write; on the reminder screen it lands on, a tap puts the level back and a press goes home', async () => {
+    await openScanner()
+    click('Fake no sign')
+    await settle()
+    expect(showing(t('logger.noSignHeader'))).toBe(true)
+    expect(level()).toBe(1)
+    const slow = held<void>()
+    gate = slow.promise
+    const camera = document.querySelector<HTMLInputElement>('input[type="file"][capture]')!
+    fireEvent.change(camera, { target: { files: [new File(['car'], 'car.jpg', { type: 'image/jpeg' })] } })
+    await screen.findByRole('button', { name: t('logger.carRetake') })
+    click(t('logger.saveSession'))
+    await settle()
+    expect(screen.getByRole('button', { name: t('logger.saving') })).toBeTruthy()
+    const levels: number[] = []
+    for (let i = 0; i < 3; i++) {
+      await swipe()
+      levels.push(level())
+    }
+    // Two walked forward, the third stood.
+    expect(levels).toEqual([1, 1, 0])
+    expect(showing(t('logger.noSignHeader'))).toBe(true)
+    await act(async () => slow.resolve())
+    await waitFor(() => expect(showing('Fake reminders')).toBe(true))
+    await settle()
+    // No tap since the presses: nothing pushed yet.
+    expect(level()).toBe(0)
+    fireEvent.click(screen.getByRole('heading', { name: 'Fake reminders' }))
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    await settle()
+    expect(onHome()).toBe(true)
+    expect(level()).toBe(0)
+    expect(loadSessions().filter((s) => s.id !== 'old-1')).toHaveLength(1)
   })
 
   it('the notice lookup to the appeal letter: back returns to the lookup, then home', async () => {

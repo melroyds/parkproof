@@ -337,10 +337,12 @@ export default function ParkingResult({
   // Move focus to the verdict heading when the result mounts so a screen reader
   // announces the can-park / can't-park answer (the app's core output) on this
   // route-like view change. Programmatic focus, so the ring is suppressed and
-  // the "until" line is wired as the heading's description.
+  // the "until" line is wired as the heading's description. Without scrolling:
+  // App's scroll memory owns where the page is (lib/use-screen-scroll.ts), and
+  // Cancel from the logger puts the result back where the driver left it.
   const verdictRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    verdictRef.current?.focus()
+    verdictRef.current?.focus({ preventScroll: true })
   }, [])
   const now = useNow()
   const {

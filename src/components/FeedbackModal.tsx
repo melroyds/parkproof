@@ -102,10 +102,15 @@ function FeedbackModalBody({
   }, [])
 
   // System back (lib/back-nav.ts) closes it as Escape does: not while sending,
-  // and not during the thank-you, which closes itself.
-  useBackLayer(true, () => {
-    if (!submitting && !success) onClose()
-  })
+  // and not during the thank-you, which closes itself. A send that fails
+  // ends the busy time, so back takes presses again from the next tap.
+  useBackLayer(
+    true,
+    () => {
+      if (!submitting && !success) onClose()
+    },
+    submitting || success,
+  )
 
   // Esc-to-close. Don't close while submitting; the success state closes itself
   // on a delay.

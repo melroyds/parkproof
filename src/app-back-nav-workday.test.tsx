@@ -149,6 +149,26 @@ describe('workday views and system back', () => {
     expect(level()).toBe(0)
   })
 
+  it('[M5] a stop\'s Back reads ← Back (not "Back to history") and goes to the workday view, as a press does', async () => {
+    const ended = new Date(Date.now() - 5 * 60_000).toISOString()
+    saveSession(leg('l0', 0, { ended_at: ended }))
+    saveSession(leg('l1', 1, { ended_at: ended }))
+    renderApp()
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('home.history')}`) }))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(t('workday.history.row', { count: 2 })) }))
+    await settle()
+    openStop(2)
+    await settle()
+    expect(title(t('session.header'))).toBe(true)
+    expect(screen.queryByRole('button', { name: t('common.backToHistory') })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: t('common.back') }))
+    await settle()
+    expect(title(t('workday.view.title'))).toBe(true)
+    expect(level()).toBe(2)
+  })
+
   it('the workday PDF picker closes on a press before the workday view moves', async () => {
     const ended = new Date(Date.now() - 5 * 60_000).toISOString()
     saveSession(leg('l0', 0, { ended_at: ended }))

@@ -4,8 +4,9 @@
 // right while back-nav.ts is the one place that adds, removes or stamps
 // history entries, while every other replaceState keeps the entry's state
 // (it carries the stamp: wiping it makes a press look like a share link
-// and can leave a traversal waiting for a popstate that never comes), and
-// while every dialog closes on back as it does on Escape.
+// and can leave a traversal waiting for a popstate that never comes),
+// while every dialog closes on back as it does on Escape, and while
+// nothing stops a tap or a key press on its way to window.
 import { describe, expect, it } from 'vitest'
 
 interface Fs {
@@ -78,6 +79,20 @@ describe('system back source guards', () => {
     expect(offenders).toEqual([])
     // The deep-link cleaning and the OAuth callback, at least.
     expect(sites).toBeGreaterThanOrEqual(2)
+  })
+
+  it('[R2-A1] nothing stops an event on its way to window: the catch-up after a tap runs in window\'s bubble phase', () => {
+    // back-nav pays an owed level from a click or keydown listener on window,
+    // after the app's own handlers. An event stopped on the way never gets
+    // there, and the level would stay owed until some later tap.
+    const offenders: string[] = []
+    for (const [file, src] of sources()) {
+      const code = codeOnly(src)
+      for (const m of code.matchAll(/\bstop(?:Immediate)?Propagation\s*\(/g)) {
+        offenders.push(`${file}:${lineOf(code, m.index)}`)
+      }
+    }
+    expect(offenders).toEqual([])
   })
 
   it('every dialog closes on system back: it calls useModalFocus (with onEscape) or useBackLayer', () => {

@@ -115,6 +115,7 @@ import { cancelPushReminders, installPushRegistrationRefresh } from './lib/push'
 import { cancelInTabReminders } from './lib/notifications'
 import { clearDeepLinkParams, parseDeepLink } from './lib/deep-link'
 import { useBackNavigation } from './lib/use-back-nav'
+import { useScreenScroll } from './lib/use-screen-scroll'
 import { isWorkdayEnabled } from './lib/features'
 import {
   firstStopOffer,
@@ -149,6 +150,19 @@ const WORKDAY_STOPPED_KEYS: Record<WorkdayStopReason, string> = {
 interface WorkdayViewTarget {
   workdayId: string
   back: 'home' | 'history'
+}
+
+/** A record's screen. Its Back goes where it was opened from (backViewFor). */
+interface RecordView {
+  name: 'session'
+  session: ParkingSession
+  /** The workday view this stop was opened from (T6b). */
+  returnTo?: WorkdayViewTarget
+  /**
+   * Opened from Home (its card, or a reminder tap through ?session=) or from
+   * the active records list. Neither: History, as before.
+   */
+  back?: 'home' | 'actives'
 }
 
 interface ScanView<N extends 'clarify' | 'result' | 'logging' | 'noReadableSign'> {
@@ -207,8 +221,7 @@ type View =
   | { name: 'remind'; session: ParkingSession; workdayStopped?: WorkdayStopReason }
   | { name: 'history' }
   | { name: 'actives' }
-  /** `returnTo`: the workday view this stop was opened from (T6b), for Back. */
-  | { name: 'session'; session: ParkingSession; returnTo?: WorkdayViewTarget }
+  | RecordView
   /**
    * Workday mode (T6b, behind VITE_FEATURE_WORKDAY): the start screen (the
    * location gate, readiness and the explainer), and one workday's stops.
@@ -219,9 +232,16 @@ type View =
    * The appeal flow. From the notice lookup it carries the notice photo
    * (`notice`, so the flow skips its capture step) and the lookup's state
    * (`returnTo`, so Back returns to the same matches without reading the
-   * notice again).
+   * notice again). From a record's screen it carries that screen
+   * (`record`), so Back returns to it with its own Back.
    */
-  | { name: 'appeal'; session: ParkingSession | null; notice?: CapturedNotice; returnTo?: NoticeSnapshot }
+  | {
+      name: 'appeal'
+      session: ParkingSession | null
+      notice?: CapturedNotice
+      returnTo?: NoticeSnapshot
+      record?: RecordView
+    }
   /**
    * "Got a fine? Start here" (build spec T8): read a notice photo, show its
    * fields and the records from around its time, compare, and act.
@@ -279,12 +299,15 @@ function scanViewFor(name: ReadingView, fields: Omit<ScanView<'result'>, 'name'>
 }
 
 /**
- * Where each screen's Back goes: the one table both the on-screen Backs
- * (App passes goBack to them) and system back (the history depth, see
- * lib/back-nav.ts) come from, so the two can't disagree. Null on Home.
+ * Where each screen's Back goes: the one table the on-screen Backs (App
+ * passes goBack to them), their labels where a screen can be reached from
+ * more than one place (backLabelFor) and system back (the history depth,
+ * see lib/back-nav.ts) come from, so they can't disagree. Null on Home.
  * Exhaustive: a new View can't compile without a decision here. Screens
  * with no on-screen Back (the reading, a result outside a workday, the
- * reminder screen) go home, as the screens around them do.
+ * reminder screen) go home, as the screens around them do. A record goes
+ * back where it was opened from: the Home card and a reminder tap to Home,
+ * the active records list to the list, History to History.
  */
 function backViewFor(view: View): View | null {
   switch (view.name) {
@@ -305,15 +328,17 @@ function backViewFor(view: View): View | null {
     case 'logNoSign':
       return view.unread ? view.unread.back : { name: 'home' }
     case 'session':
-      return view.session.shared_from || !view.returnTo ? { name: 'history' } : { name: 'workday', ...view.returnTo }
+      // Shared copies live in History only (T7).
+      if (view.session.shared_from) return { name: 'history' }
+      if (view.returnTo) return { name: 'workday', ...view.returnTo }
+      return view.back === 'home' ? { name: 'home' } : view.back === 'actives' ? { name: 'actives' } : { name: 'history' }
     case 'workday':
       return view.back === 'home' ? { name: 'home' } : { name: 'history' }
     case 'appeal':
-      return view.returnTo
-        ? { name: 'notice', snapshot: view.returnTo }
-        : view.session
-          ? { name: 'session', session: view.session }
-          : { name: 'home' }
+      if (view.returnTo) return { name: 'notice', snapshot: view.returnTo }
+      // The record screen it came from, with that screen's own Back.
+      if (view.record) return { ...view.record, session: view.session ?? view.record.session }
+      return view.session ? { name: 'session', session: view.session } : { name: 'home' }
     case 'account':
       return { name: 'settings' }
     case 'privacy':
@@ -358,6 +383,36 @@ function backDepthFor(view: View, workdayOn: boolean): number {
     depth++
   }
   return depth
+}
+
+/**
+ * The label of a Back that goes to `dest` (backViewFor): "← Home",
+ * "← Back to history", else "← Back". From the same table as where it
+ * goes, so the on-screen Back and system back always agree.
+ */
+function backLabelFor(dest: View | null): 'common.backToHome' | 'common.back' | 'common.backToHistory' {
+  if (!dest || dest.name === 'home') return 'common.backToHome'
+  return dest.name === 'history' ? 'common.backToHistory' : 'common.back'
+}
+
+/**
+ * Which screen a view shows, for the scroll memory (lib/use-screen-scroll.ts)
+ * and system back (a new screen ends a busy screen's run of standing
+ * presses, at the same depth too: lib/back-nav.ts): its name, plus the
+ * record, workday or link it shows. Sheets and changes inside a screen keep
+ * the same key, so they never move the page.
+ */
+function screenKeyFor(view: View): string {
+  switch (view.name) {
+    case 'session':
+      return `session:${view.session.id}`
+    case 'workday':
+      return `workday:${view.workdayId}`
+    case 'shared':
+      return `shared:${view.token}`
+    default:
+      return view.name
+  }
 }
 
 function stripDataUrlPrefix(dataUrl: string): string {
@@ -455,7 +510,8 @@ function App() {
     if (initialLink?.kind === 'share') return { name: 'shared', token: initialLink.token }
     if (initialLink?.kind === 'session') {
       const linked = loadSessions().find((s) => s.id === initialLink.sessionId)
-      if (linked) return { name: 'session', session: linked }
+      // A reminder tap: its record goes back to Home, as the Home card's does.
+      if (linked) return { name: 'session', session: linked, back: 'home' }
     }
     if (initialLink?.kind === 'privacy') return { name: 'privacy' }
     if (initialLink?.kind === 'recurring') return { name: 'recurring' }
@@ -1425,7 +1481,12 @@ function App() {
   // System back (the Android back key and gesture, the browser's back
   // button, the iPhone swipe): one history entry per back step, see
   // lib/back-nav.ts. BackButton and the sheets register their own steps.
-  useBackNavigation(oauthCallbackPending ? 0 : backDepthFor(view, workdayOn), goBack)
+  const depth = oauthCallbackPending ? 0 : backDepthFor(view, workdayOn)
+  const screenKey = screenKeyFor(view)
+  useBackNavigation(depth, goBack, screenKey)
+  // A new screen starts at the top; back puts a screen where it was
+  // (lib/use-screen-scroll.ts).
+  useScreenScroll(screenKey, depth)
 
   // OAuth federation callback splash — first paint when ?code=/?state=
   // are present, replaces what would otherwise be a brief flash of the
@@ -1668,7 +1729,8 @@ function App() {
         <ActiveSessionsList
           sessions={activeSessions}
           onBack={goBack}
-          onOpen={(session) => setView({ name: 'session', session })}
+          // Its Back comes back to this list (backViewFor).
+          onOpen={(session) => setView({ name: 'session', session, back: 'actives' })}
         />
       </main>
     )
@@ -1702,13 +1764,16 @@ function App() {
       <main className="min-h-screen">
         <SessionDetail
           session={view.session}
-          // History, or the workday view it was opened from (backViewFor).
+          // Where it was opened from: History, Home, the active records list
+          // or a workday view (backViewFor), with the label to match.
           onBack={goBack}
+          backLabelKey={backLabelFor(backViewFor(view))}
           onDelete={handleDeleteRecord}
           // Hand the appeal flow the stored copy, which may have gained a
-          // signature or an end time since this view opened.
+          // signature or an end time since this view opened. Its Back
+          // returns to this screen, with this screen's own Back.
           onDraftAppeal={() =>
-            setView({ name: 'appeal', session: getSession(view.session.id) ?? view.session })
+            setView({ name: 'appeal', session: getSession(view.session.id) ?? view.session, record: view })
           }
           // SessionDetail re-reads its record on the records-changed event,
           // so the "Ended ..." row shows without patching the view here.
@@ -1917,6 +1982,11 @@ function App() {
               // means the path follows wherever the app is mounted — works
               // in dev, prod under /app/, or any future base.
               src={`${import.meta.env.BASE_URL}hero-illustration.png`}
+              // Its own size (800 x 644), so its space is kept while it
+              // decodes: back to Home then lands where Home was
+              // (lib/use-screen-scroll.ts), not clamped to a shorter page.
+              width={800}
+              height={644}
               alt=""
               className="w-full max-w-[360px] mx-auto mb-2 select-none pointer-events-none"
               aria-hidden
@@ -2018,7 +2088,8 @@ function App() {
             <ActiveSessionCard
               session={primaryActive}
               extraCount={activeSessions.length - 1}
-              onOpen={(s) => setView({ name: 'session', session: s })}
+              // Its Back comes back Home (backViewFor).
+              onOpen={(s) => setView({ name: 'session', session: s, back: 'home' })}
               onShowMore={() => setView({ name: 'actives' })}
               onEndSession={(s) => openDepartureSheet(s, 'active.iveLeftConfirm')}
               // A workday stop never offers Re-check now (T6b item 5): it

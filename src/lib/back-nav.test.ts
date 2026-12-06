@@ -1,16 +1,21 @@
 // @vitest-environment happy-dom
 //
 // The levels core of system back (back-nav.ts) against happy-dom's real
-// history: one stamped entry per back step, pushed only on a fresh
-// activation (one per activation), removed by the app's own go(-k), and
-// consumed by presses that run the screen's step. The B scenarios are the
-// critique's break cases (6 Dec 2026): each failed on the first design.
+// history: one stamped entry per back step, pushed only on a fresh input
+// (one per input), removed by the app's own go(-k), and consumed by
+// presses that run the screen's step. The B scenarios are the critique's
+// break cases (6 Dec 2026): each failed on the first design. The M1 and M2
+// tests are round 2's (7 Dec 2026): back gestures, mouse back buttons and
+// shortcuts never count as input, and a sheet that opens by itself asks
+// canOpenLayerNow first.
 //
 // happy-dom dispatches popstate synchronously inside back(), forward() and
 // go(), so a press has fully run when history.back() returns. Real
 // browsers dispatch it later; the tests that matter for that hold the
 // app's own go() and release it when the scenario says (asyncAppGo).
-// A push needs an activation, so taps are modelled: a click on window.
+// A push needs a tap or typing, so taps are modelled: a click on window.
+// The back inputs are modelled as Chromium shows them to the page (design
+// 12.1): a swipe is a touch the system cancels, then the press.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Nav = typeof import('./back-nav')
@@ -107,6 +112,77 @@ function asyncAppGo() {
       while (held.length) realGo(held.shift())
     },
   }
+}
+
+// Back inputs as the page sees them before the popstate (round 2, M1;
+// checked in Chromium with CDP: design 12.1). Each awaits between the
+// input and the press, as the two come in different tasks in a browser.
+const fire = (e: Event): void => {
+  window.dispatchEvent(e)
+}
+const pointer = (type: string, init: PointerEventInit = {}) =>
+  new PointerEvent(type, { bubbles: true, pointerType: 'touch', ...init })
+
+/** Android's back swipe: a touch the system cancels, then the press. */
+async function swipe(): Promise<void> {
+  fire(pointer('pointerdown'))
+  fire(new Event('touchstart', { bubbles: true }))
+  fire(pointer('pointercancel'))
+  fire(new Event('touchcancel', { bubbles: true }))
+  await settle()
+  press()
+}
+
+/** A mouse's back button: button 3 down and up, its auxclick, then the browser goes back. */
+async function mouseBack(): Promise<void> {
+  fire(pointer('pointerdown', { pointerType: 'mouse', button: 3 }))
+  fire(new MouseEvent('mousedown', { bubbles: true, button: 3 }))
+  await settle()
+  fire(new MouseEvent('mouseup', { bubbles: true, button: 3 }))
+  fire(pointer('pointerup', { pointerType: 'mouse', button: 3 }))
+  fire(new MouseEvent('auxclick', { bubbles: true, button: 3 }))
+  await settle()
+  press()
+}
+
+/** Alt+Left: the keydowns with Alt held, then the browser goes back. */
+async function altLeft(): Promise<void> {
+  fire(new KeyboardEvent('keydown', { bubbles: true, key: 'Alt', altKey: true }))
+  fire(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowLeft', altKey: true }))
+  await settle()
+  press()
+}
+
+/** A keyboard's own back key (BrowserBack), then the browser goes back. */
+async function browserBackKey(): Promise<void> {
+  fire(new KeyboardEvent('keydown', { bubbles: true, key: 'BrowserBack' }))
+  await settle()
+  press()
+}
+
+/** A scroll or drag on a touch screen: no tap, no press. */
+async function scrollTouch(): Promise<void> {
+  fire(pointer('pointerdown'))
+  fire(pointer('pointercancel'))
+  fire(new Event('touchend', { bubbles: true }))
+  await settle()
+}
+
+/** A back swipe the driver lets go of: the touch is cancelled and nothing else comes. */
+async function abandonedSwipe(): Promise<void> {
+  fire(pointer('pointerdown'))
+  fire(new Event('touchstart', { bubbles: true }))
+  fire(pointer('pointercancel'))
+  fire(new Event('touchcancel', { bubbles: true }))
+  await settle()
+}
+
+/** A click the app made itself (input.click() for a photo picker): untrusted. */
+async function scriptClick(): Promise<void> {
+  const e = new MouseEvent('click', { bubbles: true })
+  Object.defineProperty(e, 'isTrusted', { value: false })
+  fire(e)
+  await settle()
 }
 
 describe('install', () => {
@@ -304,7 +380,7 @@ describe('pushing', () => {
     expect(level()).toBe(1)
   })
 
-  it('an Escape keydown is no activation; another key is', async () => {
+  it('an Escape keydown, a middle click and a right click are no input; another key is', async () => {
     install()
     const app = fakeApp(0)
     await settle()
@@ -314,6 +390,12 @@ describe('pushing', () => {
     await settle()
     expect(level()).toBe(0)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }))
+    await settle()
+    expect(level()).toBe(0)
+    // A middle click is an auxclick (button 1); a click event with another button is no tap either.
+    window.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    window.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 1 }))
+    window.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 2 }))
     await settle()
     expect(level()).toBe(0)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -538,7 +620,7 @@ describe('presses', () => {
     expect(level()).toBe(2)
   })
 
-  it('[A5, B4] a refusal that never ends: presses one and two walk forward, the third stands; a tap resets the count', async () => {
+  it('[A5, M1] presses one and two walk forward, the third stands; a tap neither resets the count nor puts the level back; a press that gets through resets it', async () => {
     install()
     const app = fakeApp(0)
     await settle()
@@ -561,28 +643,45 @@ describe('presses', () => {
     expect(level()).toBe(1)
     expect(app.state.depth).toBe(2)
     expect(app.state.steps).toBe(3)
-    // A tap starts the count again (and pays the owed level).
+    // A tap on the busy screen changes nothing: the level stays owed.
     tap()
     await settle()
+    expect(level()).toBe(1)
+    // The save lands: a press gets through, and the count starts again.
+    app.state.blocked = false
+    press()
+    await settle()
+    expect(app.state.depth).toBe(1)
+    expect(level()).toBe(1)
+    tap()
+    app.go(2)
+    await settle()
     expect(level()).toBe(2)
+    app.state.blocked = true
     press()
     await settle()
     expect(level()).toBe(2)
   })
 
-  it('[B4] five presses on a screen that never stops refusing get out', async () => {
+  it('[B4] five presses on a screen that never stops refusing get out, never below the first entry', async () => {
     install()
     const app = fakeApp(0)
     await settle()
-    tap()
-    app.go(1)
-    await settle()
+    for (let d = 1; d <= 3; d++) {
+      tap()
+      app.go(d)
+      await settle()
+    }
+    expect(level()).toBe(3)
     app.state.blocked = true
+    const levels: number[] = []
     for (let i = 0; i < 5; i++) {
       press()
       await settle()
+      levels.push(level())
     }
-    expect(level()).toBe(0)
+    expect(levels).toEqual([3, 3, 2, 1, 0])
+    expect(app.state.steps).toBe(5)
   })
 })
 
@@ -830,6 +929,457 @@ describe('activation rules (A2)', () => {
     window.dispatchEvent(loaded)
     await settle()
     expect(level()).toBe(1)
+  })
+})
+
+describe('[M1] back inputs never count as the driver\'s input', () => {
+  /** A busy screen (a save running) two taps deep, at level 2. */
+  async function busyAtTwo() {
+    install()
+    const app = fakeApp(0)
+    await settle()
+    tap()
+    app.go(1)
+    await settle()
+    tap()
+    app.go(2)
+    await settle()
+    expect(level()).toBe(2)
+    app.state.blocked = true
+    return app
+  }
+
+  it.each([
+    ['an Android back swipe', swipe],
+    ['the mouse back button', mouseBack],
+    ['Alt+Left', altLeft],
+    ['the BrowserBack key', browserBackKey],
+  ])('%s on a busy screen: the levels after four are 2 2 1 0, and the screen\'s step ran each time', async (_name, back) => {
+    const app = await busyAtTwo()
+    const levels: number[] = []
+    for (let i = 0; i < 4; i++) {
+      await back()
+      await settle()
+      levels.push(level())
+    }
+    expect(levels).toEqual([2, 2, 1, 0])
+    expect(app.state.steps).toBe(4)
+    expect(app.state.depth).toBe(2)
+  })
+
+  it('a tap before each swipe, four times: still 2 2 1 0 (a tap neither resets the count nor puts a stood level back)', async () => {
+    await busyAtTwo()
+    const levels: number[] = []
+    for (let i = 0; i < 4; i++) {
+      tap()
+      await settle()
+      await swipe()
+      await settle()
+      levels.push(level())
+    }
+    expect(levels).toEqual([2, 2, 1, 0])
+  })
+
+  it('the count belongs to one busy screen: two refused, the save lands, a new busy screen refuses three as 2 2 1', async () => {
+    const app = await busyAtTwo()
+    await swipe()
+    await settle()
+    await swipe()
+    await settle()
+    expect(level()).toBe(2)
+    // The save lands: the app goes up by itself (the reminder screen).
+    app.state.blocked = false
+    app.go(1)
+    await settle()
+    expect(level()).toBe(1)
+    // A new busy screen one tap deeper.
+    tap()
+    app.go(2)
+    await settle()
+    expect(level()).toBe(2)
+    app.state.blocked = true
+    const levels: number[] = []
+    for (let i = 0; i < 3; i++) {
+      await swipe()
+      await settle()
+      levels.push(level())
+    }
+    expect(levels).toEqual([2, 2, 1])
+  })
+
+  // Review, round 2. A "No sign here" record's logger and the reminder
+  // screen its Save lands on are both one press from Home, and the logger's
+  // disabled Back unmounts without settling: only the new screen's key
+  // tells back-nav that the busy screen is gone.
+  /** Home, then a busy screen one tap deep (its step refuses) whose three presses stood. */
+  async function threeStoodAtOne(key: string) {
+    install()
+    nav.setScreen(0, () => {}, 'home')
+    await settle()
+    tap()
+    let steps = 0
+    nav.setScreen(1, () => {
+      steps++
+    }, key)
+    await settle()
+    expect(level()).toBe(1)
+    const levels: number[] = []
+    for (let i = 0; i < 3; i++) {
+      await swipe()
+      await settle()
+      levels.push(level())
+    }
+    expect(levels).toEqual([1, 1, 0])
+    expect(steps).toBe(3)
+  }
+
+  it('a new screen at the same depth ends the run: the next tap puts its level back, and a press goes Home', async () => {
+    await threeStoodAtOne('logNoSign')
+    // The save lands: the reminder screen, also one press from Home.
+    let home = false
+    nav.setScreen(1, () => {
+      home = true
+      nav.setScreen(0, () => {}, 'home')
+    }, 'remind')
+    await settle()
+    // No tap since the presses: nothing is pushed yet.
+    expect(level()).toBe(0)
+    tap()
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    expect(home).toBe(true)
+    expect(level()).toBe(0)
+  })
+
+  it('the same screen reported again (same depth, same key) keeps the run: a tap puts nothing back', async () => {
+    await threeStoodAtOne('logNoSign')
+    nav.setScreen(1, () => {}, 'logNoSign')
+    await settle()
+    tap()
+    await settle()
+    expect(level()).toBe(0)
+  })
+
+  // Gate, round 2. A start deeper than Home with no tap yet (a reminder
+  // tap's record, a share link) owes a level: the driver's next tap or
+  // typing pays it. A back input that comes first must pay nothing, or the
+  // press right after it would stay in ParkProof instead of leaving.
+  // Chromium counts these keydowns as user activation, so only back-nav's
+  // own rule stops the push. happy-dom answers getModifierState('AltGraph')
+  // with altKey, which would hide a lost altKey check: the Alt keydowns here
+  // answer as Chromium does for the left Alt key (Alt held, AltGraph not).
+  const leftAlt = (key: string): KeyboardEvent => {
+    const e = new KeyboardEvent('keydown', { bubbles: true, key, altKey: true })
+    Object.defineProperty(e, 'getModifierState', { value: (k: string) => k === 'Alt' })
+    return e
+  }
+  it.each<[string, number, () => void]>([
+    [
+      'Alt+Left',
+      0,
+      () => {
+        fire(leftAlt('Alt'))
+        fire(leftAlt('ArrowLeft'))
+      },
+    ],
+    ['Alt+Right', 0, () => fire(leftAlt('ArrowRight'))],
+    ['the BrowserBack key', 0, () => fire(new KeyboardEvent('keydown', { bubbles: true, key: 'BrowserBack' }))],
+    ['the BrowserForward key', 0, () => fire(new KeyboardEvent('keydown', { bubbles: true, key: 'BrowserForward' }))],
+    [
+      "a swipe's touch",
+      0,
+      () => {
+        fire(pointer('pointerdown'))
+        fire(new Event('touchstart', { bubbles: true }))
+        fire(pointer('pointercancel'))
+        fire(new Event('touchcancel', { bubbles: true }))
+      },
+    ],
+    [
+      'the mouse back button',
+      0,
+      () => {
+        fire(pointer('pointerdown', { pointerType: 'mouse', button: 3 }))
+        fire(new MouseEvent('mousedown', { bubbles: true, button: 3 }))
+        fire(new MouseEvent('mouseup', { bubbles: true, button: 3 }))
+        fire(pointer('pointerup', { pointerType: 'mouse', button: 3 }))
+        fire(new MouseEvent('auxclick', { bubbles: true, button: 3 }))
+      },
+    ],
+    ['a tap (the control)', 1, () => tap()],
+    ['typing a letter (the control)', 1, () => fire(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }))],
+  ])('a start that owes a level, then %s: level %i', async (_name, paid, input) => {
+    stubActivation(true)
+    install()
+    fakeApp(1)
+    await settle()
+    expect(level()).toBe(0)
+    input()
+    await settle()
+    expect(level()).toBe(paid)
+  })
+
+  it('a busy sheet that closes by itself after three presses stood (its send worked, nothing settled): the next sheet a tap opens gets its own entry', async () => {
+    install()
+    fakeApp(0)
+    await settle()
+    tap()
+    // Its step refuses every press: the send is running.
+    const closeSending = nav.registerLayer(() => {})
+    await settle()
+    expect(level()).toBe(1)
+    const levels: number[] = []
+    for (let i = 0; i < 3; i++) {
+      await swipe()
+      await settle()
+      levels.push(level())
+    }
+    expect(levels).toEqual([1, 1, 0])
+    // The thank-you closes the sheet. It was busy until it closed, so
+    // noteBackStepSettled never ran: the sheet closing ends the run.
+    closeSending()
+    await settle()
+    expect(level()).toBe(0)
+    tap()
+    nav.registerLayer(() => {})
+    await settle()
+    expect(level()).toBe(1)
+  })
+
+  it.each([
+    ['a scroll', scrollTouch],
+    ['an abandoned swipe', abandonedSwipe],
+    ['a click the app made itself', scriptClick],
+    [
+      'Ctrl+A',
+      async () => {
+        fire(new KeyboardEvent('keydown', { bubbles: true, key: 'a', ctrlKey: true }))
+        await settle()
+      },
+    ],
+    [
+      'Escape',
+      async () => {
+        fire(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
+        await settle()
+      },
+    ],
+  ])('after a press, %s leaves a sheet that opens by itself unpushed', async (_name, input) => {
+    stubActivation(true)
+    install()
+    const app = fakeApp(0)
+    await settle()
+    tap()
+    app.go(1)
+    await settle()
+    tap()
+    app.go(2)
+    await settle()
+    press()
+    await settle()
+    expect(level()).toBe(1)
+    await input()
+    const pushes = countPushes()
+    nav.registerLayer(() => {})
+    await settle()
+    expect(pushes).not.toHaveBeenCalled()
+    expect(level()).toBe(1)
+  })
+
+  it.each([
+    ['a tap', async () => tap()],
+    [
+      'typing a letter',
+      async () => {
+        fire(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }))
+      },
+    ],
+  ])('after a press, %s does push that sheet', async (_name, input) => {
+    stubActivation(true)
+    install()
+    const app = fakeApp(0)
+    await settle()
+    tap()
+    app.go(1)
+    await settle()
+    press()
+    await settle()
+    expect(level()).toBe(0)
+    await input()
+    nav.registerLayer(() => {})
+    await settle()
+    expect(level()).toBe(1)
+  })
+
+  it('canary: happy-dom leaves isTrusted unset on a click made in a test, so the App tests\' fireEvent taps count', async () => {
+    // If this fails, happy-dom started marking test events untrusted, and
+    // back-nav needs a test seam before any App test can tap.
+    expect(new MouseEvent('click', { bubbles: true }).isTrusted).not.toBe(false)
+    install()
+    const app = fakeApp(0)
+    await settle()
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    app.go(1)
+    await settle()
+    expect(level()).toBe(1)
+  })
+})
+
+describe('[M2] canOpenLayerNow: can a sheet that opens by itself have its own back step now?', () => {
+  it('yes when back-nav is not running (a component rendered on its own)', () => {
+    expect(nav.canOpenLayerNow()).toBe(true)
+  })
+
+  it('only with an unused tap, and the browser at or above every level wanted', async () => {
+    install()
+    const app = fakeApp(0)
+    await settle()
+    // No tap yet (a start, a deep link, sign-in resolving).
+    expect(nav.canOpenLayerNow()).toBe(false)
+    // A tap that changes nothing: its input is unused, before and after its reconcile.
+    tap()
+    expect(nav.canOpenLayerNow()).toBe(true)
+    await settle()
+    expect(nav.canOpenLayerNow()).toBe(true)
+    // In the commit of a tap that goes deeper, before its reconcile: the screen takes that tap.
+    tap()
+    app.go(1)
+    expect(nav.canOpenLayerNow()).toBe(false)
+    await settle()
+    expect(level()).toBe(1)
+    // The push used the tap.
+    expect(nav.canOpenLayerNow()).toBe(false)
+    // A press voids any tap made before it.
+    tap()
+    await settle()
+    expect(nav.canOpenLayerNow()).toBe(true)
+    press()
+    expect(app.state.depth).toBe(0)
+    expect(nav.canOpenLayerNow()).toBe(false)
+  })
+
+  it('yes on Done: the app went up and the browser is still on the entry above', async () => {
+    install()
+    const app = fakeApp(0)
+    await settle()
+    tap()
+    app.go(1)
+    await settle()
+    expect(level()).toBe(1)
+    // Done: the tap's commit, before the app's own go(-1).
+    tap()
+    app.go(0)
+    expect(nav.canOpenLayerNow()).toBe(true)
+    await settle()
+    expect(level()).toBe(0)
+    // Its go(-1) landed where it was aimed: the tap is still unused.
+    expect(nav.canOpenLayerNow()).toBe(true)
+  })
+
+  it('no while navigator.userActivation is inactive, even after a tap', async () => {
+    const ua = stubActivation(false)
+    install()
+    fakeApp(0)
+    await settle()
+    tap()
+    expect(nav.canOpenLayerNow()).toBe(false)
+    ua.isActive = true
+    expect(nav.canOpenLayerNow()).toBe(true)
+  })
+
+  it('[R2-A5] no on a tap more than 4 s old, so the push a render later still finds the activation live', async () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000)
+    install()
+    fakeApp(0)
+    await settle()
+    tap()
+    clock.mockReturnValue(10_000 + 3_900)
+    expect(nav.canOpenLayerNow()).toBe(true)
+    clock.mockReturnValue(10_000 + 4_900)
+    expect(nav.canOpenLayerNow()).toBe(false)
+    // A new tap is a new window.
+    tap()
+    expect(nav.canOpenLayerNow()).toBe(true)
+  })
+
+  it('no while another sheet the driver opened still owes its level', async () => {
+    install()
+    fakeApp(0)
+    await settle()
+    // A sheet opened in the commit of this tap, before its reconcile.
+    tap()
+    nav.registerLayer(() => {})
+    expect(nav.canOpenLayerNow()).toBe(false)
+  })
+})
+
+describe('[R2-A2] a busy step that settles ends the run of standing presses', () => {
+  /** A sheet on Home that refuses presses while `busy` (FeedbackModal while sending), opened by a tap. */
+  async function busySheetOnHome() {
+    install()
+    fakeApp(0)
+    await settle()
+    const sheet = { busy: true, closed: false }
+    tap()
+    const off = nav.registerLayer(() => {
+      if (sheet.busy) return
+      sheet.closed = true
+      off()
+    })
+    await settle()
+    expect(level()).toBe(1)
+    const levels: number[] = []
+    for (let i = 0; i < 3; i++) {
+      await swipe()
+      await settle()
+      levels.push(level())
+    }
+    // The third stood: the sheet is open with nothing below it.
+    expect(levels).toEqual([1, 1, 0])
+    return sheet
+  }
+
+  it('the send fails after three presses stood: the next tap puts its level back, so a press closes it and Home stays', async () => {
+    const sheet = await busySheetOnHome()
+    // The send fails: the sheet takes presses again. Nothing is pushed
+    // without a tap since the presses.
+    sheet.busy = false
+    nav.noteBackStepSettled()
+    await settle()
+    expect(level()).toBe(0)
+    tap()
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    expect(sheet.closed).toBe(true)
+    expect(level()).toBe(0)
+  })
+
+  it('a tap while it is still busy puts nothing back; once it settles, that tap (unused, still live) does', async () => {
+    const sheet = await busySheetOnHome()
+    tap()
+    await settle()
+    expect(level()).toBe(0)
+    sheet.busy = false
+    nav.noteBackStepSettled()
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    expect(sheet.closed).toBe(true)
+    expect(level()).toBe(0)
+  })
+
+  it('without it, the tap after the failure leaves the sheet with nothing below it', async () => {
+    const sheet = await busySheetOnHome()
+    sheet.busy = false
+    tap()
+    await settle()
+    expect(level()).toBe(0)
+  })
+
+  it('does nothing when back-nav is not running', () => {
+    expect(() => nav.noteBackStepSettled()).not.toThrow()
   })
 })
 
