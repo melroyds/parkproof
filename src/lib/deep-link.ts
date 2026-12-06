@@ -84,7 +84,8 @@ export function parseDeepLink(search: string, hash: string = ''): DeepLink | nul
 /**
  * Remove deep-link params from the address bar, and a share link from the
  * fragment, without a navigation (replaceState), so a refresh or a copied
- * address bar doesn't carry the link on.
+ * address bar doesn't carry the link on. The entry's state is kept: it
+ * carries the system back stamp (lib/back-nav.ts).
  */
 export function clearDeepLinkParams(): void {
   if (typeof window === 'undefined') return
@@ -101,5 +102,5 @@ export function clearDeepLinkParams(): void {
     hash = ''
     changed = true
   }
-  if (changed) window.history.replaceState({}, '', url.pathname + url.search + hash)
+  if (changed) window.history.replaceState(window.history.state, '', url.pathname + url.search + hash)
 }

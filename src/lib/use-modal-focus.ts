@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { useBackLayer } from './use-back-nav'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -22,6 +23,11 @@ export interface ModalFocusOptions {
  * `onEscape` on Escape, and gives focus back to whatever had it before the
  * dialog opened when it unmounts, or to `returnFocus()` when that element
  * has gone.
+ *
+ * With `onEscape`, the dialog is also a back layer (lib/back-nav.ts): the
+ * system back (the Android back key and gesture, the browser's back
+ * button) runs the same action as Escape, so the two always agree, and the
+ * sheet closes before the screen behind it moves.
  */
 export function useModalFocus(dialogRef: RefObject<HTMLElement | null>, options: ModalFocusOptions = {}): void {
   // The latest handlers, so a new callback doesn't re-run the effect (which
@@ -33,6 +39,7 @@ export function useModalFocus(dialogRef: RefObject<HTMLElement | null>, options:
     returnFocus.current = options.returnFocus
   })
   const initialFocus = options.initialFocus
+  useBackLayer(Boolean(options.onEscape), () => options.onEscape?.())
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null

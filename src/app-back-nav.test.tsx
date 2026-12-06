@@ -1,0 +1,751 @@
+// @vitest-environment happy-dom
+//
+// System back in the real App (lib/back-nav.ts, Android field test of
+// 28 Nov 2026: the phone's back left ParkProof from every screen). The
+// screens here are real; only the network, signing, sync and the share
+// link's receive view are faked. A press is history.back(): happy-dom runs
+// its popstate inside the call, the step runs under flushSync, so the
+// screen it lands on is on the page when act() returns. A push needs a tap
+// (fireEvent counts as one) and happens in a microtask: `settle()` after
+// taps before reading history.
+//
+// One window lives for the whole file: each test starts on its own first
+// entry (beforeEach replaceState) and never presses below it.
+import { StrictMode } from 'react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from './lib/i18n'
+import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
+import { createMemoryPhotoBackend, setPhotoBackendForTests } from './lib/photo-store'
+import { getSession, notifyRecordsChanged, saveSession } from './lib/storage'
+import { levelOf } from './lib/back-nav'
+import ErrorBoundary from './components/ErrorBoundary'
+import BackButton from './components/ui/BackButton'
+import type { ParkingSession } from './types'
+import App from './App'
+
+const mocks = vi.hoisted(() => ({
+  cancelPushReminders: vi.fn(async () => ({ ok: true as const, deleted: 0 })),
+  cancelInTabReminders: vi.fn(() => 0),
+  deleteAccount: vi.fn(async (): Promise<void> => {}),
+  submitUserFeedback: vi.fn(async (): Promise<void> => {}),
+  signIn: vi.fn(async (): Promise<void> => {}),
+  handleCallback: vi.fn(async () => false),
+  sharedTokens: [] as string[],
+  crash: { on: false },
+}))
+
+vi.mock('./lib/signing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/signing')>()),
+  runSigningSweep: vi.fn(),
+  installSigningTriggers: vi.fn(() => () => {}),
+  setSignedRecordListener: vi.fn(),
+  scheduleDepartureCatchUp: vi.fn(() => () => {}),
+}))
+vi.mock('./lib/federated-auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/federated-auth')>()),
+  handleCallback: mocks.handleCallback,
+}))
+vi.mock('./lib/sync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/sync')>()),
+  performInitialSync: vi.fn(async () => ({ uploaded: 0, pulled: 0, alreadyInSync: 0, listFailed: false })),
+  mirrorSessionUpdateToCloud: vi.fn(),
+  mirrorSessionToCloud: vi.fn(async () => ({ photoFailed: false })),
+  deleteCloudSession: vi.fn(async () => {}),
+  deleteAccount: mocks.deleteAccount,
+}))
+vi.mock('./lib/push', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/push')>()),
+  cancelPushReminders: mocks.cancelPushReminders,
+}))
+vi.mock('./lib/notifications', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/notifications')>()),
+  cancelInTabReminders: mocks.cancelInTabReminders,
+}))
+vi.mock('./lib/user-feedback', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/user-feedback')>()),
+  submitUserFeedback: mocks.submitUserFeedback,
+}))
+vi.mock('./lib/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/auth')>()),
+  signIn: mocks.signIn,
+}))
+vi.mock('./lib/pdf', () => ({
+  materializeRemotePhotos: async (s: ParkingSession) => s,
+  pdfPhotoRoles: () => ['sign', 'car'],
+  downloadPdf: () => {},
+}))
+vi.mock('./lib/pdf-fonts', () => ({ prefetchPdfFont: async () => {} }))
+// The receive view itself is covered in components/share.test.tsx. This one
+// keeps the real Back, as the real view has.
+vi.mock('./components/SharedLinkView', () => ({
+  default: (p: { token: string; onDone: () => void }) => {
+    mocks.sharedTokens.push(p.token)
+    return (
+      <div>
+        <BackButton onClick={p.onDone}>Fake shared back</BackButton>
+        <h2>Fake shared {p.token}</h2>
+      </div>
+    )
+  },
+}))
+// The signed parts panel, with a switch that makes it crash (ErrorBoundary).
+vi.mock('./components/ChainPanel', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./components/ChainPanel')>()
+  const Real = actual.default
+  return {
+    ...actual,
+    default: (props: Parameters<typeof Real>[0]) => {
+      if (mocks.crash.on) throw new Error('boom: a render crash')
+      return <Real {...props} />
+    },
+  }
+})
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+
+function auth(over: Partial<AuthContextValue> = {}): AuthContextValue {
+  return { user: null, loading: false, configured: false, refresh: async () => {}, signOut: () => {}, ...over }
+}
+const SIGNED_IN = auth({ user: { userId: 'user-1', email: 'driver@example.com' } as AuthContextValue['user'], configured: true })
+
+function renderApp(value: AuthContextValue = auth(), { strict = false, boundary = false } = {}) {
+  let tree = <App />
+  if (boundary) tree = <ErrorBoundary>{tree}</ErrorBoundary>
+  tree = <AuthContext.Provider value={value}>{tree}</AuthContext.Provider>
+  if (strict) tree = <StrictMode>{tree}</StrictMode>
+  return render(tree)
+}
+
+function record(over: Partial<ParkingSession> = {}): ParkingSession {
+  return {
+    id: 'rec-1',
+    arrived_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+    location: { lat: -37.8136, lng: 144.9631, address: '12 King St, Melbourne VIC' },
+    sign_photo: null,
+    car_photo: null,
+    rules: '2P',
+    observations: [],
+    expires_at: new Date(Date.now() + 90 * 60_000).toISOString(),
+    confidence: 'high',
+    ...over,
+  }
+}
+/** A record that has ended: History lists it, Home shows no card for it. */
+const ended = (over: Partial<ParkingSession> = {}) =>
+  record({ ended_at: new Date(Date.now() - 5 * 60_000).toISOString(), ...over })
+
+const level = () => levelOf(window.history.state)
+/** Runs the reconcile a tap or a commit queued (pushes and the app's own go()). */
+const settle = () => act(async () => {})
+/** The driver presses back (the Android key or gesture). */
+const press = () =>
+  act(() => {
+    window.history.back()
+  })
+/** A tap somewhere that changes nothing (pays an owed level, as any tap does). */
+const tapPage = () => fireEvent.click(document.body)
+
+/** Which screen is showing, by its heading. */
+function where(): string {
+  if (document.getElementById('home-scan')) return 'home'
+  const headings: Array<[string, string]> = [
+    ['history', t('history.header')],
+    ['record', t('session.header')],
+    ['settings', t('prefs.header')],
+    ['account', t('settings.header')],
+    ['privacy', t('privacy.header')],
+    ['about', t('about.title')],
+    ['recurring', t('recurring.title')],
+    ['recurring editor', t('recurring.editTitleNew')],
+    ['notice', t('notice.title')],
+    ['appeal', t('appeal.captureHeader')],
+    ['signin', t('auth.signInHeader')],
+    ['scan', t('scanner.header')],
+    ['actives', t('active.allActiveHeader')],
+  ]
+  // Screen titles only (h1 and h2): cards on a screen have h3s of their own.
+  const isTitle = (name: string) =>
+    screen.queryAllByRole('heading', { name, level: 1 }).length + screen.queryAllByRole('heading', { name, level: 2 }).length > 0
+  const found = headings.filter(([, name]) => isTitle(name)).map(([k]) => k)
+  return found.join(' + ') || 'unknown'
+}
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const openHistory = () => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('home.history')}`) }))
+const openSettings = () => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('home.settings')}`) }))
+const openRecordRow = () => fireEvent.click(screen.getByRole('button', { name: /12 King St/ }))
+const openCard = () => fireEvent.click(screen.getByRole('button', { name: /^Active parking record at / }))
+
+beforeAll(async () => {
+  await i18n.changeLanguage('en')
+})
+beforeEach(() => {
+  localStorage.clear()
+  window.history.replaceState({}, '', '/app/')
+  setPhotoBackendForTests(createMemoryPhotoBackend())
+  mocks.sharedTokens.length = 0
+  mocks.crash.on = false
+  for (const m of [mocks.cancelPushReminders, mocks.cancelInTabReminders, mocks.deleteAccount, mocks.submitUserFeedback, mocks.signIn]) {
+    m.mockClear()
+  }
+  mocks.handleCallback.mockReset()
+  mocks.handleCallback.mockImplementation(async () => false)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: vi.fn() }, configurable: true })
+  Object.defineProperty(window, 'confirm', { value: vi.fn(() => true), configurable: true, writable: true })
+})
+afterEach(() => {
+  cleanup()
+  setPhotoBackendForTests(null)
+  delete (navigator as { userActivation?: unknown }).userActivation
+  vi.restoreAllMocks()
+})
+
+describe('presses walk the screens the on-screen Backs walk', () => {
+  it('Home, History, a record: back goes to History, then Home, and the first entry is left (a real press now leaves)', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    expect(level()).toBe(0)
+    openHistory()
+    await settle()
+    expect(where()).toBe('history')
+    expect(level()).toBe(1)
+    openRecordRow()
+    await settle()
+    expect(where()).toBe('record')
+    expect(level()).toBe(2)
+    press()
+    expect(where()).toBe('history')
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+
+  it('the on-screen Backs still work, and round trips leave no stray entry', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    const start = window.history.length
+    openHistory()
+    await settle()
+    openRecordRow()
+    await settle()
+    expect(window.history.length).toBe(start + 2)
+    click(t('common.backToHistory'))
+    await settle()
+    expect(where()).toBe('history')
+    expect(level()).toBe(1)
+    click(t('common.backToHome'))
+    await settle()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+    // Again: the entries are reused, never stacked.
+    for (let i = 0; i < 2; i++) {
+      openHistory()
+      await settle()
+      openRecordRow()
+      await settle()
+      click(t('common.backToHistory'))
+      await settle()
+      click(t('common.backToHome'))
+      await settle()
+    }
+    expect(window.history.length).toBe(start + 2)
+    expect(level()).toBe(0)
+  })
+
+  // The parity table: for each route, one render taps the screen's own
+  // Back and another presses back. Both must land on the same screen.
+  const routes: Array<{
+    name: string
+    auth?: AuthContextValue
+    records?: ParkingSession[]
+    open: () => unknown
+    at: string
+    back: string | RegExp
+    lands: string
+  }> = [
+    { name: 'Home to History', open: openHistory, at: 'history', back: t('common.backToHome'), lands: 'home' },
+    {
+      name: 'History to a record',
+      open: async () => {
+        openHistory()
+        await settle()
+        openRecordRow()
+      },
+      at: 'record',
+      back: t('common.backToHistory'),
+      lands: 'history',
+    },
+    {
+      name: 'the Home card to its record',
+      records: [record()],
+      open: openCard,
+      at: 'record',
+      back: t('common.backToHistory'),
+      lands: 'history',
+    },
+    {
+      name: 'the actives list to a record',
+      records: [record(), record({ id: 'rec-2', location: { lat: -37.81, lng: 144.96, address: '9 Queen St' } })],
+      open: async () => {
+        click(t('active.morePillAria', { count: 1 }))
+        await settle()
+        fireEvent.click(screen.getAllByRole('button', { name: /9 Queen St/ })[0])
+      },
+      at: 'record',
+      back: t('common.backToHistory'),
+      lands: 'history',
+    },
+    { name: 'Home to Settings', open: openSettings, at: 'settings', back: t('common.back'), lands: 'home' },
+    {
+      name: 'Settings to Account',
+      auth: SIGNED_IN,
+      open: async () => {
+        openSettings()
+        await settle()
+        click(t('prefs.openAccount'))
+      },
+      at: 'account',
+      back: t('common.back'),
+      lands: 'settings',
+    },
+    {
+      name: 'Account to Privacy',
+      auth: SIGNED_IN,
+      open: async () => {
+        openSettings()
+        await settle()
+        click(t('prefs.openAccount'))
+        await settle()
+        click(t('settings.privacyCta'))
+      },
+      at: 'privacy',
+      back: t('common.back'),
+      lands: 'account',
+    },
+    {
+      name: 'Settings to Privacy',
+      open: async () => {
+        openSettings()
+        await settle()
+        click(t('prefs.privacyCta'))
+      },
+      at: 'privacy',
+      back: t('common.back'),
+      lands: 'settings',
+    },
+    { name: 'Home to Privacy', open: () => click(t('common.privacy')), at: 'privacy', back: t('common.back'), lands: 'home' },
+    { name: 'Home to About', open: () => click(t('common.about')), at: 'about', back: t('common.back'), lands: 'home' },
+    {
+      name: 'Home to weekly reminders',
+      open: () => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('recurring.homeRow')}`) })),
+      at: 'recurring',
+      back: t('common.backToHome'),
+      lands: 'home',
+    },
+    { name: 'Home to the notice lookup', open: () => click(t('home.fineStart')), at: 'notice', back: t('common.backToHome'), lands: 'home' },
+    {
+      name: 'a record to the appeal letter',
+      open: async () => {
+        openHistory()
+        await settle()
+        openRecordRow()
+        await settle()
+        click(t('session.draftAppeal'))
+      },
+      at: 'appeal',
+      back: t('common.backToSession'),
+      lands: 'record',
+    },
+    {
+      name: 'Home to sign in (from Settings)',
+      auth: auth({ configured: true }),
+      open: async () => {
+        openSettings()
+        await settle()
+        click(t('prefs.signIn'))
+      },
+      at: 'signin',
+      back: t('common.back'),
+      lands: 'home',
+    },
+  ]
+
+  /** Back presses from each landing screen to Home. */
+  const LANDING_LEVEL: Record<string, number> = { home: 0, history: 1, settings: 1, account: 2, record: 2 }
+
+  for (const route of routes) {
+    it(`parity: ${route.name}`, async () => {
+      const landings: string[] = []
+      for (const how of ['tap', 'press'] as const) {
+        localStorage.clear()
+        window.history.replaceState({}, '', '/app/')
+        for (const r of route.records ?? [ended()]) saveSession(r)
+        renderApp(route.auth ?? auth())
+        await settle()
+        await route.open()
+        await settle()
+        expect(where(), `${how}: opened`).toBe(route.at)
+        const before = level()
+        if (how === 'tap') click(route.back)
+        else press()
+        await settle()
+        landings.push(where())
+        // The level the landing screen has, either way: nothing was pushed by the press.
+        expect(level(), `${how}: level`).toBe(LANDING_LEVEL[route.lands])
+        expect(level(), `${how}: level`).toBeLessThanOrEqual(before)
+        cleanup()
+      }
+      expect(landings).toEqual([route.lands, route.lands])
+    })
+  }
+})
+
+describe('sheets and panels close first', () => {
+  it('a record with the share sheet open: a press closes the sheet only, the next goes to History', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    openHistory()
+    await settle()
+    openRecordRow()
+    await settle()
+    click(t('share.action'))
+    await settle()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(level()).toBe(3)
+    press()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(where()).toBe('record')
+    expect(level()).toBe(2)
+    press()
+    expect(where()).toBe('history')
+  })
+
+  it("the Home card's I've left sheet: a press is Cancel, and nothing is recorded", async () => {
+    saveSession(record())
+    renderApp()
+    await settle()
+    click(t('active.iveLeftAria'))
+    await settle()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(level()).toBe(1)
+    press()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(where()).toBe('home')
+    expect(getSession('rec-1')?.ended_at).toBeUndefined()
+    expect(mocks.cancelPushReminders).not.toHaveBeenCalled()
+    expect(mocks.cancelInTabReminders).not.toHaveBeenCalled()
+  })
+
+  it('weekly reminders: a press closes the editor, the next goes home', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('recurring.homeRow')}`) }))
+    await settle()
+    click(t('recurring.add'))
+    await settle()
+    expect(where()).toBe('recurring editor')
+    expect(level()).toBe(2)
+    press()
+    expect(where()).toBe('recurring')
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+
+  it('the scanner\'s "No sign here" panel: a press closes it, the next goes home', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    fireEvent.click(document.getElementById('home-scan')!)
+    await settle()
+    expect(where()).toBe('scan')
+    click(t('scanner.noSignHere'))
+    await settle()
+    expect(screen.getByText(t('scanner.noSignChooseHeader'))).toBeTruthy()
+    expect(level()).toBe(2)
+    press()
+    expect(screen.queryByText(t('scanner.noSignChooseHeader'))).toBeNull()
+    expect(where()).toBe('scan')
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+  })
+
+  it('the language list on Home closes on a press, before back leaves Home', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    click(t('language.title'))
+    await settle()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    expect(level()).toBe(1)
+    press()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+})
+
+describe('busy screens hold back (at most two presses in a row)', () => {
+  it('feedback (?feedback=open): a press closes it; while it is sending a press leaves it open', async () => {
+    saveSession(ended())
+    window.history.replaceState({}, '', '/app/?feedback=open')
+    renderApp()
+    await settle()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    // Opened by the link, with no tap yet: its level is owed until one.
+    expect(level()).toBe(0)
+    fireEvent.click(screen.getByLabelText(new RegExp(t('feedback.messageLabel'))))
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(level()).toBe(0)
+
+    let finish: () => void = () => {}
+    mocks.submitUserFeedback.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+    click(t('common.sendFeedback'))
+    await settle()
+    fireEvent.change(screen.getByLabelText(new RegExp(t('feedback.messageLabel'))), { target: { value: 'The sign reader is great' } })
+    click(t('feedback.send'))
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    await settle()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(level()).toBe(1)
+    await act(async () => finish())
+    expect(screen.getByText(t('feedback.successTitle'))).toBeTruthy()
+  })
+
+  it('[A5] a send that never settles: three presses leave the modal open and back at the first entry', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    mocks.submitUserFeedback.mockImplementationOnce(() => new Promise<void>(() => {}))
+    click(t('common.sendFeedback'))
+    await settle()
+    expect(level()).toBe(1)
+    fireEvent.change(screen.getByLabelText(new RegExp(t('feedback.messageLabel'))), { target: { value: 'Hello' } })
+    click(t('feedback.send'))
+    await settle()
+    press()
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    await settle()
+    // The third press stands: the modal is still sending, and a fourth press would leave.
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByText(t('feedback.sending'))).toBeTruthy()
+    expect(level()).toBe(0)
+  })
+
+  it('Account while Delete forever runs: a press changes nothing; the failure then shows on Account', async () => {
+    saveSession(ended())
+    renderApp(SIGNED_IN)
+    await settle()
+    openSettings()
+    await settle()
+    click(t('prefs.openAccount'))
+    await settle()
+    expect(where()).toBe('account')
+    expect(level()).toBe(2)
+    let fail: (err: Error) => void = () => {}
+    mocks.deleteAccount.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => (fail = reject)))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    click(t('settings.deleteStart'))
+    fireEvent.change(screen.getByLabelText(t('settings.deleteConfirmLabel')), { target: { value: 'DELETE' } })
+    click(t('settings.deleteForever'))
+    await settle()
+    expect(screen.getByRole('button', { name: t('settings.deleting') })).toBeTruthy()
+    press()
+    await settle()
+    expect(where()).toBe('account')
+    expect(level()).toBe(2)
+    await act(async () => fail(new Error('API 500')))
+    expect(where()).toBe('account')
+    expect(screen.getByText(t('errors.deleteAccountFailed'))).toBeTruthy()
+    // Not busy any more: back works again.
+    press()
+    expect(where()).toBe('settings')
+  })
+})
+
+describe('links and starts', () => {
+  it('?session= with no gesture yet: nothing pushed at load, the URL cleaned, then the first tap catches up', async () => {
+    const ua = { isActive: false }
+    Object.defineProperty(navigator, 'userActivation', { value: ua, configurable: true })
+    saveSession(ended())
+    window.history.replaceState({}, '', '/app/?session=rec-1')
+    const start = window.history.length
+    renderApp()
+    await settle()
+    expect(where()).toBe('record')
+    expect(window.location.search).toBe('')
+    expect(window.history.length).toBe(start)
+    expect(window.history.state).toEqual({ parkproofBack: 0 })
+    ua.isActive = true
+    tapPage()
+    await settle()
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('history')
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+
+  it('[A3] the Home card to its record pushes one entry for the tap; a press without another tap shows History', async () => {
+    saveSession(record())
+    renderApp()
+    await settle()
+    const pushes = vi.spyOn(window.history, 'pushState')
+    openCard()
+    await settle()
+    expect(where()).toBe('record')
+    expect(pushes).toHaveBeenCalledTimes(1)
+    press()
+    await settle()
+    expect(where()).toBe('history')
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+  })
+
+  it('the OAuth callback adds no entry, ends on /app/ and stamps the entry 0', async () => {
+    window.history.replaceState({}, '', '/app/?code=abc&state=xyz')
+    mocks.handleCallback.mockImplementation(async () => true)
+    const start = window.history.length
+    renderApp()
+    await settle()
+    await settle()
+    expect(window.location.pathname + window.location.search).toBe('/app/')
+    expect(window.history.state).toEqual({ parkproofBack: 0 })
+    expect(window.history.length).toBe(start)
+  })
+
+  it('a reload away from Home starts on Home and walks down to the first entry, running no step', async () => {
+    saveSession(ended())
+    window.history.pushState({ parkproofBack: 1 }, '', '/app/')
+    window.history.pushState({ parkproofBack: 2 }, '', '/app/')
+    renderApp()
+    await settle()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+
+  it('under StrictMode, Home to History adds exactly one entry, and a press returns home', async () => {
+    saveSession(ended())
+    renderApp(auth(), { strict: true })
+    await settle()
+    const start = window.history.length
+    openHistory()
+    await settle()
+    expect(window.history.length).toBe(start + 1)
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+})
+
+describe('share links opened in the running app (fragment navigations)', () => {
+  /** What the browser does when a share link lands in an open tab: a new entry, popstate, then hashchange. */
+  function shareLinkArrives(token: string) {
+    act(() => {
+      window.history.pushState(null, '', `/app/#share=${token}`)
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    })
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+  }
+
+  it('[A1] on Home before any tap: the shared view opens, and a press goes back home to the first entry', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    shareLinkArrives('1.home')
+    await settle()
+    expect(screen.getByText('Fake shared 1.home')).toBeTruthy()
+    expect(window.location.hash).toBe('')
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+
+  it('mid-flow on Settings: no step runs, the link waits, and back from Settings opens it, as the on-screen Back does', async () => {
+    saveSession(ended())
+    renderApp()
+    await settle()
+    openSettings()
+    await settle()
+    expect(level()).toBe(1)
+    shareLinkArrives('1.later')
+    await settle()
+    expect(where()).toBe('settings')
+    expect(mocks.sharedTokens).toEqual([])
+    press()
+    expect(screen.getByText('Fake shared 1.later')).toBeTruthy()
+    expect(level()).toBe(1)
+    press()
+    expect(where()).toBe('home')
+    expect(level()).toBe(0)
+  })
+})
+
+describe('late answers and crashes', () => {
+  it('[A8] a sign-in that finishes after back signs in where the driver is, never pulls them home', async () => {
+    saveSession(ended())
+    let finish: () => void = () => {}
+    mocks.signIn.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+    renderApp(auth({ configured: true }))
+    await settle()
+    openSettings()
+    await settle()
+    click(t('prefs.signIn'))
+    await settle()
+    expect(where()).toBe('signin')
+    fireEvent.change(screen.getByLabelText(t('auth.email')), { target: { value: 'driver@example.com' } })
+    fireEvent.change(screen.getByLabelText(t('auth.password')), { target: { value: 'a-long-password' } })
+    click(t('auth.signInBtn'))
+    await settle()
+    expect(mocks.signIn).toHaveBeenCalledTimes(1)
+    press()
+    expect(where()).toBe('home')
+    openHistory()
+    await settle()
+    await act(async () => finish())
+    expect(where()).toBe('history')
+  })
+
+  it('[A9] a crash on a record: the fallback shows, and the app\'s entries are dropped so one press leaves', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    saveSession(ended())
+    renderApp(auth(), { boundary: true })
+    await settle()
+    openHistory()
+    await settle()
+    openRecordRow()
+    await settle()
+    expect(level()).toBe(2)
+    mocks.crash.on = true
+    act(() => notifyRecordsChanged())
+    await settle()
+    expect(screen.getByText(t('errors.boundaryTitle'))).toBeTruthy()
+    expect(level()).toBe(0)
+  })
+})

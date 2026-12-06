@@ -9,6 +9,7 @@ import IT from 'country-flag-icons/react/3x2/IT'
 import GR from 'country-flag-icons/react/3x2/GR'
 import IN from 'country-flag-icons/react/3x2/IN'
 import { SUPPORTED_LANGUAGES, type LanguageCode } from '../lib/i18n'
+import { useBackLayer } from '../lib/use-back-nav'
 
 /**
  * Map of ISO 3166-1 alpha-2 country code → flag component. Centralised so
@@ -46,6 +47,8 @@ export default function LanguageSelector() {
 
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  // System back (lib/back-nav.ts) closes the list as Escape does, before it leaves Home.
+  useBackLayer(open, () => setOpen(false))
 
   // Close on outside-click. Also close on Escape so keyboard users have a
   // clean exit without having to find the trigger button again.

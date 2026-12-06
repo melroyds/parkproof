@@ -114,6 +114,7 @@ import { handleCallback as handleFederatedCallback } from './lib/federated-auth'
 import { cancelPushReminders, installPushRegistrationRefresh } from './lib/push'
 import { cancelInTabReminders } from './lib/notifications'
 import { clearDeepLinkParams, parseDeepLink } from './lib/deep-link'
+import { useBackNavigation } from './lib/use-back-nav'
 import { isWorkdayEnabled } from './lib/features'
 import {
   firstStopOffer,
@@ -275,6 +276,88 @@ function scanViewFor(name: ReadingView, fields: Omit<ScanView<'result'>, 'name'>
     default:
       return { name: 'result', ...fields }
   }
+}
+
+/**
+ * Where each screen's Back goes: the one table both the on-screen Backs
+ * (App passes goBack to them) and system back (the history depth, see
+ * lib/back-nav.ts) come from, so the two can't disagree. Null on Home.
+ * Exhaustive: a new View can't compile without a decision here. Screens
+ * with no on-screen Back (the reading, a result outside a workday, the
+ * reminder screen) go home, as the screens around them do.
+ */
+function backViewFor(view: View): View | null {
+  switch (view.name) {
+    case 'home':
+      return null
+    case 'logging':
+      // A workday stop's logger goes home with the workday still between moves (T6b item 6).
+      return view.draft.workday
+        ? { name: 'home' }
+        : {
+            name: 'result',
+            result: view.result,
+            signPhoto: view.signPhoto,
+            signPhotoMeta: view.signPhotoMeta,
+            coords: view.coords,
+            draft: view.draft,
+          }
+    case 'logNoSign':
+      return view.unread ? view.unread.back : { name: 'home' }
+    case 'session':
+      return view.session.shared_from || !view.returnTo ? { name: 'history' } : { name: 'workday', ...view.returnTo }
+    case 'workday':
+      return view.back === 'home' ? { name: 'home' } : { name: 'history' }
+    case 'appeal':
+      return view.returnTo
+        ? { name: 'notice', snapshot: view.returnTo }
+        : view.session
+          ? { name: 'session', session: view.session }
+          : { name: 'home' }
+    case 'account':
+      return { name: 'settings' }
+    case 'privacy':
+      return view.back === 'settings'
+        ? { name: 'settings' }
+        : view.back === 'account'
+          ? { name: 'account' }
+          : { name: 'home' }
+    case 'scan':
+    case 'loading':
+    case 'clarify':
+    case 'result':
+    case 'noReadableSign':
+    case 'remind':
+    case 'history':
+    case 'actives':
+    case 'workdayStart':
+    case 'notice':
+    case 'signin':
+    case 'settings':
+    case 'about':
+    case 'recurring':
+    case 'shared':
+    case 'error':
+      return { name: 'home' }
+    default: {
+      const unhandled: never = view
+      return unhandled
+    }
+  }
+}
+
+/**
+ * Back presses from this view to Home with nothing open: the depth system
+ * back keeps in history. With workday mode off a workday view renders
+ * Home, so it counts as Home.
+ */
+function backDepthFor(view: View, workdayOn: boolean): number {
+  let depth = 0
+  for (let v: View | null = view; v && depth < 8; v = backViewFor(v)) {
+    if (v.name === 'home' || (!workdayOn && (v.name === 'workday' || v.name === 'workdayStart'))) break
+    depth++
+  }
+  return depth
 }
 
 function stripDataUrlPrefix(dataUrl: string): string {
@@ -593,8 +676,9 @@ function App() {
           // URL bar to reflect where the user actually IS — the React
           // PWA at /app/ — not the OAuth callback path. Replacing rather
           // than pushing means there's no back-button stop on the dead
-          // /auth/callback URL.
-          window.history.replaceState({}, '', '/app/')
+          // /auth/callback URL. The state is kept: it carries the system
+          // back stamp (lib/back-nav.ts).
+          window.history.replaceState(window.history.state, '', '/app/')
           await auth.refresh()
         }
       } catch (err) {
@@ -682,6 +766,11 @@ function App() {
     return () => setSignedRecordListener(null)
   }, [userId])
 
+  // Bumped by every back step (goBack): a sign reading still running when
+  // the driver goes back is dropped when its answer comes, so it can't pull
+  // them back from wherever they went (handleCapture, reuseSession).
+  const readSeq = useRef(0)
+
   const handleCapture = async (
     dataUrl: string,
     mediaType: string,
@@ -699,6 +788,7 @@ function App() {
       setView({ name: 'scan' })
       return
     }
+    const seq = ++readSeq.current
     setView({ name: 'loading' })
     try {
       const base64 = stripDataUrlPrefix(dataUrl)
@@ -707,6 +797,7 @@ function App() {
       // coordinates place it without doubt (T4 item 3).
       const profile = loadProfile()
       const result = await translateSign(base64, mediaType, coords, signReaderExtras(profile, parkingStateForCoords(coords)))
+      if (seq !== readSeq.current) return
       // The new record's driver defaults to the name saved in Settings. A
       // scan while a workday is between moves is its next stop (T6b item 6):
       // the draft carries the workday link, read now, not at render.
@@ -716,6 +807,7 @@ function App() {
       // 'missing' and 'not_a_parking_sign' have no answer to show (T3).
       setView(scanViewFor(viewForReading(result), { result, signPhoto: dataUrl, signPhotoMeta, coords, draft }))
     } catch (err) {
+      if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
       setView({ name: 'error', message, offline: isOffline() })
     }
@@ -740,15 +832,19 @@ function App() {
   // happens before the view switches to `loading`, and meanwhile the
   // re-check buttons are still on screen: a second tap must not start a
   // second refresh (another model call, and the later answer would win).
-  const reuseInFlight = useRef(false)
+  // It holds the running call's own token: back from the reading screen
+  // releases it for a new Re-check, and the abandoned call's finally then
+  // leaves the new call's guard alone.
+  const reuseInFlight = useRef<object | null>(null)
 
   const handleReuseSession = async (session: ParkingSession) => {
     if (reuseInFlight.current) return
-    reuseInFlight.current = true
+    const call = {}
+    reuseInFlight.current = call
     try {
       await reuseSession(session)
     } finally {
-      reuseInFlight.current = false
+      if (reuseInFlight.current === call) reuseInFlight.current = null
     }
   }
 
@@ -772,7 +868,10 @@ function App() {
     // bytes not on this device) send the driver to a fresh scan instead.
     // Checked BEFORE switching to `loading`: returning from the loading view
     // used to leave the spinner up forever.
+    const seq = ++readSeq.current
     const signPhoto = await getSessionPhoto(session, 'sign')
+    // Back was pressed or tapped meanwhile: this Re-check is dropped.
+    if (seq !== readSeq.current) return
     if (!signPhoto) {
       setView({ name: 'scan' })
       return
@@ -790,6 +889,7 @@ function App() {
         session.location,
         signReaderExtras(profile, parkingStateForRecord(session)),
       )
+      if (seq !== readSeq.current) return
       // Trust the model only for current-time fields. Everything else is the
       // user-verified prior reading — we don't want the model to "re-creatively"
       // change observations, rules text, the chosen variant, or what the
@@ -816,6 +916,7 @@ function App() {
         }),
       )
     } catch (err) {
+      if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
       setView({ name: 'error', message, offline: isOffline() })
     }
@@ -1308,6 +1409,24 @@ function App() {
     setView({ name: 'history' })
   }
 
+  /**
+   * The ONE back step: every screen's on-screen Back, and system back on a
+   * screen with no Back of its own (the reading, a result, the reminder
+   * screen, the error screen). It goes where backViewFor says, and drops a
+   * sign reading still in flight (readSeq), so a late answer never pulls
+   * the driver back.
+   */
+  const goBack = () => {
+    readSeq.current += 1
+    // A Re-check abandoned on the reading screen mustn't swallow the next one.
+    if (view.name === 'loading') reuseInFlight.current = null
+    setView(backViewFor(view) ?? { name: 'home' })
+  }
+  // System back (the Android back key and gesture, the browser's back
+  // button, the iPhone swipe): one history entry per back step, see
+  // lib/back-nav.ts. BackButton and the sheets register their own steps.
+  useBackNavigation(oauthCallbackPending ? 0 : backDepthFor(view, workdayOn), goBack)
+
   // OAuth federation callback splash — first paint when ?code=/?state=
   // are present, replaces what would otherwise be a brief flash of the
   // home view (marketing landing for first-time visitors, session card
@@ -1333,7 +1452,7 @@ function App() {
           onNoSignScan={(coords, ambientPhoto, ambientPhotoMeta) =>
             setView({ name: 'logNoSign', coords, ambientPhoto, ambientPhotoMeta })
           }
-          onCancel={() => setView({ name: 'home' })}
+          onCancel={goBack}
           workdayLeg={workdayScan}
         />
       </main>
@@ -1357,7 +1476,8 @@ function App() {
           onComplete={(session) =>
             void handleSessionSaved(session, view.unread?.back.draft ?? logDraftFromProfile(loadProfile()))
           }
-          onCancel={() => setView(view.unread ? view.unread.back : { name: 'home' })}
+          // Back to the "no readable sign" screen it came from, else home (backViewFor).
+          onCancel={goBack}
         />
       </main>
     )
@@ -1382,7 +1502,7 @@ function App() {
               unread: reading ? { reading, back: view } : undefined,
             })
           }
-          onBack={() => setView({ name: 'home' })}
+          onBack={goBack}
           // A workday stop needs a readable sign (T6b item 7): Retake photo
           // or End workday, never "Log without a sign". Between moves there
           // is no stop to depart from, so the workday just ends.
@@ -1425,7 +1545,7 @@ function App() {
             {t('errors.tryAgain')}
           </button>
           <button
-            onClick={() => setView({ name: 'home' })}
+            onClick={goBack}
             className="bg-white border border-paper-300 hover:border-brand-500 hover:text-brand-700 text-ink-900 font-medium py-3 rounded-xl transition-colors"
           >
             {t('errors.backHome')}
@@ -1444,7 +1564,7 @@ function App() {
           onPick={(variant) =>
             handlePickVariant(variant, view.result, view.signPhoto, view.signPhotoMeta, view.coords, view.draft)
           }
-          onCancel={() => setView({ name: 'home' })}
+          onCancel={goBack}
         />
       </main>
     )
@@ -1460,7 +1580,7 @@ function App() {
           // A workday stop (T6b items 5 and 6): no "Scan another", and Back
           // goes home with the workday still between moves.
           onScanAnother={view.draft.workday ? undefined : () => setView({ name: 'scan' })}
-          onBack={view.draft.workday ? () => setView({ name: 'home' }) : undefined}
+          onBack={view.draft.workday ? goBack : undefined}
           // The gate answers and the permit the driver confirmed (T4) go
           // into the draft, and from there onto the record and link 1.
           onLogSession={(answers) =>
@@ -1497,22 +1617,10 @@ function App() {
           signPhotoMeta={view.signPhotoMeta}
           draft={view.draft}
           onComplete={(session) => void handleSessionSaved(session, view.draft)}
-          // Backing out of a workday stop's logger returns home with the
-          // workday still between moves (T6b item 6).
-          onCancel={() =>
-            setView(
-              view.draft.workday
-                ? { name: 'home' }
-                : {
-                    name: 'result',
-                    result: view.result,
-                    signPhoto: view.signPhoto,
-                    signPhotoMeta: view.signPhotoMeta,
-                    coords: view.coords,
-                    draft: view.draft,
-                  },
-            )
-          }
+          // Back to the result with the same reading and draft; a workday
+          // stop's logger returns home with the workday still between moves
+          // (T6b item 6). See backViewFor.
+          onCancel={goBack}
         />
       </main>
     )
@@ -1541,7 +1649,7 @@ function App() {
     return (
       <main className="min-h-screen">
         <SessionHistory
-          onBack={() => setView({ name: 'home' })}
+          onBack={goBack}
           onOpen={(session) => setView({ name: 'session', session })}
           // One row per workday, opening the workday view (T6b item 5).
           onOpenWorkday={workdayOn ? (workdayId) => setView({ name: 'workday', workdayId, back: 'history' }) : undefined}
@@ -1559,7 +1667,7 @@ function App() {
       <main className="min-h-screen">
         <ActiveSessionsList
           sessions={activeSessions}
-          onBack={() => setView({ name: 'home' })}
+          onBack={goBack}
           onOpen={(session) => setView({ name: 'session', session })}
         />
       </main>
@@ -1570,7 +1678,7 @@ function App() {
     return (
       <main className="min-h-screen">
         {/* Keyed by the link, so a second link opened meanwhile starts afresh. */}
-        <SharedLinkView key={view.token} token={view.token} onDone={() => setView({ name: 'home' })} />
+        <SharedLinkView key={view.token} token={view.token} onDone={goBack} />
       </main>
     )
   }
@@ -1582,7 +1690,7 @@ function App() {
       <main className="min-h-screen">
         <SharedRecordScreen
           session={view.session}
-          onBack={() => setView({ name: 'history' })}
+          onBack={goBack}
           onRemove={handleDeleteRecord}
         />
       </main>
@@ -1594,9 +1702,8 @@ function App() {
       <main className="min-h-screen">
         <SessionDetail
           session={view.session}
-          onBack={() =>
-            setView(view.returnTo ? { name: 'workday', ...view.returnTo } : { name: 'history' })
-          }
+          // History, or the workday view it was opened from (backViewFor).
+          onBack={goBack}
           onDelete={handleDeleteRecord}
           // Hand the appeal flow the stored copy, which may have gained a
           // signature or an end time since this view opened.
@@ -1626,15 +1733,8 @@ function App() {
           session={view.session}
           initialNotice={view.notice ?? null}
           backLabelKey={returnTo ? 'common.back' : undefined}
-          onBack={() =>
-            setView(
-              returnTo
-                ? { name: 'notice', snapshot: returnTo }
-                : view.session
-                  ? { name: 'session', session: view.session }
-                  : { name: 'home' },
-            )
-          }
+          // The lookup's matches, the record, or home (backViewFor).
+          onBack={goBack}
         />
       </main>
     )
@@ -1645,7 +1745,7 @@ function App() {
       <main className="min-h-screen">
         <NoticeLookup
           initial={view.snapshot}
-          onBack={() => setView({ name: 'home' })}
+          onBack={goBack}
           // The appeal flow gets the stored copy of the record (it may have
           // gained a signature since the matches were drawn) and the notice
           // photo, so it drafts at once instead of asking for the photo again.
@@ -1668,8 +1768,10 @@ function App() {
     return (
       <main className="min-h-screen">
         <AuthFlow
-          onDone={() => setView({ name: 'home' })}
-          onCancel={() => setView({ name: 'home' })}
+          // A sign-in can finish after the driver has gone back and moved
+          // on: it then signs them in where they are, never pulls them home.
+          onDone={() => setView((v) => (v.name === 'signin' ? { name: 'home' } : v))}
+          onCancel={goBack}
         />
       </main>
     )
@@ -1679,7 +1781,7 @@ function App() {
     return (
       <main className="min-h-screen">
         <Settings
-          onBack={() => setView({ name: 'home' })}
+          onBack={goBack}
           onOpenAccount={() => setView({ name: 'account' })}
           onSignIn={() => setView({ name: 'signin' })}
           onOpenPrivacy={() => setView({ name: 'privacy', back: 'settings' })}
@@ -1692,7 +1794,7 @@ function App() {
     return (
       <main className="min-h-screen">
         <AuthSettings
-          onBack={() => setView({ name: 'settings' })}
+          onBack={goBack}
           onOpenPrivacy={() => setView({ name: 'privacy', back: 'account' })}
           onDeleted={() => setView({ name: 'home' })}
         />
@@ -1701,14 +1803,10 @@ function App() {
   }
 
   if (view.name === 'privacy') {
-    const back = view.back
     return (
       <main className="min-h-screen">
-        <PrivacyPolicy
-          onBack={() =>
-            setView(back === 'settings' ? { name: 'settings' } : back === 'account' ? { name: 'account' } : { name: 'home' })
-          }
-        />
+        {/* Back to wherever it was opened from (backViewFor). */}
+        <PrivacyPolicy onBack={goBack} />
       </main>
     )
   }
@@ -1716,7 +1814,7 @@ function App() {
   if (view.name === 'recurring') {
     return (
       <main className="min-h-screen">
-        <RecurringReminders onBack={() => setView({ name: 'home' })} />
+        <RecurringReminders onBack={goBack} />
       </main>
     )
   }
@@ -1730,7 +1828,7 @@ function App() {
           activeRecord={activeSessions[0] ?? null}
           firstWorkday={isFirstWorkday(loadWorkdays())}
           onStart={handleStartWorkday}
-          onBack={() => setView({ name: 'home' })}
+          onBack={goBack}
         />
       </main>
     )
@@ -1744,7 +1842,7 @@ function App() {
         <WorkdayView
           workdayId={view.workdayId}
           backLabelKey={back === 'home' ? 'common.backToHome' : 'common.backToHistory'}
-          onBack={() => setView(back === 'home' ? { name: 'home' } : { name: 'history' })}
+          onBack={goBack}
           onOpenStop={(leg) => setView({ name: 'session', session: leg, returnTo: target })}
           onEnd={activeWorkday?.id === view.workdayId ? () => requestEndWorkday(view.workdayId) : undefined}
         />
@@ -1759,7 +1857,7 @@ function App() {
     return (
       <main className="min-h-screen">
         <AboutFeatures
-          onBack={() => setView({ name: 'home' })}
+          onBack={goBack}
           onTryIt={openScan}
         />
       </main>

@@ -5,6 +5,7 @@ import { haversineMeters } from '../lib/geo'
 import { loadSessions } from '../lib/storage'
 import { analyseSignPhoto, type QualityResult } from '../lib/photo-quality'
 import { captureMetaFor, type PhotoCaptureMeta } from '../lib/session-photos'
+import { useBackLayer } from '../lib/use-back-nav'
 import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
@@ -150,6 +151,15 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
   const cameraPendingRef = useRef(false)
   const [cameraDenied, setCameraDenied] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
+  // The "No sign here" panel replaces the scan choices and has its own Back,
+  // so it is a step of its own for system back (lib/back-nav.ts): a press
+  // closes it, dropping a surroundings photo taken there, before the
+  // screen's Back goes home.
+  useBackLayer(noSignStage !== 'idle', () => {
+    setAmbientPhoto(null)
+    setAmbientMeta(null)
+    setNoSignStage('idle')
+  })
 
   useEffect(() => {
     // Recent-sessions list is initialised lazily via useState above — no need

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { submitUserFeedback } from '../lib/user-feedback'
 import type { UserFeedbackContext } from '../lib/user-feedback'
+import { useBackLayer } from '../lib/use-back-nav'
 
 interface Props {
   open: boolean
@@ -99,6 +100,12 @@ function FeedbackModalBody({
       opener?.focus?.()
     }
   }, [])
+
+  // System back (lib/back-nav.ts) closes it as Escape does: not while sending,
+  // and not during the thank-you, which closes itself.
+  useBackLayer(true, () => {
+    if (!submitting && !success) onClose()
+  })
 
   // Esc-to-close. Don't close while submitting; the success state closes itself
   // on a delay.

@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { dropLevels } from '../lib/back-nav'
 import Icon from './Icon'
 
 /**
@@ -54,6 +55,10 @@ export default class ErrorBoundary extends Component<Props, State> {
     // Make crashes observable in the console (and any future telemetry hook)
     // rather than failing silently to a blank screen.
     console.error('[boundary] render crash:', error, info)
+    // The fallback takes no back presses (lib/back-nav.ts): drop the app's
+    // history entries, so one press leaves instead of two or three doing
+    // nothing first. Reload starts again on Home.
+    dropLevels()
   }
 
   render() {
