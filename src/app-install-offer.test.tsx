@@ -5,12 +5,15 @@
 // the bottom of every screen, they covered its bottom buttons (Translate,
 // Done) until closed. The Android offer still works when the browser's
 // prompt came before Home was on screen. Home mounts them again on every
-// return, so a close has to outlast the mount it happened in.
+// return, so a close has to outlast the mount it happened in. So does the
+// Android menu hint, shown when the browser gives no offer within a few
+// seconds of startup (src/components/android-install-hint.test.tsx has the
+// rest of its rules).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from './lib/i18n'
 import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
-import { listenForInstallOffer, resetInstallOfferForTests } from './lib/install-offer'
+import { INSTALL_OFFER_WAIT_MS, listenForInstallOffer, resetInstallOfferForTests } from './lib/install-offer'
 import { IOS_INSTALL_HINT_DISMISSED_KEY, resetIosInstallHintForTests } from './components/IosInstallHint'
 import type { ParkingSession } from './types'
 import App from './App'
@@ -54,6 +57,8 @@ vi.mock('./components/SignScanner', () => ({
 const ANON: AuthContextValue = { user: null, loading: false, configured: false, refresh: async () => {}, signOut: () => {} }
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+const ANDROID_CHROME =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
 
 function renderApp() {
   return render(
@@ -207,5 +212,50 @@ describe('the iPhone Safari install hint', () => {
       renderApp()
       expect(screen.queryByText(i18n.t('installPrompt.iosTitle'))).toBeNull()
     })
+  })
+})
+
+describe('the Android menu hint', () => {
+  beforeEach(() => {
+    // The wait for the browser's offer starts with the listener, as in
+    // main.tsx: start it again on fake timers.
+    stop()
+    vi.useFakeTimers()
+    stop = listenForInstallOffer(window)
+    Object.defineProperty(navigator, 'userAgent', { value: ANDROID_CHROME, configurable: true })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  const hint = () => screen.queryByText(i18n.t('installPrompt.androidBody'))
+
+  it('is on Home, in its flow, and on no other screen', () => {
+    renderApp()
+    act(() => {
+      vi.advanceTimersByTime(INSTALL_OFFER_WAIT_MS)
+    })
+    expect(hint()).toBeTruthy()
+    expect(hint()!.closest('.fixed')).toBeNull()
+    expect(screen.queryByRole('button', { name: i18n.t('installPrompt.install') })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fake start scan' }))
+    expect(screen.getByText('Fake scanner')).toBeTruthy()
+    expect(hint()).toBeNull()
+  })
+
+  it('Got it keeps it closed when Home comes back', () => {
+    renderApp()
+    act(() => {
+      vi.advanceTimersByTime(INSTALL_OFFER_WAIT_MS)
+    })
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('installPrompt.androidDismiss') }))
+    expect(hint()).toBeNull()
+
+    cleanup()
+    renderApp()
+    expect(hint()).toBeNull()
   })
 })

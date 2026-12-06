@@ -1055,7 +1055,10 @@
     "installing": "설치 중…",
     "iosTitle": "iPhone에 ParkProof 설치",
     "iosBody": "공유 버튼을 누른 다음 '홈 화면에 추가'를 선택하세요. 전체 화면으로 열리고, 홈 화면 앱에서 저장한 기록은 인터넷에 연결되지 않아도 열립니다. Safari에 이미 저장된 기록은 Safari에 남아 있습니다.",
-    "iosDismiss": "알겠습니다"
+    "iosDismiss": "알겠습니다",
+    "androidTitle": "ParkProof 설치",
+    "androidBody": "브라우저 메뉴(점 세 개 아이콘)를 연 다음 '앱 설치' 또는 '홈 화면에 추가'를 누르세요.",
+    "androidDismiss": "알겠습니다"
   },
   "verifier": {
     "link": {

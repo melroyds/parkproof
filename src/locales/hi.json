@@ -1055,7 +1055,10 @@
     "installing": "इंस्टॉल हो रहा है…",
     "iosTitle": "अपने iPhone पर ParkProof इंस्टॉल करें",
     "iosBody": "Share बटन पर टैप करें, फिर 'Add to Home Screen' चुनें। यह फ़ुल-स्क्रीन खुलता है, और वहाँ सहेजे गए रिकॉर्ड बिना कनेक्शन के भी खुल जाते हैं। Safari में पहले से सहेजे गए रिकॉर्ड Safari में ही रहते हैं।",
-    "iosDismiss": "समझ गया"
+    "iosDismiss": "समझ गया",
+    "androidTitle": "ParkProof इंस्टॉल करें",
+    "androidBody": "अपने ब्राउज़र का मेन्यू खोलें (तीन बिंदुओं वाला आइकॉन), फिर 'Install app' या 'Add to Home screen' पर टैप करें।",
+    "androidDismiss": "ठीक है"
   },
   "verifier": {
     "link": {

@@ -37,7 +37,10 @@
     "installing": "Installing…",
     "iosTitle": "Install ParkProof on your iPhone",
     "iosBody": "Tap the Share button, then choose 'Add to Home Screen'. It opens full screen, and records you save there open even without a connection. Records already saved in Safari stay in Safari.",
-    "iosDismiss": "Got it"
+    "iosDismiss": "Got it",
+    "androidTitle": "Install ParkProof",
+    "androidBody": "Open your browser's menu (the three dots), then tap Install app or Add to Home screen.",
+    "androidDismiss": "Got it"
   },
   "about": {
     "title": "Everything ParkProof does",
