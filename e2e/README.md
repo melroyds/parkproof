@@ -1,6 +1,6 @@
 # ParkProof end-to-end tests
 
-Playwright tests that drive the **live site**, <https://www.parkproof.com.au/app/>, in emulated phones and a desktop browser, the way the manual test plan (the "test week" page) does by hand. Each test's title starts with the plan step ids it covers, in square brackets: `[L1][L2] the welcome screen opens...`. The JSON report keeps the titles, so results map back to the plan. One title id isn't from the plan: `[back]`, the phone's back button tests (`back-nav.android.spec.ts`), which follow the back-button fix's own design. The smoke test's sign read has no id: it covers no plan step on its own.
+Playwright tests that drive the **live site**, <https://www.parkproof.com.au/app/>, in emulated phones and a desktop browser, the way the manual test plan (the "test week" page) does by hand. Each test's title starts with the plan step ids it covers, in square brackets: `[L1][L2] the welcome screen opens...`. The JSON report keeps the titles, so results map back to the plan. One title id isn't from the plan: `[back]`, on the phone's back button tests (`back-nav.android.spec.ts`). Most of them also carry the plan's BK ids; the one that checks back on Home still leaves ParkProof covers no plan step on its own. The smoke test's sign read has no id: it covers no plan step on its own.
 
 It runs against production on purpose: that's where the deploy, CloudFront, the signing key and the service worker are real. The price of that is a set of safety rules (below) that every spec follows and the harness enforces.
 
@@ -122,7 +122,7 @@ These are not negotiable. The harness enforces what it can, and fails the test t
 - **Nothing real in fixtures**: no real address beyond the Flinders Street landmark, no real plate, person or infringement notice, no secrets. The notice photo is fictional (Testville City Council, TEST ONLY, made-up numbers).
 - **Never call the Anthropic API directly.** The site calls the AI; the suite only replays or records what the site got back.
 
-The blocked list is `FORBIDDEN` in `support/safety.ts`. A blocked request never leaves the browser, and the test fails at the end with the reason, the same as a stopped AI call or Nominatim lookup. That holds in a test marked `test.fail()` too (the back-nav tests): such a problem is never counted as the failure the test expects, so the run goes red.
+The blocked list is `FORBIDDEN` in `support/safety.ts`. A blocked request never leaves the browser, and the test fails at the end with the reason, the same as a stopped AI call or Nominatim lookup. That holds in a test marked `test.fail()` too: such a problem is never counted as the failure the test expects, so the run goes red.
 
 ## Writing a spec
 
@@ -237,8 +237,8 @@ e2e/
   make-fixtures.mjs      renders the synthetic photos
   specs/                 the tests (the plan session or tab each one covers)
     smoke.android.spec.ts       the live app opens, the privacy sentence, one sign read
-    fixes.android.spec.ts       L1 to L6a: the update card and the install card
-    back-nav.android.spec.ts    the phone's back button (three tests marked test.fail: a known bug)
+    fixes.android.spec.ts       L1 to L6a, BK9, BK10, BK14: the update card, the install card, the app icons, and the Android menu hint (Chrome, Firefox, Edge, Samsung Internet)
+    back-nav.android.spec.ts    BK1, BK3 to BK6: the phone's back goes up one screen at a time, a record goes back where it was opened from, screens open at their top and back restores the scroll, back closes the Share and I've left sheets first (and back on Home still leaves ParkProof)
     iphone.iphone.spec.ts       IP1 to IP12: the Home Screen app and Safari
     field-ef.android.spec.ts    E1 to E10 and F1 to F18: Settings, permits, reading signs
     field-gh.android.spec.ts    G1 to G22a and H1 to H9: saving with photos, re-check, Remind me, weekly reminders

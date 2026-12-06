@@ -31,7 +31,7 @@
 //   the Chrome tab.
 // - L7 and L10 to L17: they sign in, and the suite never does.
 import type { Page } from '@playwright/test'
-import { test, expect, exactly, DEVICES } from '../support/test'
+import { test, expect, exactly, t, DEVICES } from '../support/test'
 import {
   INSTALL_DISMISSED_KEY,
   allowFakeUpdate,
@@ -373,11 +373,23 @@ test.describe('in Firefox for Android', () => {
     context,
   }) => {
     await takeOverInstallOffer(context)
-    const opened = Date.now()
     expect(await app.open()).toBe('welcome')
     const hint = androidHint(page)
-    await expect(hint.body).toBeVisible({ timeout: HINT_WAIT_MS + 10_000 })
-    expect(Date.now() - opened, 'not before the browser had its chance to offer').toBeGreaterThanOrEqual(HINT_WAIT_MS - 500)
+    // When the hint came, counted in the page from startup: main.tsx is a
+    // module script, so its wait (INSTALL_OFFER_WAIT_MS) starts just before
+    // DOMContentLoaded, whatever the network took before that.
+    const shownAt = (await (
+      await page.waitForFunction((text) => (document.body.innerText.includes(text) ? performance.now() : 0), t('installPrompt.androidBody'), {
+        polling: 'raf',
+        timeout: HINT_WAIT_MS + 10_000,
+      })
+    ).jsonValue()) as number
+    const startup = await page.evaluate(
+      () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).domContentLoadedEventStart,
+    )
+    expect(shownAt - startup, 'not before the browser had its chance to offer').toBeGreaterThanOrEqual(HINT_WAIT_MS - 500)
+    expect(shownAt - startup, 'and soon after that').toBeLessThanOrEqual(HINT_WAIT_MS + 1_000)
+    await expect(hint.body).toBeVisible()
     await expect(page.getByText(exactly('installPrompt.androidTitle'))).toBeVisible()
     // The hint and the card share the title "Install ParkProof": the card is the one with Install.
     await expect(installCard(page).install, 'no Install button: Firefox made no offer').toHaveCount(0)
@@ -422,16 +434,20 @@ test.describe('in Samsung Internet', () => {
       'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/30.0 Chrome/143.0.0.0 Mobile Safari/537.36',
   })
 
-  test('[BK14] no Install card and no menu hint, even when the browser offers (Play Protect blocks installs from it)', async ({
+  test('[BK14] no menu hint when Samsung Internet makes no offer, and no Install card when it does (Play Protect blocks installs from it)', async ({
     app,
     page,
     context,
   }) => {
     await takeOverInstallOffer(context)
     expect(await app.open()).toBe('welcome')
-    expect(await offerInstall(page), 'ParkProof still catches the offer, so no browser banner either').toBe(true)
+    // No offer: once the wait from startup is over, the hint Firefox gets (BK9) must not come.
     await page.waitForTimeout(HINT_WAIT_MS + 3_000)
-    await expect(installCard(page).install, 'no Install card').toHaveCount(0)
-    await expect(androidHint(page).body, 'no menu hint').toHaveCount(0)
+    await expect(androidHint(page).body, 'no menu hint with no offer').toHaveCount(0)
+    await expect(installCard(page).install, 'no Install card with no offer').toHaveCount(0)
+    // The browser offers: ParkProof still catches it (so no browser banner), and shows no card.
+    expect(await offerInstall(page), 'ParkProof still catches the offer, so no browser banner either').toBe(true)
+    await expectStaysAway(page, installCard(page).install, 'no Install card when Samsung Internet offers')
+    await expect(androidHint(page).body).toHaveCount(0)
   })
 })

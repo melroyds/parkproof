@@ -88,7 +88,7 @@ export const test = base.extend<Fixtures>({
       if (problems.list.length > 0) {
         await testInfo.attach('problems.txt', { body: problems.list.join('\n'), contentType: 'text/plain' })
         // A blocked request or a stopped AI call fails the run even in a test
-        // marked test.fail() (the back-nav tests): without this it would count
+        // marked test.fail(): without this it would count
         // as the failure that test expects.
         testInfo.expectedStatus = 'passed'
         throw new Error(`Safety or recording problem:\n- ${problems.list.join('\n- ')}`)
