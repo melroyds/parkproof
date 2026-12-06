@@ -359,7 +359,7 @@ test("[BK10] Chrome never gets the menu hint: no offer means no card and no hint
   await expect(card.title, 'no card before Chrome offers').toHaveCount(0)
 
   expect(await offerInstall(page)).toBe(true)
-  await expect(card.title).toBeVisible()
+  await expect(card.install, 'the card, with Install').toBeVisible()
   await expect(hint.body).toHaveCount(0)
 })
 
@@ -379,7 +379,8 @@ test.describe('in Firefox for Android', () => {
     await expect(hint.body).toBeVisible({ timeout: HINT_WAIT_MS + 10_000 })
     expect(Date.now() - opened, 'not before the browser had its chance to offer').toBeGreaterThanOrEqual(HINT_WAIT_MS - 500)
     await expect(page.getByText(exactly('installPrompt.androidTitle'))).toBeVisible()
-    await expect(installCard(page).title, 'no Install card: Firefox made no offer').toHaveCount(0)
+    // The hint and the card share the title "Install ParkProof": the card is the one with Install.
+    await expect(installCard(page).install, 'no Install button: Firefox made no offer').toHaveCount(0)
 
     await hint.gotIt.click()
     await expect(hint.body).toHaveCount(0)
@@ -410,7 +411,7 @@ test.describe('in Edge for Android', () => {
 
     expect(await offerInstall(page)).toBe(true)
     const card = installCard(page)
-    await expect(card.title).toBeVisible()
+    await expect(card.install, 'the card, with Install').toBeVisible()
     await expect(hint.body, 'a real offer replaces the hint').toHaveCount(0)
   })
 })
@@ -430,7 +431,7 @@ test.describe('in Samsung Internet', () => {
     expect(await app.open()).toBe('welcome')
     expect(await offerInstall(page), 'ParkProof still catches the offer, so no browser banner either').toBe(true)
     await page.waitForTimeout(HINT_WAIT_MS + 3_000)
-    await expect(installCard(page).title, 'no Install card').toHaveCount(0)
+    await expect(installCard(page).install, 'no Install card').toHaveCount(0)
     await expect(androidHint(page).body, 'no menu hint').toHaveCount(0)
   })
 })
