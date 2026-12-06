@@ -1,0 +1,13 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "read-notice",
+  "name": "kd-cup-not-a-notice",
+  "recorded_at": "2026-12-06T12:29:15.342Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 35
+  },
+  "outcome": "job-error",
+  "error": "ERR_NOT_A_NOTICE"
+}

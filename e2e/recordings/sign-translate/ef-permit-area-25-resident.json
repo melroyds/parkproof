@@ -1,0 +1,55 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "sign-translate",
+  "name": "ef-permit-area-25-resident",
+  "recorded_at": "2026-12-06T12:12:57.150Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 69,
+    "has_coords": true,
+    "user_permits": [
+      {
+        "type": "resident",
+        "area": "Area 25"
+      }
+    ],
+    "parking_state": "VIC"
+  },
+  "outcome": "result",
+  "result": {
+    "can_park_now": true,
+    "clarification": null,
+    "confidence": "high",
+    "duration_minutes": null,
+    "is_area_sign": false,
+    "is_permit_zone": true,
+    "next_transition": null,
+    "observations": [
+      {
+        "items": [
+          "Permit Zone",
+          "Area 25",
+          "At all times"
+        ],
+        "scope": "Whole sign"
+      }
+    ],
+    "payment_methods": null,
+    "permit_area": "25",
+    "permit_exception": [
+      {
+        "applies": true,
+        "permit_type": "resident",
+        "text": "PERMIT ZONE AREA 25 AT ALL TIMES"
+      }
+    ],
+    "recurring_restrictions": [],
+    "requires_disabled_permit": false,
+    "requires_ticket": false,
+    "rules": "Permit Zone Area 25 at all times",
+    "sign_issues": [],
+    "sign_status": "readable",
+    "until": null
+  }
+}

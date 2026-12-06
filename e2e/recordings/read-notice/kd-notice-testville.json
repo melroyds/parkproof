@@ -1,0 +1,25 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "read-notice",
+  "name": "kd-notice-testville",
+  "recorded_at": "2026-12-06T12:30:21.826Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 112
+  },
+  "outcome": "result",
+  "result": {
+    "amount": "$0.00",
+    "due_date": "12/12/2026",
+    "issuing_authority": "Testville City Council",
+    "legibility": "clear",
+    "location_text": "1 Example Street, Testville",
+    "notice_number": "TV-0000-1234",
+    "offence_code": "0000",
+    "offence_date_raw": "14/11/2026",
+    "offence_datetime_local": "2026-11-14T15:33",
+    "offence_description": "Parked for longer than indicated (2P)",
+    "offence_time_raw": "3:33 PM"
+  }
+}

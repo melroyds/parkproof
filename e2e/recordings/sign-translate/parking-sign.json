@@ -1,0 +1,128 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "sign-translate",
+  "name": "parking-sign",
+  "recorded_at": "2026-12-06T10:39:13.689Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 48,
+    "has_coords": true,
+    "user_permits": null,
+    "parking_state": "VIC"
+  },
+  "outcome": "result",
+  "result": {
+    "can_park_now": true,
+    "clarification": {
+      "options": [
+        {
+          "can_park_now": true,
+          "duration_minutes": 82,
+          "is_area_sign": false,
+          "is_permit_zone": true,
+          "label": "Left side",
+          "next_transition": {
+            "change": "Permit Zone ends — anyone can park freely",
+            "when": "2026-12-06T23:00:00+11:00"
+          },
+          "observations": [
+            {
+              "items": [
+                "PERMIT ZONE",
+                "Sat–Sun 8am–11pm"
+              ],
+              "scope": "↔ Both directions"
+            },
+            {
+              "items": [
+                "1/4P",
+                "Mon–Fri 8am–6pm"
+              ],
+              "scope": "← Left arrow"
+            }
+          ],
+          "permit_area": null,
+          "permit_exception": [],
+          "requires_disabled_permit": false,
+          "rules": "1/4P Mon–Fri 8am–6pm; Permit Zone Sat–Sun 8am–11pm",
+          "until": "2026-12-06T23:00:00+11:00"
+        },
+        {
+          "can_park_now": true,
+          "duration_minutes": 82,
+          "is_area_sign": false,
+          "is_permit_zone": true,
+          "label": "Right side",
+          "next_transition": {
+            "change": "Permit Zone ends — anyone can park freely",
+            "when": "2026-12-06T23:00:00+11:00"
+          },
+          "observations": [
+            {
+              "items": [
+                "PERMIT ZONE",
+                "Sat–Sun 8am–11pm"
+              ],
+              "scope": "↔ Both directions"
+            },
+            {
+              "items": [
+                "2P",
+                "Mon–Fri 8am–6pm"
+              ],
+              "scope": "→ Right arrow"
+            }
+          ],
+          "permit_area": null,
+          "permit_exception": [],
+          "requires_disabled_permit": false,
+          "rules": "2P Mon–Fri 8am–6pm; Permit Zone Sat–Sun 8am–11pm",
+          "until": "2026-12-06T23:00:00+11:00"
+        }
+      ],
+      "question": "Which side of the sign are you parked on?"
+    },
+    "confidence": "high",
+    "duration_minutes": 82,
+    "is_area_sign": false,
+    "is_permit_zone": true,
+    "next_transition": {
+      "change": "Permit Zone ends — anyone can park freely",
+      "when": "2026-12-06T23:00:00+11:00"
+    },
+    "observations": [
+      {
+        "items": [
+          "PERMIT ZONE",
+          "Sat–Sun 8am–11pm"
+        ],
+        "scope": "↔ Both directions"
+      },
+      {
+        "items": [
+          "1/4P",
+          "Mon–Fri 8am–6pm"
+        ],
+        "scope": "← Left arrow"
+      },
+      {
+        "items": [
+          "2P",
+          "Mon–Fri 8am–6pm"
+        ],
+        "scope": "→ Right arrow"
+      }
+    ],
+    "payment_methods": null,
+    "permit_area": null,
+    "permit_exception": [],
+    "recurring_restrictions": [],
+    "requires_disabled_permit": false,
+    "requires_ticket": false,
+    "rules": "Permit Zone Sat–Sun 8am–11pm (both directions); 1/4P Mon–Fri 8am–6pm (left); 2P Mon–Fri 8am–6pm (right)",
+    "sign_issues": [],
+    "sign_status": "readable",
+    "until": "2026-12-06T23:00:00+11:00"
+  }
+}

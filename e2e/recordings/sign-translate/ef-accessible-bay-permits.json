@@ -1,0 +1,62 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "sign-translate",
+  "name": "ef-accessible-bay-permits",
+  "recorded_at": "2026-12-06T12:13:15.381Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 49,
+    "has_coords": true,
+    "user_permits": [
+      {
+        "type": "accessible"
+      },
+      {
+        "type": "resident",
+        "area": "Area 25"
+      }
+    ],
+    "parking_state": "VIC"
+  },
+  "outcome": "result",
+  "result": {
+    "can_park_now": true,
+    "clarification": null,
+    "confidence": "high",
+    "duration_minutes": null,
+    "is_area_sign": false,
+    "is_permit_zone": false,
+    "next_transition": null,
+    "observations": [
+      {
+        "items": [
+          "[accessible parking symbol] ONLY",
+          "AT ALL TIMES"
+        ],
+        "scope": "↔ Both directions"
+      }
+    ],
+    "payment_methods": null,
+    "permit_area": null,
+    "permit_exception": [
+      {
+        "applies": true,
+        "permit_type": "accessible",
+        "text": "[accessible parking symbol] ONLY AT ALL TIMES"
+      },
+      {
+        "applies": false,
+        "permit_type": "resident",
+        "text": ""
+      }
+    ],
+    "recurring_restrictions": [],
+    "requires_disabled_permit": true,
+    "requires_ticket": false,
+    "rules": "Accessible parking only at all times",
+    "sign_issues": [],
+    "sign_status": "readable",
+    "until": null
+  }
+}

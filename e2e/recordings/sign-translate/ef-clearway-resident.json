@@ -1,0 +1,71 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "sign-translate",
+  "name": "ef-clearway-resident",
+  "recorded_at": "2026-12-06T12:13:06.946Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 73,
+    "has_coords": true,
+    "user_permits": [
+      {
+        "type": "resident",
+        "area": "Area 25"
+      }
+    ],
+    "parking_state": "VIC"
+  },
+  "outcome": "result",
+  "result": {
+    "can_park_now": true,
+    "clarification": null,
+    "confidence": "high",
+    "duration_minutes": 468,
+    "is_area_sign": false,
+    "is_permit_zone": false,
+    "next_transition": null,
+    "observations": [
+      {
+        "items": [
+          "Clearway",
+          "7–9am Mon–Fri",
+          "Tow Away Area"
+        ],
+        "scope": "↔ Both directions"
+      }
+    ],
+    "payment_methods": null,
+    "permit_area": null,
+    "permit_exception": [
+      {
+        "applies": false,
+        "permit_type": "resident",
+        "text": ""
+      }
+    ],
+    "recurring_restrictions": [
+      {
+        "days": [
+          "MO",
+          "TU",
+          "WE",
+          "TH",
+          "FR"
+        ],
+        "end": "09:00",
+        "exceptions_text": "",
+        "kind": "clearway",
+        "label": "Clearway Mon–Fri 7–9am, Tow Away Area",
+        "start": "07:00",
+        "week_of_month": []
+      }
+    ],
+    "requires_disabled_permit": false,
+    "requires_ticket": false,
+    "rules": "Clearway 7–9am Mon–Fri; Tow Away Area",
+    "sign_issues": [],
+    "sign_status": "readable",
+    "until": "2026-12-07T07:00:00+11:00"
+  }
+}

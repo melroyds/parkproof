@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# End-to-end test output (e2e/README.md): reports, traces, videos, downloads
+e2e/results/
+playwright-report/
+test-results/
+# A recording another worker is still making (e2e/support/ai-router.ts)
+e2e/recordings/**/*.lock
+e2e/recordings/**/*.tmp
+
 # Secrets
 .env
 .env.*
