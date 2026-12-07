@@ -1,0 +1,51 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "sign-refresh",
+  "name": "gh-parking-sign-right",
+  "recorded_at": "2026-12-06T12:26:18.152Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "has_coords": true,
+    "user_permits": null,
+    "parking_state": "VIC",
+    "prior_chosen_label": "Right side",
+    "prior_sign_status": "readable",
+    "prior_rules_sha256": "8f1ed3117e8f9c03"
+  },
+  "outcome": "result",
+  "result": {
+    "sign_status": "readable",
+    "sign_issues": [],
+    "rules": "2P Mon–Fri 8am–6pm; Permit Zone Sat–Sun 8am–11pm",
+    "observations": [
+      {
+        "scope": "↔ Both directions",
+        "items": [
+          "PERMIT ZONE",
+          "Sat–Sun 8am–11pm"
+        ]
+      },
+      {
+        "scope": "→ Right arrow",
+        "items": [
+          "2P",
+          "Mon–Fri 8am–6pm"
+        ]
+      }
+    ],
+    "can_park_now": true,
+    "until": "2026-12-07T10:00:00+11:00",
+    "duration_minutes": 635,
+    "confidence": "high",
+    "requires_ticket": false,
+    "payment_methods": null,
+    "requires_disabled_permit": false,
+    "is_permit_zone": false,
+    "permit_area": null,
+    "is_area_sign": false,
+    "permit_exception": [],
+    "recurring_restrictions": [],
+    "next_transition": null,
+    "clarification": null
+  }
+}

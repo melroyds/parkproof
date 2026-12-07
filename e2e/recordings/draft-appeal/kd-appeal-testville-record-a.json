@@ -1,0 +1,20 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "draft-appeal",
+  "name": "kd-appeal-testville-record-a",
+  "recorded_at": "2026-12-06T12:30:44.515Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 112,
+    "has_session": true
+  },
+  "outcome": "result",
+  "result": {
+    "appeal_letter": "Testville City Council\n\nDear Sir or Madam,\n\nI write to formally appeal Infringement Notice TV-0000-1234, issued on 14 November 2026 at 3:33 PM for the alleged offence of parking longer than indicated (2P) at 1 Example Street, Testville, vehicle registration TEST00.\n\nI respectfully submit that the evidence in my ParkProof parking record does not support the alleged overstay.\n\nMy record shows that I logged my arrival at 11:30 pm AEDT on Sunday 6 December 2026. This record was signed by ParkProof's server at 11:30 pm AEDT on Sunday 6 December 2026. I tapped to record my departure at 11:30 pm AEDT on Sunday 6 December 2026, and that departure record was also signed by ParkProof's server at 11:30 pm AEDT on Sunday 6 December 2026. The sign rules recorded at the time of parking indicate a 2P limit applying at all times, and the sign reading was assessed as readable when the record was logged. Based on the sign rules, my permitted parking period would have extended until 1:30 am AEDT on Monday 7 December 2026. My departure record indicates I had left well before that time.\n\nThe location recorded in my ParkProof record, based on GPS data, is Degraves Street Subway, Melbourne Victoria (coordinates -37.8183, 144.9671). I note that this address differs from the location stated on the infringement notice. I respectfully ask the council to confirm that the notice was issued to the correct vehicle at the correct location.\n\nIn light of the above, I request that Infringement Notice TV-0000-1234 be withdrawn. I am happy to provide a copy of my full ParkProof record upon request.\n\nYours sincerely,\n[Your full name]",
+    "appeal_subject": "Appeal: Infringement Notice TV-0000-1234",
+    "evidence_strength": "moderate",
+    "notes": "The letter highlights two distinct grounds: the driver's ParkProof record, signed by the server at both arrival and departure at 11:30 pm on 6 December 2026, suggesting the vehicle was present for a very short time and within the 2P limit; and a discrepancy between the address on the notice (1 Example Street, Testville) and the GPS-based address in the driver's record (Degraves Street Subway, Melbourne). It would strengthen the appeal to also provide a screenshot of the full ParkProof record and any other contemporaneous evidence placing the vehicle at the recorded location, such as a photo of the sign or nearby landmarks.",
+    "ticket_summary": "Infringement notice #TV-0000-1234 from Testville City Council (a fictional test council) dated 14 November 2026, $0.00, for parking longer than indicated (2P) at 1 Example Street, Testville. Note: the notice states it is a sample notice for software testing only and is not a real infringement notice."
+  }
+}

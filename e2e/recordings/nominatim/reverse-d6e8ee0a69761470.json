@@ -1,0 +1,6 @@
+{
+  "url": "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=-37.8183&lon=144.9671&addressdetails=1&zoom=18",
+  "recorded_at": "2026-12-06T10:40:13.057Z",
+  "status": 200,
+  "body": "{\"place_id\":22596664,\"licence\":\"Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright\",\"osm_type\":\"way\",\"osm_id\":1476663838,\"lat\":\"-37.8184179\",\"lon\":\"144.9667881\",\"category\":\"railway\",\"type\":\"platform\",\"place_rank\":30,\"importance\":8.045242999919154e-05,\"addresstype\":\"railway\",\"name\":\"Platform 6\",\"display_name\":\"Platform 6, Degraves Street Subway, Melbourne, Victoria, 3000, Australia\",\"address\":{\"railway\":\"Platform 6\",\"road\":\"Degraves Street Subway\",\"suburb\":\"Melbourne\",\"city\":\"Melbourne\",\"state\":\"Victoria\",\"ISO3166-2-lvl4\":\"AU-VIC\",\"postcode\":\"3000\",\"country\":\"Australia\",\"country_code\":\"au\"},\"boundingbox\":[\"-37.8186944\",\"-37.8181797\",\"144.9657566\",\"144.9675814\"]}"
+}

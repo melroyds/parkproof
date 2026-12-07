@@ -13,7 +13,11 @@
     "smoke-test:auth": "node scripts/smoke-test-auth.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "e2e": "node e2e/run.mjs replay",
+    "e2e:record": "node e2e/run.mjs record",
+    "e2e:live": "node e2e/run.mjs live",
+    "e2e:fixtures": "node e2e/make-fixtures.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.95.2",
@@ -37,6 +41,7 @@
     "@aws-sdk/client-dynamodb": "^3.1051.0",
     "@aws-sdk/lib-dynamodb": "^3.1051.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.60.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^24.12.3",
@@ -50,7 +55,7 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
     "happy-dom": "^20.9.0",
-    "playwright": "^1.60.0",
+    "playwright": "1.60.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12",

@@ -1,0 +1,37 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "sign-translate",
+  "name": "ef-no-sign-fence",
+  "recorded_at": "2026-12-06T12:12:47.312Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 62,
+    "has_coords": true,
+    "user_permits": null,
+    "parking_state": "VIC"
+  },
+  "outcome": "result",
+  "result": {
+    "can_park_now": false,
+    "clarification": null,
+    "confidence": "low",
+    "duration_minutes": null,
+    "is_area_sign": false,
+    "is_permit_zone": false,
+    "next_transition": null,
+    "observations": [],
+    "payment_methods": null,
+    "permit_area": null,
+    "permit_exception": [],
+    "recurring_restrictions": [],
+    "requires_disabled_permit": false,
+    "requires_ticket": false,
+    "rules": "",
+    "sign_issues": [
+      "No parking sign visible — image shows a wooden fence, grass, trees and footpath"
+    ],
+    "sign_status": "missing",
+    "until": null
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "sign-translate",
+  "name": "ef-sign-2p-thumb",
+  "recorded_at": "2026-12-06T12:12:39.425Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 50,
+    "has_coords": true,
+    "user_permits": null,
+    "parking_state": "VIC"
+  },
+  "outcome": "result",
+  "result": {
+    "can_park_now": true,
+    "clarification": null,
+    "confidence": "medium",
+    "duration_minutes": 120,
+    "is_area_sign": false,
+    "is_permit_zone": false,
+    "next_transition": null,
+    "observations": [
+      {
+        "items": [
+          "2P",
+          "At all times"
+        ],
+        "scope": "→ Right arrow"
+      }
+    ],
+    "payment_methods": null,
+    "permit_area": null,
+    "permit_exception": [],
+    "recurring_restrictions": [],
+    "requires_disabled_permit": false,
+    "requires_ticket": false,
+    "rules": "2P at all times → (right direction)",
+    "sign_issues": [
+      "Left portion of middle text obscured by object in foreground — likely reads 'AT ALL TIMES' but first two letters cut off"
+    ],
+    "sign_status": "partially_obscured",
+    "until": "2026-12-07T01:12:27+11:00"
+  }
+}
