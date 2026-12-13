@@ -22,7 +22,7 @@ export interface ModalFocusOptions {
  * first focusable element), keeps Tab and Shift+Tab inside it, calls
  * `onEscape` on Escape, and gives focus back to whatever had it before the
  * dialog opened when it unmounts, or to `returnFocus()` when that element
- * has gone.
+ * has gone, without scrolling the page.
  *
  * With `onEscape`, the dialog is also a back layer (lib/back-nav.ts): the
  * system back (the Android back key and gesture, the browser's back
@@ -46,6 +46,8 @@ export function useModalFocus(dialogRef: RefObject<HTMLElement | null>, options:
     const focusables = (): HTMLElement[] =>
       dialogRef.current ? Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)) : []
 
+    // A plain focus() on the way in: the target is inside the sheet, which
+    // is fixed over the page, so it can only scroll the sheet's own box.
     const first = initialFocus?.current ?? focusables()[0] ?? null
     first?.focus()
 
@@ -75,13 +77,17 @@ export function useModalFocus(dialogRef: RefObject<HTMLElement | null>, options:
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
+      // preventScroll: closing a sheet never moves the page under it
+      // (lib/use-screen-scroll.ts). A plain focus() scrolls its target into
+      // view: after "Confirm I've left" at the bottom of a record, focus on
+      // the status near its top pulled the page up.
       if (!opener || opener.isConnected) {
-        opener?.focus?.()
+        opener?.focus?.({ preventScroll: true })
         return
       }
       // The opener was removed while the dialog was open.
       try {
-        returnFocus.current?.()?.focus?.()
+        returnFocus.current?.()?.focus?.({ preventScroll: true })
       } catch {
         /* nowhere better to go: focus stays where the browser put it */
       }

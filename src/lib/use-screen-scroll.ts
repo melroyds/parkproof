@@ -7,8 +7,9 @@ import { createScrollMemory } from './screen-scroll'
  * was. Nothing else moves the page: sheets, re-renders and changes inside a
  * screen keep the same key and depth, and back-nav sets
  * history.scrollRestoration to 'manual', so neither presses nor the app's
- * own go() move it either. A screen's own focus() on mount must pass
- * preventScroll, or it would undo this.
+ * own go() move it either. A screen's own focus() on mount, and the one
+ * that gives focus back to the page as a sheet closes (useModalFocus,
+ * FeedbackModal), must pass preventScroll, or they would undo this.
  */
 export function useScreenScroll(key: string, depth: number): void {
   const [memory] = useState(createScrollMemory)

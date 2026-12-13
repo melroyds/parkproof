@@ -175,12 +175,13 @@ export default function PrivacyPolicy({ onBack }: Props) {
               }}
             />
           </p>
+          {/* A link on its own line, so a 44 px target: py-3 -my-3 keep the line its own height. */}
           <p className="mt-3">
             <a
               href={verifyHref}
               target="_blank"
               rel="noreferrer"
-              className="text-[#7BE3A4] hover:text-paper-50 underline font-medium"
+              className="min-h-[44px] inline-flex items-center py-3 -my-3 text-[#7BE3A4] hover:text-paper-50 underline font-medium"
             >
               {t('privacy.verifyLinkLabel')}
             </a>

@@ -29,6 +29,7 @@ import {
   sessionHistory,
   settleHistory,
 } from '../support/area-fixes'
+import { leave } from '../support/area-kd'
 
 /** The window's scroll position, in px from the top. */
 function scrollY(page: Page): Promise<number> {
@@ -39,6 +40,14 @@ function scrollY(page: Page): Promise<number> {
 async function expectScrollNear(page: Page, y: number, what: string): Promise<void> {
   await expect.poll(() => scrollY(page), { message: what, timeout: 5_000 }).toBeGreaterThanOrEqual(y - 4)
   expect(await scrollY(page), what).toBeLessThanOrEqual(y + 4)
+}
+
+/** How far the page is from its bottom, in px: 0 when scrolled all the way down. */
+function distanceFromBottom(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement
+    return Math.round(root.scrollHeight - root.clientHeight - root.scrollTop)
+  })
 }
 
 /** "Currently parked", the list behind Home's "+1 more" pill. */
@@ -277,4 +286,59 @@ test("[back][BK3][BK6] back closes the record's sheets first: Share, then I've l
   await phoneBack(page)
   expect(await app.waitForHome(10_000)).toBe('home')
   await expect(app.activeCard()).toHaveCount(1)
+})
+
+test("[BK6] Confirm I've left at the bottom of a record: the page stays at its bottom, not pulled up to the status", async ({
+  app,
+  page,
+}) => {
+  // The emulator run of 13 Dec 2026: focus went back to the record's status
+  // line with a plain focus(), which pulled the page up to it (scrollY 1085
+  // to 81, with "← Home" just off the top). It goes there with
+  // preventScroll now (src/lib/use-modal-focus.ts).
+  //
+  // Ending takes I've left, the add-evidence buttons and Hand over off the
+  // record and adds its departure row, so the page gets shorter and the
+  // browser moves it up to its new bottom. Started at the bottom, the page
+  // stays there, give or take a settle (SETTLE_PX: a signature landing
+  // above the screen nudged it 16 px on a dev server). A focus() that
+  // scrolled to the status would put it far from its bottom.
+  expect(await openFromAnotherPage(app)).toBe('welcome')
+  await quickNoSignRecord(app)
+  await app.activeCard().first().click()
+  await expect(app.heading('session.header')).toBeVisible()
+  // Both parts signed first, as in the step above.
+  await app.waitForSignedParts(2)
+
+  // At the bottom of the record, where I've left is.
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  const iveLeft = app.button('session.endSession')
+  await expect(iveLeft, "I've left is on screen").toBeInViewport()
+  expect(await distanceFromBottom(page), 'the record is at its bottom').toBeLessThanOrEqual(2)
+  // The status line (RECORD_STATUS_ID in src/lib/focus-targets.ts) has no
+  // role or name of its own. Off screen here, so a focus() that scrolled to
+  // it would move the page.
+  const status = page.locator('#record-status')
+  await expect(status, 'the status line is off screen').not.toBeInViewport()
+
+  await leave(app)
+  await expect(iveLeft, "the record ended: I've left is gone").toHaveCount(0)
+  await expect(status, 'focus is on the status line, for a screen reader').toBeFocused()
+  const SETTLE_PX = 80
+  // The least a scroll to the status would move the page from its bottom
+  // (the status at the top of the screen): it must be more than the settle
+  // this step allows, or the step couldn't tell the two apart.
+  const pullToStatus = await page.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement
+    const top = document.getElementById('record-status')!.getBoundingClientRect().top + root.scrollTop
+    return Math.round(root.scrollHeight - root.clientHeight - top)
+  })
+  expect(pullToStatus, 'the ended record is long enough for this step').toBeGreaterThan(SETTLE_PX)
+  await expect
+    .poll(() => distanceFromBottom(page), {
+      message: 'the page is still at its bottom: focus on the status line did not pull it up',
+      timeout: 5_000,
+    })
+    .toBeLessThanOrEqual(SETTLE_PX)
+  await expect(app.button('session.deleteSession'), 'Delete, the last button, is still on screen').toBeInViewport()
 })

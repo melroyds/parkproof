@@ -2024,9 +2024,12 @@ function App() {
             className="w-full mb-4 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
           >
             <span className="text-sm text-amber-900 leading-snug">{t('settings.accountDeletedNotice')}</span>
+            {/* A 44 px box, as wide as the word plus 12 px each side. Its
+                negative margins reach into the banner's padding and the gap
+                rather than growing the banner. */}
             <button
               onClick={() => auth.dismissAccountDeletedNotice?.()}
-              className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px]"
+              className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
             >
               {t('common.close')}
             </button>
@@ -2036,12 +2039,13 @@ function App() {
         {syncError && userId && (
           <div className="w-full mb-4 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
             <span className="text-sm text-amber-900 leading-snug">{t('errors.syncFailed')}</span>
+            {/* The same 44 px box as the account-deleted banner's Close. */}
             <button
               onClick={() => {
                 setSyncError(false)
                 runInitialSync()
               }}
-              className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0"
+              className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
             >
               {t('common.retry')}
             </button>

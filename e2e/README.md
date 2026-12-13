@@ -238,7 +238,7 @@ e2e/
   specs/                 the tests (the plan session or tab each one covers)
     smoke.android.spec.ts       the live app opens, the privacy sentence, one sign read
     fixes.android.spec.ts       L1 to L6a, BK9, BK10, BK14: the update card, the install card, the app icons, and the Android menu hint (Chrome, Firefox, Edge, Samsung Internet)
-    back-nav.android.spec.ts    BK1, BK3 to BK6: the phone's back goes up one screen at a time, a record goes back where it was opened from, screens open at their top and back restores the scroll, back closes the Share and I've left sheets first (and back on Home still leaves ParkProof)
+    back-nav.android.spec.ts    BK1, BK3 to BK6: the phone's back goes up one screen at a time, a record goes back where it was opened from, screens open at their top and back restores the scroll, back closes the Share and I've left sheets first, and Confirm I've left doesn't pull the record up to its status (and back on Home still leaves ParkProof)
     iphone.iphone.spec.ts       IP1 to IP12: the Home Screen app and Safari
     field-ef.android.spec.ts    E1 to E10 and F1 to F18: Settings, permits, reading signs
     field-gh.android.spec.ts    G1 to G22a and H1 to H9: saving with photos, re-check, Remind me, weekly reminders

@@ -320,11 +320,14 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
           >
             {busy ? t('auth.verifying') : t('auth.verifyBtn')}
           </Button>
+          {/* A 44 px box. Its margins take back most of the padding: the
+              text sits 16 px under Verify, and the links below 24 px
+              under the text. */}
           <button
             type="button"
             onClick={handleResend}
             disabled={busy}
-            className="text-sm text-[#7BE3A4] hover:text-paper-50 underline self-center mt-1"
+            className="text-sm text-[#7BE3A4] hover:text-paper-50 underline self-center min-h-[44px] inline-flex items-center p-3 -mt-2 -mb-3"
           >
             {t('auth.resendCode')}
           </button>
@@ -398,26 +401,28 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
         </form>
       )}
 
-      {/* Bottom links */}
-      <div className="mt-6 text-center text-sm space-y-2" style={{ color: '#A9CFBE' }}>
+      {/* Bottom links, each a 44 px box, the text 24 px under the form
+          (mt-3 plus 12 px). The boxes take real space rather than negative
+          margins, so when the sign-in pair wraps its two lines can't overlap. */}
+      <div className="mt-3 text-center text-sm" style={{ color: '#A9CFBE' }}>
         {stage.name === 'sign-in' && (
           <>
-            <button onClick={() => goTo({ name: 'sign-up' })} className="text-[#7BE3A4] hover:text-paper-50 underline">
+            <button onClick={() => goTo({ name: 'sign-up' })} className="min-h-[44px] inline-flex items-center text-[#7BE3A4] hover:text-paper-50 underline">
               {t('auth.noAccount')}
             </button>
             <span className="mx-2" aria-hidden="true">·</span>
-            <button onClick={() => goTo({ name: 'forgot' })} className="text-[#7BE3A4] hover:text-paper-50 underline">
+            <button onClick={() => goTo({ name: 'forgot' })} className="min-h-[44px] inline-flex items-center text-[#7BE3A4] hover:text-paper-50 underline">
               {t('auth.forgotPasswordLink')}
             </button>
           </>
         )}
         {stage.name === 'sign-up' && (
-          <button onClick={() => goTo({ name: 'sign-in' })} className="text-[#7BE3A4] hover:text-paper-50 underline">
+          <button onClick={() => goTo({ name: 'sign-in' })} className="min-h-[44px] inline-flex items-center text-[#7BE3A4] hover:text-paper-50 underline">
             {t('auth.haveAccount')}
           </button>
         )}
         {(stage.name === 'forgot' || stage.name === 'reset' || stage.name === 'verify') && (
-          <button onClick={() => goTo({ name: 'sign-in' })} className="text-[#7BE3A4] hover:text-paper-50 underline">
+          <button onClick={() => goTo({ name: 'sign-in' })} className="min-h-[44px] inline-flex items-center text-[#7BE3A4] hover:text-paper-50 underline">
             {t('auth.backToSignIn')}
           </button>
         )}

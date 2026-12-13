@@ -843,9 +843,10 @@ export default function SessionLogger({
                     : t('logger.accuracyLabel', { accuracy: formatAccuracy(gps.accuracy) })}
                 </p>
               </div>
+              {/* A 44 px box whose negative margins leave the row and the text where the text alone would. */}
               <button
                 onClick={startEdit}
-                className="text-xs font-medium text-brand-700 hover:text-brand-800 underline shrink-0"
+                className="min-h-[44px] inline-flex items-center px-3 -mx-3 -my-3.5 text-xs font-medium text-brand-700 hover:text-brand-800 underline shrink-0"
               >
                 {t('common.edit')}
               </button>
@@ -1137,7 +1138,7 @@ export default function SessionLogger({
           <button
             onClick={cancel}
             disabled={busy}
-            className="text-paper-50 hover:text-[#7BE3A4] font-medium py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-[44px] text-paper-50 hover:text-[#7BE3A4] font-medium py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {t('common.cancel')}
           </button>
