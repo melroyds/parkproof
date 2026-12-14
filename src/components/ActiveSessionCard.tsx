@@ -9,6 +9,7 @@ import { estimateWalkBack, navigationUrl, type WalkBackEstimate } from '../lib/w
 import { useSessionPhoto } from '../lib/use-session-photo'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import Icon from './Icon'
+import { HIT_AREA_44 } from './ui/hit-area'
 
 interface Props {
   session: ParkingSession
@@ -359,12 +360,15 @@ export default function ActiveSessionCard({
         </button>
       )}
 
+      {/* 40 px tall: HIT_AREA_44 makes the tap area 44 px without changing
+          the button. The same for Walk back below, also 40 px, and I've
+          left, 32 px. */}
       {onRecheck && !isExpired && canRecheckPhoto && !session.no_sign && (
         <button
           type="button"
           onClick={() => onRecheck(session)}
           aria-label={t('active.recheckSub')}
-          className="mt-4 w-full bg-white/20 hover:bg-white/30 active:bg-white/25 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition-colors inline-flex items-center justify-center gap-2"
+          className={`${HIT_AREA_44} mt-4 w-full bg-white/20 hover:bg-white/30 active:bg-white/25 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition-colors inline-flex items-center justify-center gap-2`}
         >
           <Icon name="camera" className="w-4 h-4" strokeWidth={2.25} />
           {t('active.recheckNow')}
@@ -403,7 +407,7 @@ export default function ActiveSessionCard({
             href={mapsUrl}
             target="_blank"
             rel="noreferrer"
-            className="bg-white/20 hover:bg-white/30 active:bg-white/25 text-white font-semibold text-sm px-4 py-2.5 rounded-xl whitespace-nowrap transition-colors"
+            className={`${HIT_AREA_44} bg-white/20 hover:bg-white/30 active:bg-white/25 text-white font-semibold text-sm px-4 py-2.5 rounded-xl whitespace-nowrap transition-colors`}
             aria-label={
               walkBackVisible
                 ? t('active.walkBackAriaDistance', {
@@ -433,7 +437,7 @@ export default function ActiveSessionCard({
           <button
             type="button"
             onClick={confirmEnd}
-            className="text-white hover:text-white text-xs font-semibold uppercase tracking-wider px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/15 transition-colors inline-flex items-center gap-1.5"
+            className={`${HIT_AREA_44} text-white hover:text-white text-xs font-semibold uppercase tracking-wider px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/15 transition-colors inline-flex items-center gap-1.5`}
             aria-label={t('active.iveLeftAria')}
             aria-haspopup="dialog"
           >

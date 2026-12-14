@@ -417,9 +417,20 @@ export default function ParkingResult({
     })
   }
 
-  /** The permit zone's own tick box: "Yes, I hold a valid permit for Permit Area 25". */
+  /**
+   * The permit zone's own tick box: "Yes, I hold a valid permit for Permit
+   * Area 25". Like the other two gates' tick boxes, its label is at least
+   * 46 px tall: py-3 adds 12 px above and below the tick box and its text,
+   * and mt-1 and -mb-3 take them back, so both stay where mt-4 put them.
+   * Above, that holds only while what sits just above a label has no
+   * bottom margin: the two margins collapse into the larger, so mt-4 took
+   * in one of up to 16 px and mt-1 takes in only 4 px (an mb-2 there would
+   * now put the tick box 4 px lower). Below, it holds while the margin it
+   * meets isn't negative: -mb-3 adds to that one, but two negative margins
+   * collapse into the more negative.
+   */
   const zoneTick = (checked: boolean, onChange: (checked: boolean) => void) => (
-    <label className="mt-4 flex items-start gap-2.5 cursor-pointer select-none">
+    <label className="mt-1 py-3 -mb-3 flex items-start gap-2.5 cursor-pointer select-none">
       <input
         type="checkbox"
         checked={checked}
@@ -827,7 +838,7 @@ export default function ParkingResult({
           {permitAnswer?.gate === 'accessible' ? (
             permitQuestion(permitAnswer, t('result.permit.accessibleNo'))
           ) : (
-            <label className="mt-4 flex items-start gap-2.5 cursor-pointer select-none">
+            <label className="mt-1 py-3 -mb-3 flex items-start gap-2.5 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={disabledAcknowledged}
@@ -951,7 +962,7 @@ export default function ParkingResult({
             </p>
           )}
 
-          <label className="mt-4 flex items-start gap-2.5 cursor-pointer select-none">
+          <label className="mt-1 py-3 -mb-3 flex items-start gap-2.5 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={ticketAcknowledged}

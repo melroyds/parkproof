@@ -4,6 +4,7 @@ import Icon from './Icon'
 import PushReconnect from './PushReconnect'
 import { ReminderHelp } from './ReminderStatus'
 import BackButton from './ui/BackButton'
+import { HIT_AREA_44 } from './ui/hit-area'
 import {
   getPushPermissionState,
   subscribeToPush,
@@ -172,11 +173,12 @@ export default function AboutFeatures({ onBack, onTryIt }: Props) {
         <p className="text-xs text-ink-700 leading-relaxed mb-3">
           {t('about.support.body')}
         </p>
+        {/* 36 px tall: HIT_AREA_44 makes the tap area 44 px without changing the button. */}
         <a
           href="https://buymeacoffee.com/parkproof"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center justify-center text-sm font-semibold text-white bg-ink-900 hover:bg-ink-800 px-4 py-2 rounded-xl transition-colors"
+          className={`${HIT_AREA_44} inline-flex items-center justify-center text-sm font-semibold text-white bg-ink-900 hover:bg-ink-800 px-4 py-2 rounded-xl transition-colors`}
         >
           {t('about.support.button')}
         </a>
@@ -252,9 +254,11 @@ function PushSubscribeBlock({ pushStatus, onEnable, onReconnectFailed }: PushSub
           {t('about.push.denied')}
         </p>
       ) : pushStatus === 'error' ? (
+        // This retry is 30 px tall and Enable below 28 px: HIT_AREA_44
+        // makes each tap area 44 px without changing the button.
         <button
           onClick={onEnable}
-          className="text-xs bg-white hover:bg-paper-50 text-ink-800 px-3 py-1.5 rounded-lg border border-paper-300"
+          className={`${HIT_AREA_44} text-xs bg-white hover:bg-paper-50 text-ink-800 px-3 py-1.5 rounded-lg border border-paper-300`}
         >
           {t('about.push.errorRetry')}
         </button>
@@ -262,7 +266,7 @@ function PushSubscribeBlock({ pushStatus, onEnable, onReconnectFailed }: PushSub
         <button
           onClick={onEnable}
           disabled={pushStatus === 'requesting'}
-          className="text-xs bg-brand-500 hover:bg-brand-600 text-white px-3 py-1.5 rounded-lg disabled:opacity-50 font-medium"
+          className={`${HIT_AREA_44} text-xs bg-brand-500 hover:bg-brand-600 text-white px-3 py-1.5 rounded-lg disabled:opacity-50 font-medium`}
         >
           {pushStatus === 'requesting' ? t('about.push.requesting') : t('about.push.enable')}
         </button>

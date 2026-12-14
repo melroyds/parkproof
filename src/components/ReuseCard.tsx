@@ -4,6 +4,7 @@ import type { ParkingSession } from '../types'
 import { formatRelativeLocalized } from '../lib/time-format'
 import { useSessionPhoto } from '../lib/use-session-photo'
 import { PhotoMissingNote } from './RecordPhoto'
+import { HIT_AREA_44 } from './ui/hit-area'
 
 interface Props {
   session: ParkingSession
@@ -78,17 +79,19 @@ export default function ReuseCard({ session, distanceMeters, onReuse, onDismiss 
 
       <p className="text-xs text-ink-700 mb-4">{t('reuse.matchCopy')}</p>
 
+      {/* Both 42 px tall: HIT_AREA_44 makes each tap area 44 px without
+          changing the buttons. */}
       <div className="flex gap-2">
         <button
           onClick={onDismiss}
-          className="flex-1 bg-white border border-paper-300 hover:border-ink-600 text-ink-900 font-medium py-2.5 rounded-xl transition-colors text-sm"
+          className={`${HIT_AREA_44} flex-1 bg-white border border-paper-300 hover:border-ink-600 text-ink-900 font-medium py-2.5 rounded-xl transition-colors text-sm`}
         >
           {t('reuse.dismiss')}
         </button>
         {canReuse && (
           <button
             onClick={onReuse}
-            className="flex-1 bg-brand-700 hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
+            className={`${HIT_AREA_44} flex-1 bg-brand-700 hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm`}
           >
             {t('reuse.useThisRead')}
           </button>

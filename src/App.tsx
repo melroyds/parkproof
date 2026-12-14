@@ -2202,24 +2202,27 @@ function App() {
         <InstallPromptBanner />
         <IosInstallHint />
 
+        {/* Each link is a 44 px box: px-3 -mx-3 widen it past a short word
+            (Privacy, or two characters in Chinese) and keep the text where it
+            was. The boxes meet in the 24 px gaps without overlapping. */}
         <div className="mt-6 flex items-center justify-center gap-6 self-center flex-wrap">
           <button
             onClick={() => setView({ name: 'about' })}
-            className="text-xs hover:text-paper-50 underline min-h-[44px] inline-flex items-center -my-2.5"
+            className="text-xs hover:text-paper-50 underline min-h-[44px] inline-flex items-center -my-2.5 px-3 -mx-3"
             style={{ color: '#A9CFBE' }}
           >
             {t('common.about')}
           </button>
           <button
             onClick={() => setView({ name: 'privacy' })}
-            className="text-xs hover:text-paper-50 underline min-h-[44px] inline-flex items-center -my-2.5"
+            className="text-xs hover:text-paper-50 underline min-h-[44px] inline-flex items-center -my-2.5 px-3 -mx-3"
             style={{ color: '#A9CFBE' }}
           >
             {t('common.privacy')}
           </button>
           <button
             onClick={() => setFeedbackOpen(true)}
-            className="text-xs hover:text-paper-50 underline min-h-[44px] inline-flex items-center -my-2.5"
+            className="text-xs hover:text-paper-50 underline min-h-[44px] inline-flex items-center -my-2.5 px-3 -mx-3"
             style={{ color: '#A9CFBE' }}
           >
             {t('common.sendFeedback')}

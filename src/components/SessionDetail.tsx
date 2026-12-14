@@ -29,6 +29,7 @@ import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
+import { HIT_AREA_44 } from './ui/hit-area'
 import { useNow } from '../lib/use-now'
 import { formatCountdownLocalized } from '../lib/countdown'
 import { sessionTimezone } from '../lib/timezone'
@@ -568,8 +569,16 @@ export default function SessionDetail({
                 {t('session.locationLabel')}
               </dt>
               <dd className="mt-1">
+                {/* pt-6 -mt-6 give the link a 44 px box (more when the
+                    address wraps) and keep its text where it was. The box
+                    grows upwards only, over the label: its bottom stays on
+                    the text's, so the box ends above the coordinates line,
+                    a long press there still selects them, and the focus
+                    ring ends where it did before the box grew, above the
+                    coordinates' text. relative keeps the whole box on top,
+                    so it all takes the tap. */}
                 <a
-                  className="text-brand-700 hover:text-brand-800 underline inline-flex items-center gap-1"
+                  className="relative min-h-[44px] pt-6 -mt-6 text-brand-700 hover:text-brand-800 underline inline-flex items-center gap-1"
                   href={`https://www.google.com/maps?q=${session.location.lat},${session.location.lng}`}
                   target="_blank"
                   rel="noreferrer"
@@ -586,12 +595,14 @@ export default function SessionDetail({
                 {(() => {
                   const mapsUrl = navigationUrl(session)
                   if (!mapsUrl) return null
+                  // The pill keeps its 30 px look: HIT_AREA_44 adds a 44 px
+                  // hit area around it that paints nothing and moves nothing.
                   return (
                     <a
                       href={mapsUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-2 inline-flex items-center gap-1.5 bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors"
+                      className={`${HIT_AREA_44} mt-2 inline-flex items-center gap-1.5 bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors`}
                     >
                       <Icon name="pin" className="w-3.5 h-3.5" />
                       {t('session.walkBackPill')}
@@ -679,10 +690,14 @@ export default function SessionDetail({
           >
             {t('session.noteLabel')}
           </h3>
+          {/* pl-5 -ml-5 widen the 44 px box past "Edit", a narrow word,
+              to the left, where the row has room, and pr-1 -mr-1 by only
+              4 px to the right: at 12 px, the card's cut corner sliced off
+              the focus ring's corner. The text stays where it was. */}
           {!noteEditing && (
             <button
               onClick={startNoteEdit}
-              className="text-xs font-medium text-brand-700 hover:text-brand-800 underline min-h-[44px] inline-flex items-center -my-1.5"
+              className="text-xs font-medium text-brand-700 hover:text-brand-800 underline min-h-[44px] inline-flex items-center -my-1.5 pl-5 -ml-5 pr-1 -mr-1"
             >
               {currentNote ? t('common.edit') : t('session.addNote')}
             </button>
