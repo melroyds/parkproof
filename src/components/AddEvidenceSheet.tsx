@@ -27,6 +27,11 @@ interface Props {
   onAdded: (sessionId: string) => void
   /** Closes the sheet (after an add, Cancel, Escape or a tap outside). */
   onClose: () => void
+  /**
+   * Where focus goes on close when the button that opened the sheet has
+   * gone (the record ended meanwhile, or the add used up its room).
+   */
+  returnFocus?: () => HTMLElement | null
 }
 
 /**
@@ -37,7 +42,7 @@ interface Props {
  * stored on the phone as they are taken; Cancel deletes them. Modal
  * (FeedbackModal pattern).
  */
-export default function AddEvidenceSheet({ session, kind, onAdded, onClose }: Props) {
+export default function AddEvidenceSheet({ session, kind, onAdded, onClose, returnFocus }: Props) {
   const { t } = useTranslation()
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -59,7 +64,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose }: Pr
     void discardUnreferencedPhotos(session.id, slots.captured())
     onClose()
   }
-  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: cancel })
+  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: cancel, returnFocus })
 
   const ready =
     !slots.saving && slots.savedCount > 0 && (kind === 'condition' || type !== null)

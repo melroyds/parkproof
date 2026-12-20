@@ -38,13 +38,24 @@ import { mirrorSessionToCloud, mirrorSessionUpdateToCloud } from '../lib/sync'
 import { verifyUrlForLocale } from '../lib/verify-url'
 import { signedTimeOf } from '../lib/chain-view'
 import { formatInZone } from '../lib/time-format'
-import { RECORD_STATUS_ID } from '../lib/focus-targets'
+import { RECORD_STATUS_ID, firstFocusTarget } from '../lib/focus-targets'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { canHandOver, handoverParts, type HandoverPart } from '../lib/handover'
 import { recordDriver, type RecordDriver } from '../lib/notice-compare'
 
 /** The "Hand the car over" button's id: focus goes back to it when the share sheet it led to closes. */
 const HANDOVER_BUTTON_ID = 'record-handover'
+
+/**
+ * Where the handover sheet, and the share sheet a handover leads to, give
+ * focus back when "Hand the car over" has gone: the record's status, which
+ * reads "Ended ..." when the record has ended (in another tab, or on a
+ * synced device, while the sheet was open). The button also goes when the
+ * record has no room left for another part. A "Hand the car over" that is
+ * on the page comes first, as it always did. Without a fallback that finds
+ * something, focus would drop to the page.
+ */
+const handoverReturnFocus = () => firstFocusTarget(HANDOVER_BUTTON_ID, RECORD_STATUS_ID)
 
 /** The line under the driver's name when it isn't signed by ParkProof (N2). */
 const DRIVER_SIGNING_KEYS: Readonly<Record<RecordDriver['signing'], string | null>> = {
@@ -633,7 +644,7 @@ export default function SessionDetail({
         <ShareSheet
           session={session}
           onClose={() => setShareOpen(false)}
-          returnFocus={() => document.getElementById(HANDOVER_BUTTON_ID)}
+          returnFocus={handoverReturnFocus}
         />
       )}
 
@@ -665,7 +676,7 @@ export default function SessionDetail({
             setShareOpen(true)
           }}
           onClose={() => setHandoverOpen(false)}
-          returnFocus={() => document.getElementById(HANDOVER_BUTTON_ID)}
+          returnFocus={handoverReturnFocus}
         />
       )}
 
@@ -876,6 +887,9 @@ export default function SessionDetail({
             if (user) mirrorSessionUpdateToCloud(id)
           }}
           onClose={() => setAddSheet(null)}
+          // The add buttons go when the record ends meanwhile, or when this
+          // add used up its room: focus goes to the record's status then.
+          returnFocus={() => firstFocusTarget(RECORD_STATUS_ID)}
         />
       )}
 

@@ -15,6 +15,12 @@ interface Props {
   /** Sign-in is set up on this build: offer "Sign in to back up". */
   canSignIn: boolean
   onSignIn: () => void
+  /**
+   * Where focus goes when the prompt closes and whatever had focus when it
+   * opened has gone meanwhile (a record that ended in another tab took its
+   * I've left with it).
+   */
+  returnFocus?: () => HTMLElement | null
 }
 
 /**
@@ -39,7 +45,7 @@ const BACKDROP_GRACE_MS = 1000
  * screen. It counts as shown only once the driver closed it or acted on
  * it: a prompt that was never seen comes back.
  */
-export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn }: Props) {
+export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn, returnFocus }: Props) {
   const sessions = useLiveRecords()
   const [shownBefore] = useState(backupPromptShown)
   const [standalone] = useState(isStandalone)
@@ -60,6 +66,7 @@ export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn }:
         close(true)
         onSignIn()
       }}
+      returnFocus={returnFocus}
     />
   )
 }
@@ -85,17 +92,19 @@ function BackupDialog({
   canSignIn,
   onClose,
   onSignIn,
+  returnFocus,
 }: {
   canSignIn: boolean
   /** `seen`: the driver closed it on purpose, so it is never shown again. */
   onClose: (seen: boolean) => void
   onSignIn: () => void
+  returnFocus?: () => HTMLElement | null
 }) {
   const { t } = useTranslation()
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   // Not now, Escape and system back (its back step is onEscape) count as seen.
-  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: () => onClose(true) })
+  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: () => onClose(true), returnFocus })
   const openedAt = useRef(0)
   useEffect(() => {
     openedAt.current = Date.now()

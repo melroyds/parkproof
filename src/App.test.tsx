@@ -1282,6 +1282,38 @@ describe('Street sweeping and weekly reminders (T5a)', () => {
 })
 
 describe('The one-time backup prompt (T2)', () => {
+  it("opened over Home's card, then the record ends in another tab: Not now sends focus to the scan button", async () => {
+    saveSession(makeSession({ signature: undefined }))
+    renderApp(false)
+    const leave = screen.getByRole('button', { name: i18n.t('active.iveLeftAria') })
+    leave.focus()
+    fireEvent.click(leave)
+    // Link 0 is signed while the departure sheet is open: the prompt waits.
+    act(() => {
+      setArrivalSignature('rec-1', {
+        ...SIGNATURE,
+        schema: 'parkproof-evidence-v1',
+        canonical_payload: JSON.stringify({ schema: 'parkproof-evidence-v1', sign_photo_sha256: 'a'.repeat(64) }),
+      })
+    })
+    // Cancel gives focus back to I've left, and the prompt opens over Home.
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common.cancel') }))
+    expect(await screen.findByText(i18n.t('backupPrompt.title'))).toBeTruthy()
+    // The record ends in another tab, and its card takes I've left with it.
+    act(() => {
+      const key = 'parkproof.sessions.v1'
+      const records = (JSON.parse(localStorage.getItem(key) ?? '[]') as ParkingSession[]).map((s) =>
+        s.id === 'rec-1' ? { ...s, ended_at: new Date().toISOString() } : s,
+      )
+      localStorage.setItem(key, JSON.stringify(records))
+      window.dispatchEvent(new StorageEvent('storage', { key }))
+    })
+    expect(screen.queryByRole('button', { name: i18n.t('active.iveLeftAria') })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement?.id).toBe('home-scan')
+  })
+
   it("waits while the record screen's add-photo sheet is open, so one Escape can't also cancel the sheet", async () => {
     saveSession(makeSession({ signature: undefined }))
     window.history.replaceState({}, '', '/app/?session=rec-1')
