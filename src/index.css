@@ -117,6 +117,12 @@ body {
 @utility safe-bottom-4 {
   bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
+/* scroll-mb-4, plus the home indicator: the room a scrollIntoView leaves
+   under an element it brings up from below the fold (the record's status
+   after Confirm I've left, App.tsx). */
+@utility safe-scroll-mb-4 {
+  scroll-margin-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
 /* inset-x-4, plus the side insets in landscape. */
 @utility safe-inset-x-4 {
   left: calc(1rem + env(safe-area-inset-left, 0px));

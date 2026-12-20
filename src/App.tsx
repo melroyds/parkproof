@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNow } from './lib/use-now'
 import SignScanner from './components/SignScanner'
@@ -400,7 +400,7 @@ function backLabelFor(dest: View | null): 'common.backToHome' | 'common.back' | 
  * and system back (a new screen ends a busy screen's run of standing
  * presses, at the same depth too: lib/back-nav.ts): its name, plus the
  * record, workday or link it shows. Sheets and changes inside a screen keep
- * the same key, so they never move the page.
+ * the same key, so the scroll memory never moves the page for them.
  */
 function screenKeyFor(view: View): string {
   switch (view.name) {
@@ -542,6 +542,9 @@ function App() {
   const [notice, setNotice] = useState<string | null>(null)
   // The "I've left" departure sheet, open over home or the record screen.
   const [departureSheet, setDepartureSheet] = useState<DepartureSheetState | null>(null)
+  // Set when Confirm I've left takes a record to its top (confirmDeparture),
+  // for the layout effect after useScreenScroll that shows its status.
+  const revealStatusAfterCommit = useRef(false)
   // A sheet the record screen opened itself (the add-photo sheets). The
   // backup prompt waits while it is open: one dialog at a time.
   const [recordSheetOpen, setRecordSheetOpen] = useState(false)
@@ -1272,6 +1275,19 @@ function App() {
     }
     const endedAt = handleEndSession(sheet.session)
     settleWorkdayDeparture(sheet)
+    // The one sheet that moves the page (lib/use-screen-scroll.ts): ending
+    // takes I've left and the evidence buttons off the record, and at the
+    // bottom of a long one nothing on screen said it had ended. So Confirm
+    // on the record screen takes the record to its top, where its Back and
+    // its status ("Ended 7:24 pm") are, also when it had ended before the
+    // tap. Where the status still isn't fully on screen there, the layout
+    // effect after useScreenScroll then brings it up. Not when the record is
+    // gone (deleted meanwhile, it still shows as it was). In the tap, before
+    // React commits: the next frame is the top, or the status.
+    if (view.name === 'session' && getSession(sheet.session.id)?.ended_at) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      revealStatusAfterCommit.current = true
+    }
     if (!endedAt) {
       // This tap didn't end the record (it was ended meanwhile, or is
       // gone): photos taken on the sheet are kept as return photos of an
@@ -1487,6 +1503,27 @@ function App() {
   // A new screen starts at the top; back puts a screen where it was
   // (lib/use-screen-scroll.ts).
   useScreenScroll(screenKey, depth)
+  // Confirm I've left took a record to its top (confirmDeparture), and this
+  // is the commit that shows it ended. On a short screen, or in a language
+  // whose signed panel runs long (Greek on an iPhone SE in Safari), the
+  // status still isn't fully on screen there, and focus is about to go to
+  // it. So scroll just far enough to show it: the status wins over the Back,
+  // which can end up partly or wholly off the top. Its scroll margin
+  // (safe-scroll-mb-4) keeps it clear of the bottom edge and the iPhone's
+  // home indicator, and 'nearest' moves nothing when the status is on
+  // screen already with that margin under it. With less room it moves a few
+  // px, as on a phone where the line only just fits.
+  useLayoutEffect(() => {
+    if (!revealStatusAfterCommit.current) return
+    revealStatusAfterCommit.current = false
+    try {
+      document
+        .getElementById(RECORD_STATUS_ID)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    } catch {
+      /* a browser that refuses these options: the record stays at its top */
+    }
+  })
 
   // OAuth federation callback splash — first paint when ?code=/?state=
   // are present, replaces what would otherwise be a brief flash of the

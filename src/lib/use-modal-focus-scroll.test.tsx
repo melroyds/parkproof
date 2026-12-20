@@ -2,14 +2,16 @@
 //
 // A sheet gives focus back when it closes: to the control that opened it,
 // or to returnFocus() when the sheet's own action removed that control.
-// Neither may move the page: sheets never do (lib/use-screen-scroll.ts).
-// A plain focus() scrolls its target into view, and on the Android emulator
-// (13 Dec 2026) Confirm I've left at the bottom of a record sent focus to
-// the record's status near the top: scrollY went from 1085 to 81, with
-// "← Home" just off the top edge. happy-dom's focus() never scrolls, so the
-// test checks the call itself, as components/screen-focus-scroll.test.tsx
-// does. FeedbackModal, the pattern useModalFocus came from, gives focus back
-// the same way.
+// Neither focus may move the page (lib/use-screen-scroll.ts). A plain
+// focus() scrolls its target into view, and on the Android emulator (13 Dec
+// 2026) Confirm I've left at the bottom of a record sent focus to the
+// record's status near the top: scrollY went from 1085 to 81, with "← Home"
+// just off the top edge. Where the page goes after that Confirm is App's
+// call now (the record's top, or on a short screen just far enough down to
+// show the status, src/app-scroll.test.tsx), never the focus's.
+// happy-dom's focus() never scrolls, so the test checks the call itself, as
+// components/screen-focus-scroll.test.tsx does. FeedbackModal, the pattern
+// useModalFocus came from, gives focus back the same way.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'

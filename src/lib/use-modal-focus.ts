@@ -77,10 +77,12 @@ export function useModalFocus(dialogRef: RefObject<HTMLElement | null>, options:
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      // preventScroll: closing a sheet never moves the page under it
+      // preventScroll: the focus given back never moves the page
       // (lib/use-screen-scroll.ts). A plain focus() scrolls its target into
       // view: after "Confirm I've left" at the bottom of a record, focus on
-      // the status near its top pulled the page up.
+      // the status near its top pulled the page up. Where the page goes after
+      // a sheet's action is the screen's call (App takes a record to its top
+      // after that Confirm), never the focus's.
       if (!opener || opener.isConnected) {
         opener?.focus?.({ preventScroll: true })
         return

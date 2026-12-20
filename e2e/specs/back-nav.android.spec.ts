@@ -29,6 +29,7 @@ import {
   sessionHistory,
   settleHistory,
 } from '../support/area-fixes'
+import { detailRow } from '../support/area-ij'
 import { leave } from '../support/area-kd'
 
 /** The window's scroll position, in px from the top. */
@@ -288,21 +289,19 @@ test("[back][BK3][BK6] back closes the record's sheets first: Share, then I've l
   await expect(app.activeCard()).toHaveCount(1)
 })
 
-test("[BK6] Confirm I've left at the bottom of a record: the page stays at its bottom, not pulled up to the status", async ({
+test("[BK6] Confirm I've left at the bottom of a record takes it to its top: its Back, its status and its departure row", async ({
   app,
   page,
 }) => {
   // The emulator run of 13 Dec 2026: focus went back to the record's status
   // line with a plain focus(), which pulled the page up to it (scrollY 1085
-  // to 81, with "← Home" just off the top). It goes there with
-  // preventScroll now (src/lib/use-modal-focus.ts).
-  //
-  // Ending takes I've left, the add-evidence buttons and Hand over off the
-  // record and adds its departure row, so the page gets shorter and the
-  // browser moves it up to its new bottom. Started at the bottom, the page
-  // stays there, give or take a settle (SETTLE_PX: a signature landing
-  // above the screen nudged it 16 px on a dev server). A focus() that
-  // scrolled to the status would put it far from its bottom.
+  // to 81, with "← Home" just off the top). 717b330 gave that focus
+  // preventScroll, and the page then stayed at its bottom, where I've left
+  // and the evidence buttons just went: nothing on screen said the record
+  // had ended. Confirm on a record now takes it to its top on purpose, the
+  // one sheet that moves the page (confirmDeparture in src/App.tsx), with
+  // focus on the status as before. Where the status isn't fully on screen at
+  // the top, it then comes up just far enough: the short screen below.
   expect(await openFromAnotherPage(app)).toBe('welcome')
   await quickNoSignRecord(app)
   await app.activeCard().first().click()
@@ -310,35 +309,81 @@ test("[BK6] Confirm I've left at the bottom of a record: the page stays at its b
   // Both parts signed first, as in the step above.
   await app.waitForSignedParts(2)
 
-  // At the bottom of the record, where I've left is.
+  // At the bottom of the record, where I've left is. The record's Back and
+  // its status line (RECORD_STATUS_ID in src/lib/focus-targets.ts, with no
+  // role or name of its own) are off screen.
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
   const iveLeft = app.button('session.endSession')
   await expect(iveLeft, "I've left is on screen").toBeInViewport()
   expect(await distanceFromBottom(page), 'the record is at its bottom').toBeLessThanOrEqual(2)
-  // The status line (RECORD_STATUS_ID in src/lib/focus-targets.ts) has no
-  // role or name of its own. Off screen here, so a focus() that scrolled to
-  // it would move the page.
   const status = page.locator('#record-status')
   await expect(status, 'the status line is off screen').not.toBeInViewport()
+  await expect(app.backButton(), "the record's Back is off screen").not.toBeInViewport()
 
   await leave(app)
   await expect(iveLeft, "the record ended: I've left is gone").toHaveCount(0)
   await expect(status, 'focus is on the status line, for a screen reader').toBeFocused()
-  const SETTLE_PX = 80
-  // The least a scroll to the status would move the page from its bottom
-  // (the status at the top of the screen): it must be more than the settle
-  // this step allows, or the step couldn't tell the two apart.
-  const pullToStatus = await page.evaluate(() => {
-    const root = document.scrollingElement ?? document.documentElement
-    const top = document.getElementById('record-status')!.getBoundingClientRect().top + root.scrollTop
-    return Math.round(root.scrollHeight - root.clientHeight - top)
-  })
-  expect(pullToStatus, 'the ended record is long enough for this step').toBeGreaterThan(SETTLE_PX)
+  await expect(status, 'the status line says the record ended').toHaveText(exactly('session.endedAt'))
+  // At its very top: neither left at its bottom (717b330) nor pulled to the
+  // status with the Back just off the top (scrollY 81 on the emulator).
   await expect
-    .poll(() => distanceFromBottom(page), {
-      message: 'the page is still at its bottom: focus on the status line did not pull it up',
-      timeout: 5_000,
-    })
-    .toBeLessThanOrEqual(SETTLE_PX)
-  await expect(app.button('session.deleteSession'), 'Delete, the last button, is still on screen').toBeInViewport()
+    .poll(() => scrollY(page), { message: 'the record went to its top', timeout: 5_000 })
+    .toBeLessThanOrEqual(1)
+  await expect(app.backButton(), "the record's Back is on screen").toBeInViewport({ ratio: 1 })
+  await expect(app.backButton()).toHaveText(exactly('common.backToHome'))
+  await expect(status, 'the status line is on screen').toBeInViewport({ ratio: 1 })
+  // On this phone (412 x 839) the departure row fits under the status too.
+  // On the smallest screens, or in a longer language, it may not: an iPhone
+  // SE in Safari, or Greek at 360 x 640.
+  const departure = detailRow(page, 'departure.heading')
+  await expect(departure.getByText(exactly('departure.tapped'))).toBeVisible()
+  await expect(departure, 'the departure row is on screen').toBeInViewport({ ratio: 1 })
+
+  // And it stays there once the departure part is signed.
+  await app.waitForSignedParts(3)
+  expect(await scrollY(page), 'still at its top once the departure part is signed').toBeLessThanOrEqual(1)
+  await expect(departure).toBeInViewport({ ratio: 1 })
+})
+
+test.describe('on a short screen', () => {
+  // 320 x 460: an iPhone 5s or the first iPhone SE in Safari, its bars
+  // showing. At the top of a record the status line is below the fold there
+  // (533 to 553 px under the dev key's longer title, 505 to 525 under
+  // production's), as it is on bigger screens in a longer language: Greek
+  // on a later iPhone SE in Safari (375 x 553).
+  test.use({ viewport: { width: 320, height: 460 } })
+
+  test("[BK6] Confirm I've left brings the record's status up from below the fold, just far enough", async ({ app, page }) => {
+    expect(await openFromAnotherPage(app)).toBe('welcome')
+    await quickNoSignRecord(app)
+    await app.activeCard().first().click()
+    await expect(app.heading('session.header')).toBeVisible()
+    await app.waitForSignedParts(2)
+    const status = page.locator('#record-status')
+    expect(await scrollY(page), 'the record opens at its top').toBeLessThanOrEqual(1)
+    await expect(status, 'at the top of the record, its status line is below the fold').not.toBeInViewport()
+
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    expect(await distanceFromBottom(page), 'the record is at its bottom').toBeLessThanOrEqual(2)
+    await leave(app)
+    await expect(app.button('session.endSession'), "the record ended: I've left is gone").toHaveCount(0)
+    await expect(status, 'focus is on the status line').toBeFocused()
+    await expect(status, 'the status line says the record ended').toHaveText(exactly('session.endedAt'))
+    await expect(status, 'the status line is on screen').toBeInViewport({ ratio: 1 })
+    // Just far enough: the line sits at the bottom of the screen, with as
+    // much of the record's top above it as fits. A plain focus() would have
+    // pulled it to the middle. Its scroll margin (safe-scroll-mb-4, 16 px
+    // here, where the browser reports no home indicator) keeps it off the
+    // bottom edge.
+    const height = page.viewportSize()?.height ?? 0
+    const box = await status.boundingBox()
+    expect(box, 'the status line has a box').not.toBeNull()
+    const below = height - (box!.y + box!.height)
+    expect(below, 'the status line sits at the bottom of the screen').toBeLessThan(60)
+    expect(below, 'with room under it, clear of the bottom edge').toBeGreaterThanOrEqual(12)
+
+    // And it stays on screen once the departure part is signed.
+    await app.waitForSignedParts(3)
+    await expect(status).toBeInViewport({ ratio: 1 })
+  })
 })

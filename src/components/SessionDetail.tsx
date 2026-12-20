@@ -466,10 +466,12 @@ export default function SessionDetail({
             <dt className="text-xs uppercase tracking-widest font-semibold text-ink-600">
               {t('session.status')}
             </dt>
+            {/* safe-scroll-mb-4: the room App leaves under this line when
+                Confirm I've left brings it up from below the fold. */}
             <dd
               id={RECORD_STATUS_ID}
               tabIndex={-1}
-              className={`mt-1 font-display font-bold outline-none ${
+              className={`mt-1 font-display font-bold outline-none safe-scroll-mb-4 ${
                 isEnded || isExpired ? 'text-ink-600' : 'text-brand-700'
               }`}
             >
