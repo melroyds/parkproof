@@ -2086,6 +2086,19 @@ function App() {
         {primaryActive && (
           <div className="w-full mb-6">
             <ActiveSessionCard
+              // A new card for each record. Without the key, React would reuse
+              // the card for the next record, and its I've left button too
+              // when both records are within their limits or both past them.
+              // Where a tap focuses a button (Chrome on Android or a computer,
+              // or a keyboard), Confirm I've left would then send focus back
+              // to that button, now the next record's: a screen reader would
+              // read out I've left for a record the driver didn't touch. With
+              // the key, the button leaves with its record and focus goes to
+              // the scan button (the sheet's returnFocus), as with one record.
+              // If the card moves on with no sheet open (a limit passes,
+              // another tab ends the record), focus on the card drops to the
+              // page, never to the next record.
+              key={primaryActive.id}
               session={primaryActive}
               extraCount={activeSessions.length - 1}
               // Its Back comes back Home (backViewFor).

@@ -379,6 +379,104 @@ describe('App.handleEndSession — one end path', () => {
     expect(document.activeElement?.id).toBe('home-scan')
   })
 
+  describe('with a second record parked, the card moves on to it', () => {
+    const SECOND_ADDRESS = '7 Test St, Melbourne VIC'
+    /**
+     * Two parked records: the card shows rec-1 and rec-2 is next. By default
+     * both are within their limits and rec-1's ends first. With `expired`,
+     * both are past their limits but still on Home (Home keeps a record for
+     * 12 hours after its limit), and rec-1's limit passed more recently, so
+     * the card shows it with the expired card's own I've left.
+     */
+    function twoParked({ expired = false } = {}) {
+      const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString()
+      saveSession(makeSession(expired ? { expires_at: inMinutes(-30) } : {}))
+      saveSession(
+        makeSession({
+          id: 'rec-2',
+          location: { lat: -37.8136, lng: 144.9631, address: SECOND_ADDRESS },
+          ...(expired ? { arrived_at: inMinutes(-300), expires_at: inMinutes(-180) } : { expires_at: inMinutes(120) }),
+        }),
+      )
+      renderApp(false)
+      expect(screen.queryByText(SECOND_ADDRESS)).toBeNull()
+    }
+    /** A tap on the card's I've left: focused first, as a tap focuses a button in Chrome on Android (Safari, and Chrome on an iPhone, don't). */
+    function tapIveLeft(): HTMLElement {
+      const leave = screen.getByRole('button', { name: i18n.t('active.iveLeftAria') })
+      leave.focus()
+      fireEvent.click(leave)
+      return leave
+    }
+    /** Another tab ends rec-1: this tab hears it as a storage event, and the card moves on to rec-2. */
+    function otherTabEndsRec1() {
+      act(() => {
+        const key = 'parkproof.sessions.v1'
+        const records = (JSON.parse(localStorage.getItem(key) ?? '[]') as ParkingSession[]).map((s) =>
+          s.id === 'rec-1' ? { ...s, ended_at: new Date().toISOString() } : s,
+        )
+        localStorage.setItem(key, JSON.stringify(records))
+        window.dispatchEvent(new StorageEvent('storage', { key }))
+      })
+      expect(screen.getByText(SECOND_ADDRESS)).toBeTruthy()
+    }
+    /** The app must never move focus to the next record's I've left: its label doesn't say which record it ends. */
+    function expectFocusOnHomeScan() {
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByText(SECOND_ADDRESS)).toBeTruthy()
+      const next = screen.getByRole('button', { name: i18n.t('active.iveLeftAria') })
+      expect(document.activeElement, "focus is on the next record's I've left").not.toBe(next)
+      expect(document.activeElement?.id).toBe('home-scan')
+    }
+
+    it("Cancel gives focus back to the card's I've left, then Confirm sends it to the home scan button, as with one record", () => {
+      twoParked()
+      const leave = tapIveLeft()
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('common.cancel') }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(leave)
+
+      fireEvent.click(leave)
+      confirmLeft()
+      expect(getSession('rec-1')?.ended_at).toEqual(expect.any(String))
+      expect(getSession('rec-2')?.ended_at).toBeUndefined()
+      expectFocusOnHomeScan()
+      expect(leave.isConnected).toBe(false)
+    })
+
+    it("both past their limits: Confirm on the expired card's I've left sends focus to the home scan button", () => {
+      twoParked({ expired: true })
+      expect(screen.getByText(/^Expired at /)).toBeTruthy()
+      tapIveLeft()
+      confirmLeft()
+      expect(getSession('rec-1')?.ended_at).toEqual(expect.any(String))
+      expect(getSession('rec-2')?.ended_at).toBeUndefined()
+      expectFocusOnHomeScan()
+    })
+
+    it('rec-1 ended in another tab while the sheet was open: Cancel sends focus to the home scan button', () => {
+      twoParked()
+      tapIveLeft()
+      otherTabEndsRec1()
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('common.cancel') }))
+      expect(getSession('rec-2')?.ended_at).toBeUndefined()
+      expectFocusOnHomeScan()
+    })
+
+    it("rec-1 ended in another tab with no sheet open: focus drops to the page, never to rec-2's I've left", () => {
+      twoParked()
+      screen.getByRole('button', { name: i18n.t('active.iveLeftAria') }).focus()
+      otherTabEndsRec1()
+      const next = screen.getByRole('button', { name: i18n.t('active.iveLeftAria') })
+      expect(document.activeElement, "focus is on the next record's I've left").not.toBe(next)
+      // No sheet, so nothing gives focus back: it falls to the page, as it
+      // does whenever a focused control is removed. Here, rec-1's limit
+      // passing would move the card on in the same way, at App's next 30 s
+      // tick.
+      expect(document.activeElement).toBe(document.body)
+    })
+  })
+
   it('after Confirm on the record screen, focus goes to its status ("Ended")', () => {
     saveSession(makeSession())
     window.history.replaceState({}, '', '/app/?session=rec-1')
