@@ -133,9 +133,10 @@ export default function ActiveSessionsList({ sessions, onBack, onOpen }: Props) 
                             : t('active.noPostedRestrictions')}
                     </p>
                   </div>
+                  {/* Icon's chevron points down. Turned to point right: the row opens its record. */}
                   <Icon
-                    name="check"
-                    className="w-4 h-4 text-ink-600 rotate-[-45deg] shrink-0"
+                    name="chevron"
+                    className="w-4 h-4 text-ink-600 -rotate-90 shrink-0"
                     strokeWidth={2}
                   />
                 </div>

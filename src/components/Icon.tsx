@@ -23,6 +23,10 @@ interface Props {
 }
 
 export default function Icon({ name, className = 'w-6 h-6', strokeWidth = 2 }: Props) {
+  // An icon's w- and h- classes are its size: a flex item shrinks by
+  // default, and beside an address on three lines the record's map pin was
+  // drawn as narrow as 6 px. So shrink-0 goes on whatever a caller passes
+  // (it does nothing outside a flex container).
   return (
     <svg
       viewBox="0 0 24 24"
@@ -31,7 +35,7 @@ export default function Icon({ name, className = 'w-6 h-6', strokeWidth = 2 }: P
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={`${className} shrink-0`}
       aria-hidden="true"
     >
       {PATHS[name]}

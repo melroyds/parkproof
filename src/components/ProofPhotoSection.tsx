@@ -92,21 +92,28 @@ export default function ProofPhotoSection({ slots, type, onTypeChange, addLabel,
             {slot.status === 'failed' && (
               <div role="alert" className="mt-1">
                 <p className="text-xs text-ink-900 leading-snug">{t('photoGrid.failed')}</p>
+                {/* A 44 px box, as Retake's below. */}
                 <button
                   type="button"
                   onClick={() => slots.retry('compliance')}
                   disabled={disabled}
-                  className="min-h-[44px] inline-flex items-center text-xs font-semibold text-brand-700 hover:text-brand-800 underline"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center pl-2 -ml-2 pr-3 -mr-3 text-xs font-semibold text-brand-700 hover:text-brand-800 underline"
                 >
                   {t('common.retry')}
                 </button>
               </div>
             )}
+            {/* A 44 px box, wider than "Retake", a narrow word: pr-3 -mr-3
+                widen it to the right, pl-2 -ml-2 to the left only to 4 px
+                inside the tile's edge (the tile clips anything past it, and
+                the focus ring is drawn 2 to 4 px outside the box), and
+                min-w-[44px] covers a shorter word. The text stays where it
+                was. */}
             <button
               type="button"
               onClick={() => (slot.input === 'library' ? libraryRef : cameraRef).current?.click()}
               disabled={disabled || slot.status === 'saving'}
-              className="min-h-[44px] inline-flex items-center text-xs font-semibold text-brand-700 hover:text-brand-800 underline disabled:opacity-50"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center pl-2 -ml-2 pr-3 -mr-3 text-xs font-semibold text-brand-700 hover:text-brand-800 underline disabled:opacity-50"
             >
               {t('logger.carRetake')}
             </button>

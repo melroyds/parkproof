@@ -4,11 +4,17 @@ import { createScrollMemory } from './screen-scroll'
 /**
  * App only. A new screen starts at the top; going back up to a screen the
  * app still remembers (one in the current back chain) puts it where it
- * was. Nothing else moves the page: sheets, re-renders and changes inside a
- * screen keep the same key and depth, and back-nav sets
+ * was. Sheets, re-renders and changes inside a screen keep the same key and
+ * depth, so this never moves the page for them, and back-nav sets
  * history.scrollRestoration to 'manual', so neither presses nor the app's
- * own go() move it either. A screen's own focus() on mount must pass
- * preventScroll, or it would undo this.
+ * own go() move it either. A screen's own focus() on mount, and the one
+ * that gives focus back to the page as a sheet closes (useModalFocus,
+ * FeedbackModal), must pass preventScroll, or they would undo this. One
+ * sheet moves the page on purpose, outside this hook: Confirm I've left on
+ * a record's screen takes the record to its top (App's confirmDeparture),
+ * where its status says it ended, and on a screen too short to show that
+ * line there, just far enough down to show it (App's layout effect after
+ * this hook).
  */
 export function useScreenScroll(key: string, depth: number): void {
   const [memory] = useState(createScrollMemory)

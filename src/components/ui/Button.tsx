@@ -2,23 +2,29 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 /**
  * The one primary/secondary/outline button. Encapsulates the canonical
- * gradient/flat/outline treatments that were previously hand-written and
+ * solid/flat/outline treatments that were previously hand-written and
  * drifted across ~28 call sites (different radii, shadows, disabled states).
  *
- * - variant: primary = brand-blue gradient · secondary = flat brand ·
+ * - variant: primary = solid pine (gf-btn) · secondary = flat brand ·
  *   outline = white-on-paper bordered · danger = a destructive action on
  *   the vault (Delete record, Remove): coral text and a faint coral
  *   border on no fill, so it reads as destructive yet stays quieter than
  *   the filled and white buttons above it. Its colour, danger-300, clears
  *   WCAG AA on the vault (src/lib/destructive-contrast.test.ts); pass it
- *   no text colour through className. Always at least 44px tall.
- * - size: sm (py-3 rounded-xl) · md (py-4 rounded-2xl) · lg (py-5 rounded-2xl).
+ *   no text colour through className.
+ * - size: sm (py-2.5 rounded-lg text-sm) · md (py-3.5 rounded-xl
+ *   text-base) · lg (py-4 rounded-xl text-lg). md and lg are taller than
+ *   44 px. sm is 40 px, 42 px in the outline variant (its 1 px border),
+ *   under the touch target, except in the danger variant (min-h-[44px]):
+ *   a new sm Button takes min-h-[44px], or HIT_AREA_44 (./hit-area.ts) if
+ *   it isn't primary (the primary variant's gf-btn clip would cut the hit
+ *   area off). CLAUDE.md, Conventions.
  *
  * Layout extras (w-full, flex-1, gap, margins) come through className.
  * The focus ring is the global :focus-visible rule in index.css.
  *
  * Genuinely bespoke buttons (the Apple/Google federation buttons, etc.)
- * stay inline by design — not everything is a primitive.
+ * stay inline by design: not everything is a primitive.
  */
 type Variant = 'primary' | 'secondary' | 'outline' | 'danger'
 type Size = 'sm' | 'md' | 'lg'

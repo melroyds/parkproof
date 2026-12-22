@@ -668,10 +668,12 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
               </Button>
             </>
           )}
+          {/* px-3 -mx-3 widen the 44 px box past "Cancel", a narrow word,
+              and keep the text where it was. */}
           <button
             type="button"
             onClick={() => setPicking(false)}
-            className="mt-3 text-xs text-ink-600 hover:text-ink-900 font-medium min-h-[44px] py-2.5 inline-flex items-center"
+            className="mt-3 text-xs text-ink-600 hover:text-ink-900 font-medium min-h-[44px] py-2.5 px-3 -mx-3 inline-flex items-center"
           >
             {t('scheduledReminders.pickCancel')}
           </button>

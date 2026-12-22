@@ -7,6 +7,7 @@ import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
+import { HIT_AREA_44 } from './ui/hit-area'
 
 interface Props {
   onBack: () => void
@@ -155,12 +156,13 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         <p className="text-xs text-ink-600 mb-3 leading-relaxed">
           {t('settings.exportCopy')}
         </p>
+        {/* 40 px tall (Button's sm size): HIT_AREA_44 makes the tap area 44 px without changing the button. */}
         <Button
           variant="secondary"
           size="sm"
           onClick={handleExport}
           disabled={exportStatus === 'busy'}
-          className="w-full"
+          className={`${HIT_AREA_44} w-full`}
         >
           {exportStatus === 'busy' ? t('settings.exportBuilding') : t('settings.exportCta')}
         </Button>

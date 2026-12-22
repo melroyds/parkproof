@@ -53,6 +53,7 @@ import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
 import Input from './ui/Input'
+import { HIT_AREA_44 } from './ui/hit-area'
 
 interface Props {
   /**
@@ -769,8 +770,12 @@ export default function SessionLogger({
             {gps.status === 'ok' && (
               <span className="text-xs text-brand-700 font-medium">{t('logger.captured')}</span>
             )}
+            {/* pl-5 -ml-5 widen the 44 px box past "Retry", a narrow word,
+                to the left, where the row has room: to the right, the
+                card's cut corner would clip it. relative puts the box over
+                the line under the row, which its bottom reaches. */}
             {gps.status === 'error' && (
-              <button onClick={requestGps} className="min-h-[44px] inline-flex items-center -my-2.5 text-xs text-accent-600 underline">
+              <button onClick={requestGps} className="relative min-h-[44px] inline-flex items-center -my-2.5 pl-5 -ml-5 text-xs text-accent-600 underline">
                 {t('common.retry')}
               </button>
             )}
@@ -807,9 +812,10 @@ export default function SessionLogger({
                     </p>
                   </div>
                 </div>
+                {/* 40 px tall: HIT_AREA_44 makes the tap area 44 px without changing the button. */}
                 <button
                   onClick={startEdit}
-                  className="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
+                  className={`${HIT_AREA_44} w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors`}
                 >
                   {t('logger.enterAddress')}
                 </button>
@@ -843,9 +849,10 @@ export default function SessionLogger({
                     : t('logger.accuracyLabel', { accuracy: formatAccuracy(gps.accuracy) })}
                 </p>
               </div>
+              {/* A 44 px box whose negative margins leave the row and the text where the text alone would. */}
               <button
                 onClick={startEdit}
-                className="text-xs font-medium text-brand-700 hover:text-brand-800 underline shrink-0"
+                className="min-h-[44px] inline-flex items-center px-3 -mx-3 -my-3.5 text-xs font-medium text-brand-700 hover:text-brand-800 underline shrink-0"
               >
                 {t('common.edit')}
               </button>
@@ -879,18 +886,20 @@ export default function SessionLogger({
                 {editError}
               </p>
             )}
+            {/* Both 36 px tall: HIT_AREA_44 makes each tap area 44 px
+                without changing the buttons. */}
             <div className="flex gap-2">
               <button
                 onClick={cancelEdit}
                 disabled={editStatus === 'pending'}
-                className="flex-1 bg-paper-200 hover:bg-paper-300 text-ink-700 font-medium py-2 rounded-lg text-sm transition-colors"
+                className={`${HIT_AREA_44} flex-1 bg-paper-200 hover:bg-paper-300 text-ink-700 font-medium py-2 rounded-lg text-sm transition-colors`}
               >
                 {t('common.cancel')}
               </button>
               <button
                 onClick={submitEdit}
                 disabled={editStatus === 'pending'}
-                className="flex-1 bg-brand-500 hover:bg-brand-600 disabled:bg-brand-300 text-white font-semibold py-2 rounded-lg text-sm transition-colors"
+                className={`${HIT_AREA_44} flex-1 bg-brand-500 hover:bg-brand-600 disabled:bg-brand-300 text-white font-semibold py-2 rounded-lg text-sm transition-colors`}
               >
                 {editStatus === 'pending' ? t('logger.lookingUp') : t('logger.update')}
               </button>
@@ -902,11 +911,12 @@ export default function SessionLogger({
             <p role="alert" className="text-xs text-ink-700 leading-relaxed">{gps.message}</p>
             <p className="text-xs text-ink-600">{t('logger.canSaveWithoutGps')}</p>
             {/* Even with GPS down, the driver can type the address ("corner of
-                Collins and Swanston") and keep a located record — reuses the
-                same forwardGeocode edit flow as the imprecise-GPS branch. */}
+                Collins and Swanston") and keep a located record. It reuses the
+                same forwardGeocode edit flow as the imprecise-GPS branch.
+                40 px tall: HIT_AREA_44 makes the tap area 44 px. */}
             <button
               onClick={startEdit}
-              className="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
+              className={`${HIT_AREA_44} w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors`}
             >
               {t('logger.enterAddress')}
             </button>
@@ -929,10 +939,11 @@ export default function SessionLogger({
             {carPhoto.status === 'failed' && (
               <div role="alert" className="mt-2 bg-amber-50 border border-amber-300 rounded-lg p-3">
                 <p className="text-xs text-ink-900 leading-relaxed">{t('logger.photoSaveFailed')}</p>
+                {/* px-3 -mx-3 widen the 44 px box past "Retry", a narrow word, and keep the text where it was. */}
                 <button
                   onClick={() => writeCarPhoto(carPhoto.dataUrl, carPhoto.meta)}
                   disabled={submitting}
-                  className="mt-1 min-h-[44px] inline-flex items-center text-xs font-semibold text-brand-700 hover:text-brand-800 underline"
+                  className="mt-1 min-h-[44px] inline-flex items-center px-3 -mx-3 text-xs font-semibold text-brand-700 hover:text-brand-800 underline"
                 >
                   {t('common.retry')}
                 </button>
@@ -1137,7 +1148,7 @@ export default function SessionLogger({
           <button
             onClick={cancel}
             disabled={busy}
-            className="text-paper-50 hover:text-[#7BE3A4] font-medium py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-[44px] text-paper-50 hover:text-[#7BE3A4] font-medium py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {t('common.cancel')}
           </button>

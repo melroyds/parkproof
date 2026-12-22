@@ -465,15 +465,17 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
               </div>
             </div>
           )}
-          {/* "No sign here" affordance — secondary in visual weight (text
+          {/* "No sign here" affordance, secondary in visual weight (text
               link, not a button) so it doesn't compete with the primary
               scan CTAs above. The user who lands here knows what they're
-              looking for. */}
+              looking for. Its padding makes the 44 px touch target, with
+              the text 24 px below the choices (mt-3 plus 12 px), and -mx-3
+              gives a long translation the full width to wrap in. */}
           {/* Workday stops need a readable sign (T6b item 7). */}
           {!workdayLeg && (
             <button
               onClick={handleNoSignStart}
-              className="mt-6 text-sm underline self-center transition-colors hover:opacity-80"
+              className="mt-3 min-h-[44px] inline-flex items-center p-3 -mx-3 text-sm underline self-center transition-colors hover:opacity-80"
               style={{ color: '#7BE3A4' }}
             >
               {t('scanner.noSignHere')}
@@ -520,9 +522,10 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
           >
             {t('scanner.noSignSkip')}
           </button>
+          {/* A 44 px box: -mt-3 takes it up into the gap, so the text keeps its 12 px from Skip. */}
           <button
             onClick={() => setNoSignStage('idle')}
-            className="text-sm underline self-center transition-colors hover:opacity-80"
+            className="-mt-3 min-h-[44px] inline-flex items-center p-3 text-sm underline self-center transition-colors hover:opacity-80"
             style={{ color: '#7BE3A4' }}
           >
             {t('common.back')}

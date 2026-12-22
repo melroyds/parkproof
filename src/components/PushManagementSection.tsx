@@ -6,7 +6,6 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from '../lib/push'
-import Icon from './Icon'
 import PushReconnect from './PushReconnect'
 import { ReminderHelp } from './ReminderStatus'
 import Card from './ui/Card'
@@ -94,8 +93,9 @@ export default function PushManagementSection() {
 
           {status === 'subscribed' ? (
             <>
+              {/* The string starts with its own tick in every language, so
+                  no tick icon here: one would show two ticks. */}
               <div className="mb-3 px-3 py-2 rounded-lg bg-brand-50 border border-brand-200 text-brand-800 text-xs font-medium flex items-center gap-2">
-                <Icon name="check" className="w-4 h-4 shrink-0" strokeWidth={2.5} />
                 <span className="leading-snug">{t('settings.pushSubscribed')}</span>
               </div>
               <div className="mb-3 -mt-2">

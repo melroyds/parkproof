@@ -97,7 +97,9 @@ function FeedbackModalBody({
     window.addEventListener('keydown', onTrapKey)
     return () => {
       window.removeEventListener('keydown', onTrapKey)
-      opener?.focus?.()
+      // preventScroll: closing the modal never moves the page under it
+      // (lib/use-screen-scroll.ts), as in lib/use-modal-focus.ts.
+      opener?.focus?.({ preventScroll: true })
     }
   }, [])
 
@@ -281,18 +283,19 @@ function FeedbackModalBody({
             )}
 
             <div className="flex items-center justify-end gap-3 mt-6">
+              {/* Both 44 px tall, the touch target: Cancel has no box of its own, and Send's padding alone made 36 px. */}
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="px-4 py-2 text-sm font-medium text-ink-700 hover:text-ink-900 disabled:opacity-50"
+                className="min-h-[44px] px-4 py-2 text-sm font-medium text-ink-700 hover:text-ink-900 disabled:opacity-50"
               >
                 {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="px-5 py-2 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-paper-300 disabled:text-ink-600 text-white text-sm font-semibold rounded-xl transition-colors"
+                className="min-h-[44px] px-5 py-2 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-paper-300 disabled:text-ink-600 text-white text-sm font-semibold rounded-xl transition-colors"
               >
                 {submitting ? t('feedback.sending') : t('feedback.send')}
               </button>

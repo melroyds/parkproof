@@ -53,9 +53,13 @@ export default function RecentScansPicker({ sessions, onPick, onDismiss }: Props
         <h3 className="font-display font-bold text-paper-50 text-sm uppercase tracking-widest">
           {t('reuse.pickerHeader')}
         </h3>
+        {/* A 44 px box whose negative margins leave the row and the text
+            where the text alone would. Its bottom reaches a few px into the
+            copy's first line, and relative puts it on top there, so the
+            whole box takes the tap. */}
         <button
           onClick={onDismiss}
-          className="text-xs underline hover:opacity-80"
+          className="relative min-h-[44px] inline-flex items-center px-3 -mx-3 -my-3.5 text-xs underline hover:opacity-80"
           style={{ color: '#7BE3A4' }}
         >
           {t('reuse.dismiss')}
