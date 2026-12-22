@@ -1317,7 +1317,7 @@ describe('The one-time backup prompt (T2)', () => {
   it.each([
     ['Not now', () => void fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))],
     ['a back press', () => act(() => window.history.back())],
-  ])("opened by the record's Back, whose button left with its screen: %s sends focus to Home's scan button", async (_name, closeIt) => {
+  ])("opened by the record's Back, whose button left with its screen: %s gives focus back to Home's title", async (_name, closeIt) => {
     saveSession(makeSession({ signature: undefined }))
     window.history.replaceState({}, '', '/app/?session=rec-1')
     renderApp(false)
@@ -1340,7 +1340,8 @@ describe('The one-time backup prompt (T2)', () => {
     closeIt()
     await act(async () => {})
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.activeElement?.id).toBe('home-scan')
+    // Where the change of screen had put it, before the prompt opened over it.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'ParkProof' }))
   })
 
   it.each([

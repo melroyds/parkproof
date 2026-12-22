@@ -124,6 +124,7 @@ import { cancelInTabReminders } from './lib/notifications'
 import { clearDeepLinkParams, parseDeepLink } from './lib/deep-link'
 import { useBackNavigation } from './lib/use-back-nav'
 import { useScreenScroll } from './lib/use-screen-scroll'
+import { useScreenTitleFocus } from './lib/use-focus-after-change'
 import { isWorkdayEnabled } from './lib/features'
 import {
   firstStopOffer,
@@ -182,7 +183,8 @@ interface ScanView<N extends 'clarify' | 'result' | 'logging' | 'noReadableSign'
   draft: LogDraft
 }
 
-type View =
+/** The screens. Exported so app-screen-title-focus.test.tsx has to open every one. */
+export type View =
   | { name: 'home' }
   | { name: 'scan' }
   | { name: 'loading' }
@@ -1526,6 +1528,8 @@ function App() {
   // A new screen starts at the top; back puts a screen where it was
   // (lib/use-screen-scroll.ts).
   useScreenScroll(screenKey, depth)
+  // And its title takes focus: the tapped button left with the old screen.
+  useScreenTitleFocus(oauthCallbackPending ? 'signing-in' : screenKey)
   // Confirm I've left took a record to its top (confirmDeparture), and this
   // is the commit that shows it ended. On a short screen, or in a language
   // whose signed panel runs long (Greek on an iPhone SE in Safari), the

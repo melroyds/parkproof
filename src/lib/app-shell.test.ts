@@ -17,6 +17,9 @@
 // prompt from startup, before the first render. And the new version card:
 // main.tsx watches for an update from startup, and no update pill floats
 // over the screens from the root any more (Home shows the card).
+//
+// And the focus ring: a title that takes focus as its screen opens shows
+// none, and nothing a driver can use loses its own.
 import { describe, it, expect } from 'vitest'
 
 interface Fs {
@@ -213,6 +216,37 @@ function expectModuleLevelCall(name: string): void {
   expect([open('{', '}'), open('(', ')')], 'no function body or call still open around it').toEqual([0, 0])
   expect(code.search(/\bcreateRoot\(/), 'createRoot comes after it').toBeGreaterThan(call)
 }
+
+describe('focus ring', () => {
+  // The app moves focus to titles, photos and status lines, all of them with
+  // tabindex -1. A browser may think each of those deserves the ring: every
+  // one after a key press, and Safari has its own ideas after a tap.
+  it('is off for what only the app itself puts focus on', () => {
+    const css = read('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    // Same layer, same specificity: the later rule wins.
+    const ring = css.indexOf('[tabindex]:focus-visible')
+    const none = css.search(/\[tabindex='-1'\]:focus-visible\s*\{\s*outline:\s*none;/)
+    expect(ring).toBeGreaterThan(-1)
+    expect(none).toBeGreaterThan(ring)
+  })
+
+  it('stays on every control: none has tabindex -1', () => {
+    const ringless: string[] = []
+    let targets = 0
+    for (const [file, src] of componentSources()) {
+      targets += src.split('tabIndex={-1}').length - 1
+      for (const control of ['a', 'button', 'input', 'textarea', 'select', 'summary', 'Button', 'BackButton', 'Input']) {
+        for (const { line, attrs } of openingTags(src, control)) {
+          // The camera and library inputs are never on screen: a button opens them.
+          if (attrs.includes('type="file"')) continue
+          if (attrs.includes('tabIndex={-1}')) ringless.push(`${file}:${line} <${control}>`)
+        }
+      }
+    }
+    expect(targets, 'the scan found the focus targets').toBeGreaterThan(20)
+    expect(ringless).toEqual([])
+  })
+})
 
 describe('install offer at startup', () => {
   // The browser can fire beforeinstallprompt before Home is on screen (a

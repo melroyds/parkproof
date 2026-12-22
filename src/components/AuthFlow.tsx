@@ -10,6 +10,7 @@ import {
 } from '../lib/auth'
 import { federationConfigured, redirectToProvider } from '../lib/federated-auth'
 import { useAuth } from '../lib/use-auth'
+import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import BrandMark from './BrandMark'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
@@ -33,6 +34,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
   const { t } = useTranslation()
   const { refresh } = useAuth()
   const [stage, setStage] = useState<Stage>({ name: 'sign-in' })
+  useScreenTitleFocus(stage.name)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')

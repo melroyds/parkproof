@@ -84,13 +84,16 @@ export default function LoadingProgress({ stages: stagesProp, hintKey = 'loading
         {t('loading.stepOf', { current: Math.min(stageIndex + 1, visibleStages), total: visibleStages })}
       </p>
 
+      {/* The title stays on the page as its words change, because it has
+          focus while the driver waits. Only the words fade in. */}
       <h2
-        key={stageIndex}
         role="status"
         aria-live="polite"
-        className="font-display text-2xl font-extrabold text-paper-50 max-w-xs animate-[fade-in_300ms_ease-out]"
+        className="font-display text-2xl font-extrabold text-paper-50 max-w-xs"
       >
-        {stage.translated ? t(stage.labelKey) : stage.labelKey}
+        <span key={stageIndex} className="block animate-[fade-in_300ms_ease-out]">
+          {stage.translated ? t(stage.labelKey) : stage.labelKey}
+        </span>
       </h2>
 
       {/* Progress bar — base fill grows toward 92% over the stage timeline.

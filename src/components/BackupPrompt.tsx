@@ -4,6 +4,7 @@ import { takeBackdropPress } from '../lib/backdrop-press'
 import { backupPromptShown, markBackupPromptShown, shouldOfferBackup } from '../lib/backup-prompt'
 import { isAndroid, isAndroidWebView, isIos, isSamsungInternet, isStandalone } from '../lib/platform'
 import { useOpenWhenBackCanClose } from '../lib/use-back-nav'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { useModalFocus } from '../lib/use-modal-focus'
 import { useLiveRecords } from '../lib/use-records-version'
 import Icon from './Icon'
@@ -19,8 +20,7 @@ interface Props {
   /**
    * Where focus goes when the prompt closes and focus would otherwise be on
    * the page: whatever had focus as it opened has gone (a record that ended
-   * in another tab took its I've left with it), or nothing had it (Done or
-   * a Back took its button away with its screen, just before it opened).
+   * in another tab took its I've left with it), or nothing had it.
    */
   returnFocus?: () => HTMLElement | null
 }
@@ -54,31 +54,17 @@ export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn, r
   const [closed, setClosed] = useState(false)
   const due = enabled && !closed && shouldOfferBackup({ sessions, signedIn, standalone, shown: shownBefore })
   const open = useOpenWhenBackCanClose(due)
-  // The prompt usually opens just after a tap on Done or a Back, whose
-  // button left with its screen, so focus was on the page as it opened, and
-  // closing it gives focus back to the page (useModalFocus). Focus then goes
-  // to returnFocus(): on Home, the scan button. Only when it is on the page,
-  // never from a control the close gave it back to: the dialog's own cleanup
-  // has run by now (React runs a commit's effect cleanups before its
-  // effects). "Sign in to back up" opens the sign-in screen, and the prompt
-  // leaves with the screen it was on, so nothing moves focus there.
-  // preventScroll: closing the prompt never moves the page.
-  const latestReturnFocus = useRef(returnFocus)
-  useEffect(() => {
-    latestReturnFocus.current = returnFocus
-  })
-  const wasOpen = useRef(false)
-  useEffect(() => {
-    if (open) {
-      wasOpen.current = true
-      return
-    }
-    if (!wasOpen.current) return
-    wasOpen.current = false
-    const active = document.activeElement
-    if (active && active !== document.body) return
-    latestReturnFocus.current?.()?.focus({ preventScroll: true })
-  }, [open])
+  // The prompt usually opens just after a change of screen (Done, a Back),
+  // with focus on the new screen's title (useScreenTitleFocus), and closing
+  // it gives focus back there (useModalFocus). After a tap that focused
+  // nothing, focus is on the page as it opens, and closing it gives focus
+  // back to the page. Focus then goes to returnFocus(): on Home, the scan
+  // button. Only when it is on the page, never from a control the close gave
+  // it back to: the dialog's own cleanup has run by now (React runs a
+  // commit's effect cleanups before its effects). "Sign in to back up" opens
+  // the sign-in screen, and the prompt leaves with the screen it was on, so
+  // nothing here moves focus then.
+  useFocusAfterChange(open, (wasOpen) => (wasOpen ? returnFocus?.() : null))
 
   if (!open) return null
   const close = (seen: boolean) => {
