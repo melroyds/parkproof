@@ -356,22 +356,33 @@ describe('derToRawSignature', () => {
 
 describe('verifySignature', () => {
   it('verifies a real signature whose DER has a 33-byte r and a 31-byte s', async () => {
-    const message = utf8('{"hello":"council"}')
-    let raw: Uint8Array | null = null
-    for (let i = 0; i < 40_000 && !raw; i++) {
-      const candidate = await rawSign(message)
-      // r needs a sign byte (top bit set); s has one zero top byte and no sign byte.
-      if (candidate[0] >= 0x80 && candidate[32] === 0x00 && candidate[33] !== 0x00 && candidate[33] < 0x80) {
-        raw = candidate
-      }
-    }
-    expect(raw).not.toBeNull()
-    const der = rawToDer(raw!)
+    // A fixed vector with its own key. Only about 1 signature in 1,000 has this
+    // shape, and signing until one came up could run past the 5 s timeout on a
+    // busy machine. Made once with WebCrypto: generate a P-256 key pair, sign
+    // '{"hello":"council"}' until the raw r||s has the shape noted on r and s
+    // below, then export the public key as a JWK. The private key isn't here,
+    // because this test only verifies.
+    const publicKey = await crypto.subtle.importKey(
+      'jwk',
+      {
+        kty: 'EC',
+        crv: 'P-256',
+        x: 'MrQHoQovjCZpr3e0UHUmGuDDhIY_87rjqf46MbiCN4U',
+        y: 'O1n8xcrCy3MTu_pti86ZbtYYXWcr0wHcRucl3bw4oNo',
+      },
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify'],
+    )
+    const r = '9bc282f2f4310e90e15bf6a29ae9fc65f8ca71fc969af515aa02f112fb3d9c2f' // top bit set: DER adds a sign byte
+    const s = '0023fd907b5305a397c57edc891ab2a995091f224ea447b9b38864c16f578c96' // one zero top byte, no sign byte
+    const raw = Uint8Array.from((r + s).match(/../g)!, (byte) => parseInt(byte, 16))
+    const der = rawToDer(raw)
     expect(der[3]).toBe(33) // r length
     expect(der[3 + 33 + 2]).toBe(31) // s length
-    expect(Array.from(derToRawSignature(der))).toEqual(Array.from(raw!))
-    expect(await verifySignature([testKey.publicKey], '{"hello":"council"}', b64(der))).toBe(true)
-    expect(await verifySignature([testKey.publicKey], '{"hello":"councils"}', b64(der))).toBe(false)
+    expect(Array.from(derToRawSignature(der))).toEqual(Array.from(raw))
+    expect(await verifySignature([publicKey], '{"hello":"council"}', b64(der))).toBe(true)
+    expect(await verifySignature([publicKey], '{"hello":"councils"}', b64(der))).toBe(false)
   })
 
   it('verifies the payload bytes, not a digest of them', async () => {
