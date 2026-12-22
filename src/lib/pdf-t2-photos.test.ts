@@ -7,7 +7,7 @@
 // the x and width it is given, the condition photos when parked and on
 // return side by side by angle, the proof photo straight after the sign
 // photo, and the appendix's photo re-hash step pointing at the evidence
-// file, with the Windows alternative (certutil).
+// file, with the Windows commands (PowerShell).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./api', () => ({ endpointUrl: (p: string) => `/api${p}` }))
@@ -384,15 +384,17 @@ describe('the evidence PDF', () => {
 })
 
 describe('the appendix\'s photo and Windows steps', () => {
-  it('re-hashes an original from the evidence file, and gives certutil for cmd and PowerShell', () => {
-    const link0: SignatureBundle = {
-      schema: 'parkproof-evidence-v2',
-      signed_at: '2026-11-08T01:00:04.000Z',
-      algorithm: 'ECDSA_SHA_256',
-      key_alias: 'alias/parkproof-evidence-signing',
-      canonical_payload: JSON.stringify({ schema: 'parkproof-evidence-v2', session_id: ID, signed_at: '2026-11-08T01:00:04.000Z' }),
-      signature_base64: 'MEUCIQ-link0',
-    }
+  const link0: SignatureBundle = {
+    schema: 'parkproof-evidence-v2',
+    signed_at: '2026-11-08T01:00:04.000Z',
+    algorithm: 'ECDSA_SHA_256',
+    key_alias: 'alias/parkproof-evidence-signing',
+    canonical_payload: JSON.stringify({ schema: 'parkproof-evidence-v2', session_id: ID, signed_at: '2026-11-08T01:00:04.000Z' }),
+    signature_base64: 'MEUCIQ-link0',
+  }
+  const CHECK_SIGNATURE = 'openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt'
+
+  it('re-hashes an original from the evidence file', () => {
     downloadPdf(record({ signature: link0 }), t, 'en')
     const lines = texts.map((c) => c.value.trim())
     const all = texts.map((c) => c.value).join(' ')
@@ -401,14 +403,48 @@ describe('the appendix\'s photo and Windows steps', () => {
     expect(lines).toContain('base64 -d < photo1.b64 > photo1.jpg')
     expect(lines).toContain('openssl dgst -sha256 photo1.jpg')
     expect(all).toContain('not just the sha256 next to it in the evidence file')
-    expect(lines).toContain('certutil -decode link0-payload.b64 link0-payload.txt')
-    expect(lines).toContain('certutil -decode link0-sig.b64 link0-sig.bin')
-    expect(lines).toContain('certutil -hashfile photo1.jpg SHA256')
-    expect(all).toContain('curl.exe')
-    // The photo step comes after the openssl verify, and the Windows note after it.
-    const verify = lines.indexOf('openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt')
+    // The photo step comes after the openssl verify, and the Windows commands after it.
+    const verify = lines.indexOf(CHECK_SIGNATURE)
     expect(verify).toBeGreaterThan(-1)
     expect(lines.indexOf('base64 -d < photo1.b64 > photo1.jpg')).toBeGreaterThan(verify)
     expect(lines.indexOf('certutil -hashfile photo1.jpg SHA256')).toBeGreaterThan(lines.indexOf('openssl dgst -sha256 photo1.jpg'))
+  })
+
+  it('gives PowerShell every command it needs, and says at the top where they are', async () => {
+    downloadPdf(record({ signature: link0 }), t, 'en')
+    const drawn = texts.map((c) => c.value)
+    expect(drawn).toContain('To verify with openssl (the Windows commands are at the end):')
+    // The Windows section is the last thing in the appendix. Commands are drawn indented.
+    const section = texts.slice(drawn.findIndex((v) => v.startsWith('On Windows, ')))
+    const isCommand = (c: TextCall) => c.value.startsWith('   ')
+    const commands = section.filter(isCommand).map((c) => c.value.trim())
+    // In the order of the steps they stand in for: 1, 3, 4, 5, then 7 for a photo.
+    expect(commands).toEqual([
+      'certutil -f -decode link0-payload.b64 link0-payload.txt',
+      'curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem',
+      'certutil -f -decode link0-sig.b64 link0-sig.bin',
+      '$git = "C:\\Program Files\\Git"',
+      'if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\\Programs\\Git" }',
+      'Set-Alias openssl "$git\\usr\\bin\\openssl.exe"',
+      CHECK_SIGNATURE,
+      'certutil -f -decode photo1.b64 photo1.jpg',
+      'certutil -hashfile photo1.jpg SHA256',
+    ])
+    // On one page, so they can be copied in one go.
+    expect(new Set(section.map((c) => c.page)).size).toBe(1)
+    // They are the /verify/ page's commands, which scripts/verify-pages-commands.test.mjs runs for real.
+    const fs = (await import('node:fs' as string)) as { readFileSync: (p: string, enc: 'utf8') => string }
+    const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd()
+    const page = fs.readFileSync(`${cwd}/migrations/two-app-architecture/landing-from-claude-design/verify/index.html`, 'utf8')
+    const blocks = [...page.matchAll(/<pre>([\s\S]*?)<\/pre>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').split(/\r?\n/))
+    const onWindows = blocks.find((b) => b.some((line) => line.startsWith('Set-Alias openssl'))) ?? []
+    const photos = blocks.find((b) => b.includes('$e.photos[0].bytes_base64 | Set-Content photo1.b64')) ?? []
+    const onPage = [...onWindows.filter((line) => line && !line.startsWith('#')), ...photos.filter((line) => line.startsWith('certutil '))]
+    expect([...commands].sort()).toEqual(onPage.sort())
+    // Git Bash isn't offered: its base64 rejects the line endings Notepad saves.
+    const words = section.filter((c) => !isCommand(c)).map((c) => c.value).join(' ')
+    expect(words).toContain('in place of the ones in steps 1, 3, 4, 5 and 7')
+    expect(words).toContain('www.parkproof.com.au/verify/ ')
+    expect(words).not.toMatch(/Git Bash|\bcmd\b/)
   })
 })

@@ -18,7 +18,9 @@ the originals in the record's evidence file (src/lib/evidence-bundle.ts).
 
 The Windows commands have to work pasted into an ordinary PowerShell window
 (5.1 and 7) on an office PC, so each choice below has a reason.
-scripts/verify-pages-commands.test.mjs runs them.
+scripts/verify-pages-commands.test.mjs runs them. The PDF prints the same
+commands (drawSignatureAppendix in src/lib/pdf.ts), so change both:
+src/lib/pdf-t2-photos.test.ts fails when they differ.
 - One line per command: PowerShell doesn't join a line ending in a backslash
   to the next.
 - Set-Alias for openssl: Git for Windows has it in usr\\bin, which its

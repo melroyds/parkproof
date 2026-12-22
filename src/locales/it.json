@@ -733,7 +733,7 @@
       "canonicalPayloadHeader": "Payload canonico (i byte esatti che sono stati firmati):",
       "payloadB64Header": "Payload canonico, base64. Salvalo come {{file}} per verificarlo:",
       "signatureBlobHeader": "Firma (DER, base64). Salvala come {{file}}:",
-      "verifyHeader": "Per verificare con openssl (qualsiasi piattaforma):",
+      "verifyHeader": "Per verificare con openssl (i comandi per Windows sono alla fine):",
       "verifyStep1": "1. Salva il blocco payload base64 dell'anello 0 in un file chiamato link0-payload.b64, poi decodificalo nei byte esatti che sono stati firmati. base64 -d ignora gli a capo, quindi recuperi i byte precisi senza alcun a capo finale superfluo:",
       "verifyStep2": "2. Salva il blocco della firma dell'anello 0 in un file chiamato link0-sig.b64.",
       "verifyStep3": "3. Scarica la chiave pubblica:",
@@ -757,7 +757,7 @@
         "handover": "Consegna dell'auto"
       },
       "verifyPhotoMatch": "Il valore esadecimale deve essere uguale allo sha256 di quella foto in un payload firmato qui sopra, non solo allo sha256 accanto alla foto nel file delle prove, che non è firmato. Il passaggio 6 ha mostrato che i valori firmati non sono cambiati da quando ParkProof li ha firmati. Fai lo stesso per ogni foto.",
-      "verifyWindows": "Su Windows, cmd e PowerShell non hanno base64 -d. Usa al suo posto certutil -decode, e certutil -hashfile per stampare lo SHA-256 di un file, come qui sotto. In PowerShell, digita curl.exe al posto di curl. openssl è incluso in Git for Windows, e il suo Git Bash esegue i comandi qui sopra così come sono scritti."
+      "verifyWindows": "Su Windows, apri PowerShell nella cartella in cui hai salvato i file ed esegui i comandi qui sotto al posto di quelli dei passaggi 1, 3, 4, 5 e 7. Se salvi i blocchi con Blocco note, scegli \"Tutti i file\" (All files) come tipo di file, altrimenti Blocco note aggiunge .txt ai nomi. PowerShell non ha base64 -d, quindi questi comandi decodificano con certutil, incluso in Windows. openssl è incluso in Git for Windows, ma di solito PowerShell non lo trova, quindi le tre righe prima del comando openssl gli indicano dove cercarlo. L'indicazione vale finché non chiudi la finestra: in una finestra nuova, esegui di nuovo quelle tre righe prima di qualsiasi comando openssl. www.parkproof.com.au/verify/ spiega la stessa verifica in modo più dettagliato."
     },
     "appeal": {
       "drafted": "Bozza del {{when}}",

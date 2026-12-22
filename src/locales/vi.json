@@ -733,7 +733,7 @@
       "canonicalPayloadHeader": "Tải trọng chuẩn (chuỗi byte chính xác đã được ký):",
       "payloadB64Header": "Payload chuẩn hóa, dạng base64. Lưu thành {{file}} để kiểm tra:",
       "signatureBlobHeader": "Chữ ký (DER, base64). Lưu thành {{file}}:",
-      "verifyHeader": "Xác minh bằng openssl (mọi nền tảng):",
+      "verifyHeader": "Xác minh bằng openssl (các lệnh cho Windows ở cuối):",
       "verifyStep1": "1. Lưu khối payload base64 của mắt xích 0 vào tệp tên link0-payload.b64, sau đó giải mã thành đúng các byte đã được ký. base64 -d bỏ qua việc xuống dòng, nên bạn khôi phục được chính xác các byte mà không có ký tự xuống dòng thừa:",
       "verifyStep2": "2. Lưu khối chữ ký của mắt xích 0 vào tệp tên link0-sig.b64.",
       "verifyStep3": "3. Tải khóa công khai:",
@@ -757,7 +757,7 @@
         "handover": "Giao xe"
       },
       "verifyPhotoMatch": "Giá trị hex này phải bằng sha256 của ảnh đó trong một payload đã ký ở trên, chứ không chỉ bằng sha256 đặt cạnh ảnh trong tệp bằng chứng, vốn không được ký. Bước 6 đã cho thấy các giá trị đã ký không thay đổi kể từ khi ParkProof ký. Làm như vậy với từng ảnh.",
-      "verifyWindows": "Trên Windows, cmd và PowerShell không có base64 -d. Hãy dùng certutil -decode thay thế, và dùng certutil -hashfile để in SHA-256 của một tệp, như bên dưới. Trong PowerShell, hãy gõ curl.exe thay cho curl. openssl đi kèm Git for Windows, và Git Bash của nó chạy được các lệnh ở trên đúng như đã viết."
+      "verifyWindows": "Trên Windows, hãy mở PowerShell trong thư mục bạn đã lưu các tệp, rồi chạy các lệnh bên dưới thay cho các lệnh ở bước 1, 3, 4, 5 và 7. Nếu lưu các khối bằng Notepad, hãy chọn loại tệp \"Tất cả tệp\" (All files), nếu không Notepad sẽ thêm .txt vào tên tệp. PowerShell không có base64 -d, nên các lệnh này giải mã bằng certutil, có sẵn trong Windows. openssl có trong Git for Windows, nhưng PowerShell thường không tìm thấy nó, nên ba dòng trước lệnh openssl sẽ cho PowerShell biết openssl nằm ở đâu. Thiết lập này chỉ có tác dụng cho đến khi bạn đóng cửa sổ: trong cửa sổ mới, hãy chạy lại ba dòng đó trước khi chạy bất kỳ lệnh openssl nào. www.parkproof.com.au/verify/ giải thích cách kiểm tra này chi tiết hơn."
     },
     "appeal": {
       "drafted": "Soạn thảo lúc {{when}}",

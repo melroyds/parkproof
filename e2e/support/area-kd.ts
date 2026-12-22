@@ -1150,10 +1150,10 @@ export function opensslVerify(openssl: string, cwd: string, args: { pem: string;
 /** certutil is Windows' own; elsewhere the Node decode stands in. */
 export const hasCertutil = process.platform === 'win32'
 
-/** `certutil -decode <in> <out>` in `cwd`. */
+/** `certutil -f -decode <in> <out>` in `cwd`, as the PDF prints it. */
 export function certutilDecode(cwd: string, input: string, output: string): void {
-  const r = spawnSync('certutil', ['-decode', input, output], { cwd, encoding: 'utf8' })
-  if (r.status !== 0) throw new Error(`certutil -decode ${input} ${output} failed: ${r.stdout}${r.stderr}`)
+  const r = spawnSync('certutil', ['-f', '-decode', input, output], { cwd, encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`certutil -f -decode ${input} ${output} failed: ${r.stdout}${r.stderr}`)
 }
 
 /** `certutil -hashfile <file> SHA256` in `cwd`: the hex it printed. */

@@ -219,7 +219,8 @@ test('[D3][D4][D5][D6][D7][D8][D9] a record made here: every signature, the chai
   }
   // The Windows paragraph the D6 commands come from.
   expect(pdf.flat).toContain(squash(t('pdf.signature.verifyWindows')))
-  expect(pdf.flat).toContain('certutil -decode link0-payload.b64 link0-payload.txt')
+  expect(pdf.flat).toContain('certutil -f -decode link0-payload.b64 link0-payload.txt')
+  expect(pdf.flat).toContain('Set-Alias openssl')
 
   // D7: the chain. Link 0's payload hash is parent_payload_sha256 in link 1.
   const link0Hash = hasCertutil ? certutilSha256(work, 'link0-payload.txt') : sha256Hex(link0Payload)
