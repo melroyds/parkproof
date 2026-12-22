@@ -9,6 +9,7 @@ import {
   preselectedComplianceType,
   recordProofGates,
 } from '../lib/evidence-photos'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { addCompliancePhoto, addConditionPhotos, discardUnreferencedPhotos } from '../lib/record-photos'
 import { getSession, isStorageFullError } from '../lib/storage'
 import { useModalFocus } from '../lib/use-modal-focus'
@@ -124,7 +125,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) cancel()
+        if (takeBackdropPress(e) && !busy) cancel()
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

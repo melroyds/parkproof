@@ -1343,6 +1343,45 @@ describe('The one-time backup prompt (T2)', () => {
     expect(document.activeElement?.id).toBe('home-scan')
   })
 
+  it.each([
+    ['Not now', () => void fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))],
+    ['a back press', () => act(() => window.history.back())],
+  ])("opened over History, by the record's Back: %s sends focus to the screen's heading", async (_name, closeIt) => {
+    saveSession(makeSession({ signature: undefined }))
+    renderApp(false)
+    // Each tap focuses its button first, as Chrome on Android does.
+    const tap = async (name: RegExp) => {
+      const button = screen.getByRole('button', { name })
+      button.focus()
+      fireEvent.click(button)
+      await act(async () => {})
+      return button
+    }
+    await tap(new RegExp(`^${i18n.t('home.history')}`))
+    await tap(/12 King St/)
+    // Link 0 is signed in the background while the record is open: with no
+    // tap since, the prompt waits for the next screen.
+    act(() => {
+      setArrivalSignature('rec-1', {
+        ...SIGNATURE,
+        schema: 'parkproof-evidence-v1',
+        canonical_payload: JSON.stringify({ schema: 'parkproof-evidence-v1', sign_photo_sha256: 'a'.repeat(64) }),
+      })
+    })
+    await act(async () => {})
+    expect(screen.queryByText(i18n.t('backupPrompt.title'))).toBeNull()
+    const back = await tap(new RegExp(i18n.t('common.backToHistory')))
+    expect(await screen.findByText(i18n.t('backupPrompt.title'))).toBeTruthy()
+    expect(back.isConnected).toBe(false)
+    closeIt()
+    await act(async () => {})
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const heading = screen.getByRole('heading', { name: i18n.t('history.header') })
+    expect(document.activeElement).toBe(heading)
+    // Not a control: a browser focuses it only through its tabindex.
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+  })
+
   it("waits while the record screen's add-photo sheet is open, so one Escape can't also cancel the sheet", async () => {
     saveSession(makeSession({ signature: undefined }))
     window.history.replaceState({}, '', '/app/?session=rec-1')

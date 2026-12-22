@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { useModalFocus } from '../lib/use-modal-focus'
 import Button from './ui/Button'
 
@@ -34,7 +35,7 @@ export default function WorkdayEndDialog({ onConfirm, onCancel, returnFocus }: P
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel()
+        if (takeBackdropPress(e)) onCancel()
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

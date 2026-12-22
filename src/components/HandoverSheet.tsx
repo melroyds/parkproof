@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { HANDOVER_NAME_MAX, currentDriver, queueHandover } from '../lib/handover'
 import { fitText } from '../lib/evidence-chain'
 import { isStorageFullError } from '../lib/storage'
@@ -94,7 +95,7 @@ export default function HandoverSheet({ session: initial, onAdded, onShare, onCl
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (takeBackdropPress(e)) onClose()
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 //
-// Where focus goes as the scanner's "No sign here" panel opens and closes
-// (accessibility). The panel and the scan choices take each other's place,
-// and the button that was tapped leaves with the one that goes. So opening
-// it moves focus to the panel's heading, and its Back or a back press moves
-// it to "No sign here? Just log my park", instead of dropping it to the
-// page. Opening the scanner itself moves nothing. Each tap focuses its
-// button first, as a tap does in Chrome on Android.
+// Where focus goes on the scan screen when a tap takes the control it was
+// on off the page (accessibility), instead of dropping to the page.
+// - The "No sign here" panel and the scan choices take each other's place.
+//   Opening the panel moves focus to its heading, and its Back or a back
+//   press moves it to "No sign here? Just log my park".
+// - A photo takes the place of the buttons it was taken with. Focus goes to
+//   the photo, and Retake gives it back.
+// Opening the scanner itself moves nothing. Each tap focuses its button
+// first, as a tap does in Chrome on Android.
 import type { ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -151,5 +153,51 @@ describe('Focus in and out of the "No sign here" panel', () => {
       expect(screen.queryByRole('button', { name: i18n.t('scanner.retake') })).toBeNull()
       expectMovedTo(noSign(), focus)
     })
+  })
+})
+
+describe('Focus when a photo is taken', () => {
+  /** Each way to take one: its button, its hidden file input (in page order), the photo's alt text. */
+  const SIGN: [string, number, string][] = [
+    ['scanner.takePhoto', 2, 'scanner.previewAlt'],
+    ['scanner.fromLibrary', 3, 'scanner.previewAlt'],
+  ]
+  const SURROUNDINGS: [string, number, string][] = [
+    ['scanner.noSignTakeAmbient', 0, 'scanner.noSignAmbientAlt'],
+    ['scanner.noSignFromLibrary', 1, 'scanner.noSignAmbientAlt'],
+  ]
+  const photoButton = (key: string) => screen.getByRole('button', { name: new RegExp(`^${i18n.t(key)}`) })
+  const photo = (altKey: string) => screen.queryByRole('img', { name: i18n.t(altKey) })
+
+  /** A tap on the button, then the camera or the library hands its photo over. */
+  async function take(key: string, input: number) {
+    const focus = key.startsWith('scanner.noSign') ? await openPanel() : (await openScanner(), vi.spyOn(HTMLElement.prototype, 'focus'))
+    tap(photoButton(key))
+    const file = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' })
+    fireEvent.change(document.querySelectorAll('input[type="file"]')[input], { target: { files: [file] } })
+    return focus
+  }
+
+  it.each([...SIGN, ...SURROUNDINGS])('%s: focus goes to the photo, which only a tabindex lets a browser focus', async (key, input, altKey) => {
+    const focus = await take(key, input)
+    await waitFor(() => expect(photo(altKey)).toBeTruthy())
+    expectMovedTo(photo(altKey), focus)
+    expect(photo(altKey)!.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it.each([...SIGN, ...SURROUNDINGS])('%s: while the photo is read, the driver moves on to Back, and focus stays there', async (key, input, altKey) => {
+    await take(key, input)
+    const [screenBack] = screen.getAllByRole('button', { name: new RegExp(i18n.t('common.back')) })
+    screenBack.focus()
+    await waitFor(() => expect(photo(altKey)).toBeTruthy())
+    expect(document.activeElement).toBe(screenBack)
+  })
+
+  it.each(SIGN)('%s, then Retake: focus goes back to that button', async (key, input, altKey) => {
+    const focus = await take(key, input)
+    const retake = await screen.findByRole('button', { name: i18n.t('scanner.retake') })
+    tap(retake)
+    expect(photo(altKey)).toBeNull()
+    expectMovedTo(photoButton(key), focus)
   })
 })

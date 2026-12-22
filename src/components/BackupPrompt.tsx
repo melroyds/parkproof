@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { backupPromptShown, markBackupPromptShown, shouldOfferBackup } from '../lib/backup-prompt'
 import { isAndroid, isAndroidWebView, isIos, isSamsungInternet, isStandalone } from '../lib/platform'
 import { useOpenWhenBackCanClose } from '../lib/use-back-nav'
@@ -140,11 +141,7 @@ function BackupDialog({
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target !== e.currentTarget) return
-        // Else the browser moves focus once this handler is done: to the
-        // page, from where closing the prompt has just put it.
-        e.preventDefault()
-        onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
+        if (takeBackdropPress(e)) onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
       }}
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

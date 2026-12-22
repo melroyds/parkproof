@@ -14,6 +14,8 @@ export const HOME_SCAN_ID = 'home-scan'
  * another tab, or when it ends a workday that had no stop yet.
  */
 export const LANDING_SCAN_ID = 'landing-scan'
+/** History's heading. No button there opens a sheet, but the backup prompt can open over it by itself. */
+export const HISTORY_HEADING_ID = 'history-heading'
 /** The workday card's scan button between moves (T6b): "Parked again? Scan the new sign". */
 export const WORKDAY_SCAN_ID = 'workday-scan'
 /** The workday view's status lines ("Ended ..." once the workday has ended), where End workday leads. */

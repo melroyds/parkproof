@@ -160,21 +160,39 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
     setAmbientMeta(null)
     setNoSignStage('idle')
   })
-  // The panel and the scan choices take each other's place, and the button
-  // tapped to open or close it leaves with them. So focus goes to the
-  // panel's heading as it opens (and on Retake, which comes back to it) and
-  // to "No sign here" as it closes, by its Back or a back press. Never on
-  // the first render: opening the scanner isn't closing the panel.
+  // The scan choices, the sign photo, the "No sign here" panel and its photo
+  // take each other's place, and the button that was tapped leaves with the
+  // one that goes. So focus goes to the one that comes, instead of dropping
+  // to the page: to a photo as it shows (not to Translate, where a stray
+  // Enter would send it), to the panel's heading, to "No sign here" as the
+  // panel closes, and on Retake of the sign photo to the button it was taken
+  // with. Focus that is still on something stays there: a photo takes a
+  // moment to read, and the driver may have moved on. Nothing moves on the
+  // first render.
   // preventScroll: a change inside a screen never moves the page.
-  const noSignHeadingRef = useRef<HTMLHeadingElement>(null)
+  const cameraButtonRef = useRef<HTMLButtonElement>(null)
+  const libraryButtonRef = useRef<HTMLButtonElement>(null)
   const noSignButtonRef = useRef<HTMLButtonElement>(null)
-  const shownNoSignStage = useRef(noSignStage)
+  const noSignHeadingRef = useRef<HTMLHeadingElement>(null)
+  const photoRef = useRef<HTMLImageElement>(null)
+  const signPhotoInput = useRef<'camera' | 'library'>('camera')
+  const step = preview ? 'preview' : noSignStage
+  const shownStep = useRef(step)
   useEffect(() => {
-    if (shownNoSignStage.current === noSignStage) return
-    shownNoSignStage.current = noSignStage
-    if (noSignStage === 'choosing') noSignHeadingRef.current?.focus({ preventScroll: true })
-    else if (noSignStage === 'idle') noSignButtonRef.current?.focus({ preventScroll: true })
-  }, [noSignStage])
+    const from = shownStep.current
+    if (from === step) return
+    shownStep.current = step
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    const signPhotoButton = signPhotoInput.current === 'camera' ? cameraButtonRef : libraryButtonRef
+    const targets = {
+      preview: photoRef,
+      captured: photoRef,
+      choosing: noSignHeadingRef,
+      idle: from === 'preview' ? signPhotoButton : noSignButtonRef,
+    }
+    targets[step].current?.focus({ preventScroll: true })
+  }, [step])
 
   useEffect(() => {
     // Recent-sessions list is initialised lazily via useState above — no need
@@ -281,6 +299,7 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
         }),
       ])
       setMediaType(mt)
+      signPhotoInput.current = input
       setPreview(dataUrl)
       setPreviewMeta(meta)
       setQuality(qualityResult)
@@ -374,9 +393,11 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
       {preview ? (
         <>
           <img
+            ref={photoRef}
+            tabIndex={-1}
             src={preview}
             alt={t('scanner.previewAlt')}
-            className="w-full rounded-lg mb-4 border border-brand-900/10 object-contain max-h-[60vh] bg-white"
+            className="w-full rounded-lg mb-4 border border-brand-900/10 object-contain max-h-[60vh] bg-white outline-none"
           />
           {/* Pre-flight quality warning — doesn't block, just informs.
               Saves a wasted Claude call on obvious bad input AND helps the
@@ -423,6 +444,7 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
         <>
           <div className="flex flex-col gap-3">
             <button
+              ref={cameraButtonRef}
               onClick={() => {
                 cameraPendingRef.current = true
                 setCameraDenied(false)
@@ -436,6 +458,7 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
             </button>
             {!workdayLeg && (
               <button
+                ref={libraryButtonRef}
                 onClick={() => libraryInputRef.current?.click()}
                 className="border-2 border-dashed border-brand-900/15 hover:border-brand-400 hover:bg-brand-50 bg-white rounded-xl py-8 px-4 flex flex-col items-center text-ink-600 transition-colors"
               >
@@ -556,9 +579,11 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
         <div className="flex flex-col gap-3">
           {ambientPhoto && (
             <img
+              ref={photoRef}
+              tabIndex={-1}
               src={ambientPhoto}
               alt={t('scanner.noSignAmbientAlt')}
-              className="w-full rounded-lg border border-brand-900/10 object-contain max-h-[55vh] bg-white"
+              className="w-full rounded-lg border border-brand-900/10 object-contain max-h-[55vh] bg-white outline-none"
             />
           )}
           <p className="text-xs text-center" style={{ color: '#A9CFBE' }}>
