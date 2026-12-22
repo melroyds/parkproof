@@ -9,6 +9,7 @@ import {
   preselectedComplianceType,
   recordProofGates,
 } from '../lib/evidence-photos'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { addCompliancePhoto, addConditionPhotos, discardUnreferencedPhotos } from '../lib/record-photos'
 import { getSession, isStorageFullError } from '../lib/storage'
 import { useModalFocus } from '../lib/use-modal-focus'
@@ -27,6 +28,11 @@ interface Props {
   onAdded: (sessionId: string) => void
   /** Closes the sheet (after an add, Cancel, Escape or a tap outside). */
   onClose: () => void
+  /**
+   * Where focus goes on close when the button that opened the sheet has
+   * gone (the record ended meanwhile, or the add used up its room).
+   */
+  returnFocus?: () => HTMLElement | null
 }
 
 /**
@@ -37,7 +43,7 @@ interface Props {
  * stored on the phone as they are taken; Cancel deletes them. Modal
  * (FeedbackModal pattern).
  */
-export default function AddEvidenceSheet({ session, kind, onAdded, onClose }: Props) {
+export default function AddEvidenceSheet({ session, kind, onAdded, onClose, returnFocus }: Props) {
   const { t } = useTranslation()
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -59,7 +65,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose }: Pr
     void discardUnreferencedPhotos(session.id, slots.captured())
     onClose()
   }
-  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: cancel })
+  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: cancel, returnFocus })
 
   const ready =
     !slots.saving && slots.savedCount > 0 && (kind === 'condition' || type !== null)
@@ -119,7 +125,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose }: Pr
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) cancel()
+        if (takeBackdropPress(e) && !busy) cancel()
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

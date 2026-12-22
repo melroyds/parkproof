@@ -97,7 +97,15 @@ import {
   type ReadingView,
 } from './lib/sign-result'
 import { completeDeparture, requestDepartureFix, settleReturnPhotos, type DepartureFixRequest } from './lib/departure'
-import { HOME_SCAN_ID, RECORD_STATUS_ID, WORKDAY_SCAN_ID, firstFocusTarget } from './lib/focus-targets'
+import {
+  HISTORY_HEADING_ID,
+  HOME_SCAN_ID,
+  LANDING_SCAN_ID,
+  RECORD_STATUS_ID,
+  WORKDAY_SCAN_ID,
+  WORKDAY_STATUS_ID,
+  firstFocusTarget,
+} from './lib/focus-targets'
 import { useAuth } from './lib/use-auth'
 import { authConfigured } from './lib/auth'
 import {
@@ -116,6 +124,7 @@ import { cancelInTabReminders } from './lib/notifications'
 import { clearDeepLinkParams, parseDeepLink } from './lib/deep-link'
 import { useBackNavigation } from './lib/use-back-nav'
 import { useScreenScroll } from './lib/use-screen-scroll'
+import { useScreenTitleFocus } from './lib/use-focus-after-change'
 import { isWorkdayEnabled } from './lib/features'
 import {
   firstStopOffer,
@@ -174,7 +183,8 @@ interface ScanView<N extends 'clarify' | 'result' | 'logging' | 'noReadableSign'
   draft: LogDraft
 }
 
-type View =
+/** The screens. Exported so app-screen-title-focus.test.tsx has to open every one. */
+export type View =
   | { name: 'home' }
   | { name: 'scan' }
   | { name: 'loading' }
@@ -1302,6 +1312,15 @@ function App() {
     })
   }
 
+  // Where the departure sheet and the backup prompt give focus back when what
+  // had focus as they opened has gone: the record screen's status ("Ended"
+  // once its record has ended), the workday view's status, the workday
+  // card's scan button between moves, Home's scan button (the landing's on a
+  // first visit), or History's heading. At most one of them is on the page
+  // at a time.
+  const sheetReturnFocus = () =>
+    firstFocusTarget(RECORD_STATUS_ID, WORKDAY_STATUS_ID, WORKDAY_SCAN_ID, HOME_SCAN_ID, LANDING_SCAN_ID, HISTORY_HEADING_ID)
+
   // The one-time backup prompt after the first signed photo (T2 item 12),
   // on the calm screens only (home, history, a record), never mid-flow.
   const backupPrompt = (
@@ -1310,6 +1329,7 @@ function App() {
       signedIn={!!auth.user}
       canSignIn={auth.configured}
       onSignIn={() => setView({ name: 'signin' })}
+      returnFocus={sheetReturnFocus}
     />
   )
 
@@ -1321,9 +1341,10 @@ function App() {
       onConfirm={confirmDeparture}
       onCancel={() => setDepartureSheet(null)}
       // Confirm ends the record, which removes the I've left button that
-      // opened the sheet: focus goes to the record screen's status ("Ended")
-      // or, on home, the scan button.
-      returnFocus={() => firstFocusTarget(RECORD_STATUS_ID, WORKDAY_SCAN_ID, HOME_SCAN_ID)}
+      // opened the sheet: focus goes to the record screen's status ("Ended"),
+      // the workday view's status (End workday), the workday card's scan
+      // button (I'm moving the car now) or, on home, the scan button.
+      returnFocus={sheetReturnFocus}
     />
   ) : null
 
@@ -1444,7 +1465,11 @@ function App() {
         endWorkdayNow(id)
       }}
       onCancel={() => setWorkdayEndId(null)}
-      returnFocus={() => firstFocusTarget(HOME_SCAN_ID)}
+      // Ending removes End workday: focus goes to the workday view's status
+      // ("Ended ...") or, from the card on Home, Home's scan button, or the
+      // landing's when no record is saved (a workday ended before its first
+      // stop).
+      returnFocus={() => firstFocusTarget(WORKDAY_STATUS_ID, HOME_SCAN_ID, LANDING_SCAN_ID)}
     />
   ) : null
 
@@ -1503,6 +1528,8 @@ function App() {
   // A new screen starts at the top; back puts a screen where it was
   // (lib/use-screen-scroll.ts).
   useScreenScroll(screenKey, depth)
+  // And its title takes focus: the tapped button left with the old screen.
+  useScreenTitleFocus(oauthCallbackPending ? 'signing-in' : screenKey)
   // Confirm I've left took a record to its top (confirmDeparture), and this
   // is the commit that shows it ended. On a short screen, or in a language
   // whose signed panel runs long (Greek on an iPhone SE in Safari), the
@@ -2127,6 +2154,19 @@ function App() {
         {primaryActive && (
           <div className="w-full mb-6">
             <ActiveSessionCard
+              // A new card for each record. Without the key, React would reuse
+              // the card for the next record, and its I've left button too
+              // when both records are within their limits or both past them.
+              // Where a tap focuses a button (Chrome on Android or a computer,
+              // or a keyboard), Confirm I've left would then send focus back
+              // to that button, now the next record's: a screen reader would
+              // read out I've left for a record the driver didn't touch. With
+              // the key, the button leaves with its record and focus goes to
+              // the scan button (the sheet's returnFocus), as with one record.
+              // If the card moves on with no sheet open (a limit passes,
+              // another tab ends the record), focus on the card drops to the
+              // page, never to the next record.
+              key={primaryActive.id}
               session={primaryActive}
               extraCount={activeSessions.length - 1}
               // Its Back comes back Home (backViewFor).
@@ -2283,7 +2323,11 @@ function App() {
         <ShareSheet
           session={shareSheet}
           onClose={() => setShareSheet(null)}
-          returnFocus={() => firstFocusTarget(HOME_SCAN_ID)}
+          // During a workday, Home has no scan button of its own: when the
+          // stop ends meanwhile, the card's Share goes and its scan button
+          // comes. When the only record is deleted meanwhile (in another
+          // tab), Home shows the landing, with a scan button of its own.
+          returnFocus={() => firstFocusTarget(WORKDAY_SCAN_ID, HOME_SCAN_ID, LANDING_SCAN_ID)}
         />
       )}
       {!departureSheet && !feedbackOpen && !shareSheet && !workdayEndId && backupPrompt}

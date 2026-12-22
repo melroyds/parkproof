@@ -8,6 +8,7 @@ import { NOTICE_READING_STAGES, readNoticeSnapshot, type NoticeSnapshot } from '
 import { deviceRecordContext, recordTimes } from '../lib/record-times'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { formatInZone } from '../lib/time-format'
+import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import { useLiveRecords } from '../lib/use-records-version'
 import { useNow } from '../lib/use-now'
 import LoadingProgress from './LoadingProgress'
@@ -59,6 +60,7 @@ export default function NoticeLookup({ initial = null, onBack, onDraftAppeal }: 
   const [stage, setStage] = useState<Stage>(() =>
     initial ? { name: 'review', snapshot: initial } : { name: 'capture' },
   )
+  useScreenTitleFocus(stage.name)
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const libraryInputRef = useRef<HTMLInputElement>(null)
   // A reading still running when the screen goes away must not set state.

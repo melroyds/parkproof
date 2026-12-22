@@ -22,6 +22,7 @@ import {
 import { PERMIT_TYPE_KEYS, STATE_NAME_KEYS } from '../lib/profile'
 import { submitFeedback } from '../lib/feedback'
 import { PARKING_APPS, launchUrlFor, type ParkingApp } from '../lib/parking-apps'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { useNow } from '../lib/use-now'
 import { formatCountdownLocalized } from '../lib/countdown'
 import { formatExpiryAbsolute, hourInZone } from '../lib/time-format'
@@ -344,6 +345,9 @@ export default function ParkingResult({
   useEffect(() => {
     verdictRef.current?.focus({ preventScroll: true })
   }, [])
+  // "Yes, looks right" leaves with its question, and this line takes its place.
+  const confirmedRef = useRef<HTMLParagraphElement>(null)
+  useFocusAfterChange(verified, () => confirmedRef.current)
   const now = useNow()
   const {
     observations,
@@ -731,7 +735,11 @@ export default function ParkingResult({
               only confirmed the reading, as the text beside it says. */}
           <VerifiedSeal glow size={38} className="shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-display font-semibold text-paper-50 inline-flex items-center gap-1.5">
+            <p
+              ref={confirmedRef}
+              tabIndex={-1}
+              className="text-sm font-display font-semibold text-paper-50 inline-flex items-center gap-1.5"
+            >
               <Icon name="check" className="w-4 h-4 text-[#7BE3A4]" strokeWidth={2.5} />
               {t('result.verifyConfirmed')}
             </p>

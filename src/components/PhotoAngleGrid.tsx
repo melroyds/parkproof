@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PhotoRole } from '../types'
 import { ANGLES, ANGLE_KEYS, angleRole, type Angle, type GridPhase } from '../lib/evidence-photos'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import type { PhotoSlot, PhotoSlots } from '../lib/use-photo-slots'
 import Icon from './Icon'
 
@@ -92,6 +93,9 @@ function Tile({
 }) {
   const { t } = useTranslation()
   const label = t(ANGLE_KEYS[angle])
+  // The photo takes the place of the button it was taken with, and of Retry.
+  const photoRef = useRef<HTMLImageElement>(null)
+  useFocusAfterChange(!!slot && slot.status !== 'failed', () => photoRef.current)
   if (!slot) {
     return (
       <>
@@ -115,7 +119,13 @@ function Tile({
   }
   return (
     <div className="rounded-lg border border-paper-300 bg-white overflow-hidden">
-      <img src={slot.dataUrl} alt={label} className="w-full h-24 object-cover bg-paper-100" />
+      <img
+        ref={photoRef}
+        tabIndex={-1}
+        src={slot.dataUrl}
+        alt={label}
+        className="w-full h-24 object-cover bg-paper-100"
+      />
       <div className="px-2 py-1.5">
         <p className="text-xs font-semibold text-ink-900 leading-tight">{label}</p>
         <div role="status" aria-live="polite" className="text-2xs leading-snug mt-0.5">
@@ -146,13 +156,15 @@ function Tile({
             alone on its line. pl-1 -ml-1 widen it to the left only to 4 px
             inside the tile's edge: the tile clips anything past it, and the
             focus ring is drawn 2 to 4 px outside the box. The text stays
-            where it was. */}
+            where it was. aria-disabled, not disabled, while the photo is
+            saved: it keeps focus after the tap that replaced the photo. */}
         <button
           type="button"
-          onClick={onOpen}
-          disabled={disabled || slot.status === 'saving'}
+          onClick={slot.status === 'saving' ? undefined : onOpen}
+          disabled={disabled}
+          aria-disabled={slot.status === 'saving'}
           aria-label={t('photoGrid.retake', { angle: label })}
-          className="min-h-[44px] min-w-[44px] inline-flex items-center pl-1 -ml-1 text-xs font-semibold text-brand-700 hover:text-brand-800 underline disabled:opacity-50"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center pl-1 -ml-1 text-xs font-semibold text-brand-700 hover:text-brand-800 underline disabled:opacity-50 aria-disabled:opacity-50"
         >
           {t('logger.carRetake')}
         </button>

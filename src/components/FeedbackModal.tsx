@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { submitUserFeedback } from '../lib/user-feedback'
 import type { UserFeedbackContext } from '../lib/user-feedback'
 import { useBackLayer } from '../lib/use-back-nav'
@@ -164,18 +165,12 @@ function FeedbackModalBody({
     }
   }
 
-  function onBackdropClick(e: React.MouseEvent<HTMLDivElement>) {
-    // Only close on direct backdrop click — not when a click inside the
-    // modal bubbles up.
-    if (e.target === e.currentTarget && !submitting && !success) {
-      onClose()
-    }
-  }
-
   return (
     <div
       ref={dialogRef}
-      onMouseDown={onBackdropClick}
+      onMouseDown={(e) => {
+        if (takeBackdropPress(e) && !submitting && !success) onClose()
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4 sm:safe-p-6"
       role="dialog"
       aria-modal="true"

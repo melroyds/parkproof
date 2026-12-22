@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import AU from 'country-flag-icons/react/3x2/AU'
 import CN from 'country-flag-icons/react/3x2/CN'
@@ -47,20 +47,36 @@ export default function LanguageSelector() {
 
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+
+  // Picking a language, Escape and system back close the list with this.
+  // Closing it takes the options off the page, so when focus is on one of
+  // them it goes back to the trigger first, instead of dropping to the page
+  // where a screen reader would lose its place. preventScroll: closing the
+  // list never moves the page.
+  const close = useCallback(() => {
+    if (listRef.current?.contains(document.activeElement)) {
+      triggerRef.current?.focus({ preventScroll: true })
+    }
+    setOpen(false)
+  }, [])
+
   // System back (lib/back-nav.ts) closes the list as Escape does, before it leaves Home.
-  useBackLayer(open, () => setOpen(false))
+  useBackLayer(open, close)
 
   // Close on outside-click. Also close on Escape so keyboard users have a
   // clean exit without having to find the trigger button again.
   useEffect(() => {
     if (!open) return
     const handleDocClick = (e: MouseEvent) => {
+      // Not close(): focus goes where the tap outside puts it.
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false)
       }
     }
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') close()
     }
     document.addEventListener('mousedown', handleDocClick)
     document.addEventListener('keydown', handleKey)
@@ -68,16 +84,17 @@ export default function LanguageSelector() {
       document.removeEventListener('mousedown', handleDocClick)
       document.removeEventListener('keydown', handleKey)
     }
-  }, [open])
+  }, [open, close])
 
   const handlePick = (code: LanguageCode) => {
     void i18n.changeLanguage(code)
-    setOpen(false)
+    close()
   }
 
   return (
     <div ref={containerRef} className="relative inline-block">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
@@ -100,6 +117,7 @@ export default function LanguageSelector() {
 
       {open && (
         <ul
+          ref={listRef}
           role="listbox"
           aria-label={t('language.title')}
           className="absolute left-1/2 -translate-x-1/2 mt-2 z-20 w-56 bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden"

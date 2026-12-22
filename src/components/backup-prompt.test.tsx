@@ -115,6 +115,79 @@ describe('BackupPrompt', () => {
     expect(backupPromptShown()).toBe(true)
   })
 
+  it('closing it when what had focus as it opened has gone (a record ended in another tab took it) gives focus to returnFocus', () => {
+    saveSession(record())
+    const opener = document.createElement('button')
+    const fallback = document.createElement('button')
+    document.body.append(opener, fallback)
+    opener.focus()
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} returnFocus={() => fallback} />)
+    act(() => {
+      setArrivalSignature('rec-backup', LINK0)
+    })
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    opener.remove()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(fallback)
+    fallback.remove()
+  })
+
+  // How it usually opens: just after Done or a Back, whose button left with
+  // its screen, so focus is on the page.
+  it.each([
+    ['Not now', () => fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))],
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+  ])('opened with focus on the page: %s gives focus to returnFocus, without scrolling the page', (_name, closeIt) => {
+    saveSession(record({ signature: LINK0 }))
+    const target = document.createElement('button')
+    document.body.append(target)
+    expect(document.activeElement).toBe(document.body)
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} returnFocus={() => target} />)
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    closeIt()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(target)
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+    target.remove()
+  })
+
+  // A browser moves focus itself once a mousedown has been handled, to what
+  // was pressed: the page, because the prompt has gone by then. happy-dom
+  // doesn't, so this checks that the prompt stops it (fireEvent returns false
+  // when the default was prevented).
+  it('a tap outside: focus goes to returnFocus, and the browser is stopped from taking it to the page', () => {
+    saveSession(record({ signature: LINK0 }))
+    const target = document.createElement('button')
+    document.body.append(target)
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} returnFocus={() => target} />)
+    // On the card itself nothing is stopped, and nothing closes.
+    expect(fireEvent.mouseDown(screen.getByText(i18n.t('backupPrompt.body')))).toBe(true)
+    expect(fireEvent.mouseDown(screen.getByRole('dialog'))).toBe(false)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(target)
+    target.remove()
+  })
+
+  it('opened over a control that is still there: closing it gives focus back to that control, not to returnFocus', () => {
+    saveSession(record())
+    const opener = document.createElement('button')
+    const other = document.createElement('button')
+    document.body.append(opener, other)
+    opener.focus()
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} returnFocus={() => other} />)
+    act(() => {
+      setArrivalSignature('rec-backup', LINK0)
+    })
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+    other.remove()
+  })
+
   it('[R2-A58] a tap outside straight after it opened (meant for the screen below) closes it without counting it as shown', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
     saveSession(record({ signature: LINK0 }))

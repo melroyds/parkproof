@@ -227,6 +227,12 @@ select:focus-visible,
   outline-offset: 2px;
   border-radius: 4px;
 }
+/* tabindex -1 is where the app itself puts focus (a title, a photo, a status
+   line). None of them is a control, so none shows the ring. Here and not only
+   as outline-none, because the rule above is unlayered and beats utilities. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
 
 /* ─── Reduced motion ──────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

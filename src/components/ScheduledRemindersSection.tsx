@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
 import { useNow } from '../lib/use-now'
@@ -22,6 +22,7 @@ import {
 import { cancelInTabReminders, scheduleAbsoluteReminders } from '../lib/notifications'
 import { remindMe, summariseRemindMe, type RemindMeSummary } from '../lib/remind-me'
 import { updateSession } from '../lib/storage'
+import { RECORD_STATUS_ID, firstFocusTarget } from '../lib/focus-targets'
 import { useLiveRecord } from '../lib/use-records-version'
 import { useAuth } from '../lib/use-auth'
 import { mirrorSessionUpdateToCloud } from '../lib/sync'
@@ -136,6 +137,25 @@ interface Props {
   session: ParkingSession
 }
 
+/** Where focus goes once a change in the section has finished. */
+type FocusAfter =
+  /** Nothing was removed: back to this reminder's x. */
+  | { to: 'x'; fireAt: string }
+  /**
+   * Removed: the x of the next reminder after it in time, else the one
+   * before it, else Add another. By time, not by place in the list: a
+   * reminder can drop out of the list meanwhile.
+   */
+  | { to: 'after'; fireAt: string }
+  /** Nothing was cancelled: back to Cancel all. */
+  | { to: 'cancelAll' }
+  | { to: 'addAnother' }
+  /** The picker stays open: back to Remind me. */
+  | { to: 'remindMe' }
+  | { to: 'pickHeader' }
+  /** The change controls went (another device owns the reminders): the line that says so. */
+  | { to: 'reason' }
+
 export default function ScheduledRemindersSection({ session: initialSession }: Props) {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -159,6 +179,25 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
   // In-tab reminders armed by a Remind me tap that left the picker open for
   // a retry (push failed): the retry replaces them rather than doubling them.
   const armedByLastTry = useRef<Date[]>([])
+
+  // Where focus goes once a change here has finished, because the control
+  // that had it can be gone (a removed reminder's x, Add another while the
+  // picker is open, Cancel all once the list is empty) or was disabled while
+  // busy. The handlers only say where, as state, and the effect below the
+  // handlers moves focus once the section is no longer busy.
+  const [focusAfter, setFocusAfter] = useState<FocusAfter | null>(null)
+  const headerRef = useRef<HTMLHeadingElement>(null)
+  const addAnotherRef = useRef<HTMLButtonElement>(null)
+  const pickHeaderRef = useRef<HTMLParagraphElement>(null)
+  const reasonRef = useRef<HTMLParagraphElement>(null)
+  // The effect's own bookkeeping: whether the picker was on screen, the
+  // place still to go to, and the last focusAfter it has taken.
+  const pickerWasShown = useRef<boolean | null>(null)
+  const pendingFocus = useRef<FocusAfter | null>(null)
+  const takenFocus = useRef<FocusAfter | null>(null)
+  // Each x is described by its row's text, so a screen reader can say which
+  // reminder it removes (they all have the same name).
+  const rowLabelIdBase = useId()
 
   const futureReminders = useMemo(
     () => selectFuture(reminders, now),
@@ -311,6 +350,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
     setNotOwner(true)
     setPicking(false)
     setError(t('scheduledReminders.otherDevice'))
+    setFocusAfter({ to: 'reason' })
   }
 
   /**
@@ -324,6 +364,9 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
     setBusy(true)
     setError(null)
     setOutcome(null)
+    // While the picker stays open (nothing set, a retry to make, an error),
+    // back to Remind me, which was disabled while busy.
+    setFocusAfter({ to: 'remindMe' })
     const tapped = Date.now()
     const newFireAts = pickedChips.map((c) =>
       c.fromNowMin === null ? c.fireAt : new Date(tapped + c.fromNowMin * 60 * 1000),
@@ -395,6 +438,8 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
         armedByLastTry.current = []
         setPicking(false)
         setPicked(new Set())
+        // The picker closes: to Add another, as after its Cancel.
+        setFocusAfter({ to: 'addAnother' })
       }
     } catch (err) {
       console.error('[reminders] add failed:', err)
@@ -423,6 +468,8 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
     if (busy) return
     setBusy(true)
     setError(null)
+    setFocusAfter({ to: 'x', fireAt: fire_at_iso })
+    const removed = () => setFocusAfter({ to: 'after', fireAt: fire_at_iso })
     try {
       const remaining = futureReminders.filter((r) => r.fire_at !== fire_at_iso)
       if (remaining.length === 0) {
@@ -431,6 +478,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
         // list only when the schedules are really gone.
         const cancelled = await cancelPushReminders(session.id)
         if (cancelled.ok) {
+          removed()
           persistReminders([])
           cancelInTabReminders(session.id, [new Date(fire_at_iso)])
         } else if (cancelled.reason === 'network') setError(t('scheduledReminders.errorRetry'))
@@ -453,6 +501,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
         else setError(t('scheduledReminders.errorRetry'))
         return
       }
+      removed()
       persistReminders(result.created.map((c) => ({ fire_at: c.fire_at })))
       // The in-tab copy of the removed reminder too, or it still alerts
       // while ParkProof is open.
@@ -470,12 +519,15 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
     if (!window.confirm(t('scheduledReminders.cancelAllConfirm'))) return
     setBusy(true)
     setError(null)
+    setFocusAfter({ to: 'cancelAll' })
     try {
       // Clear the list only when the schedules are really gone. Clearing it
       // after a 403 would mirror an empty list to the cloud while the other
       // device's reminders keep firing.
       const cancelled = await cancelPushReminders(session.id)
       if (cancelled.ok) {
+        // Cancel all goes with the list: to Add another.
+        setFocusAfter({ to: 'addAnother' })
         persistReminders([])
         // Every in-tab reminder for this record too.
         cancelInTabReminders(session.id)
@@ -490,6 +542,82 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
     }
   }
 
+  // Focus after a change here (see focusAfter). The picker coming on screen
+  // moves it to the picker's question (Add another goes while the picker is
+  // open). The picker going moves it to Add another after Cancel or Remind
+  // me, or to the last place below when Add another went too (the record
+  // ending or its time passing meanwhile), unless a handler said otherwise
+  // in the same change. Nothing moves while busy (the controls are disabled
+  // then). Focus is only moved when it has dropped to the page (its control
+  // went, was disabled, or a tap never gave it focus, as in Safari) or is
+  // still on one of the reminder controls here: never from the tips below
+  // them, or anywhere else the driver has gone to. preventScroll: moving
+  // focus here never scrolls the page.
+  useEffect(() => {
+    const pickerShown = canChange && picking
+    if (pickerWasShown.current === null) pickerWasShown.current = pickerShown
+    else if (pickerWasShown.current !== pickerShown) {
+      pickerWasShown.current = pickerShown
+      pendingFocus.current = { to: pickerShown ? 'pickHeader' : 'addAnother' }
+    }
+    if (focusAfter && focusAfter !== takenFocus.current) {
+      takenFocus.current = focusAfter
+      pendingFocus.current = focusAfter
+    }
+    const want = pendingFocus.current
+    if (busy || !want) return
+    pendingFocus.current = null
+
+    const section = headerRef.current?.parentElement ?? null
+    const controls = (attribute: string): HTMLElement[] =>
+      section ? Array.from(section.querySelectorAll<HTMLElement>(`[${attribute}]`)) : []
+    // A disabled control can't take focus (Add another when no time is left
+    // to pick, Remind me with nothing picked).
+    const usable = (el: HTMLElement | null | undefined) =>
+      el && !(el instanceof HTMLButtonElement && el.disabled) ? el : null
+    const xs = controls('data-reminder-remove')
+    const firesAt = (el: HTMLElement) => Date.parse(el.dataset.reminderRemove ?? '')
+    const addAnother = usable(addAnotherRef.current)
+    const place = (): HTMLElement | null => {
+      switch (want.to) {
+        case 'x':
+          return usable(xs.find((el) => el.dataset.reminderRemove === want.fireAt))
+        case 'after': {
+          // The list is in time order.
+          const removedAt = Date.parse(want.fireAt)
+          return (
+            usable(xs.find((el) => firesAt(el) > removedAt)) ??
+            usable(xs.filter((el) => firesAt(el) < removedAt).pop()) ??
+            addAnother
+          )
+        }
+        case 'cancelAll':
+          return usable(controls('data-reminder-cancel-all')[0])
+        case 'addAnother':
+          return addAnother
+        case 'remindMe':
+          return usable(controls('data-remind-me')[0]) ?? pickHeaderRef.current
+        case 'pickHeader':
+          return pickHeaderRef.current
+        case 'reason':
+          return reasonRef.current
+      }
+    }
+    // The last place to go: the section's heading, or the record's status
+    // when the section has gone.
+    const target = place() ?? headerRef.current ?? firstFocusTarget(RECORD_STATUS_ID)
+    const active = document.activeElement
+    const ours =
+      !active ||
+      active === document.body ||
+      active === headerRef.current ||
+      active === reasonRef.current ||
+      active === addAnotherRef.current ||
+      !!active.closest('[data-reminder-remove], [data-reminder-cancel-all], [data-remind-me]') ||
+      !!pickHeaderRef.current?.parentElement?.contains(active)
+    if (target && ours) target.focus({ preventScroll: true })
+  })
+
   // ----- render decisions ---------------------------------------------------
 
   if (futureReminders.length === 0 && !canAdd) {
@@ -499,7 +627,11 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
 
   return (
     <Card className="mb-3">
-      <h3 className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-3">
+      <h3
+        ref={headerRef}
+        tabIndex={-1}
+        className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-3 outline-none"
+      >
         {t('scheduledReminders.header')}
       </h3>
 
@@ -550,13 +682,17 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
                 className="flex items-center gap-3 text-sm text-ink-800"
               >
                 <Icon name="bell" className="w-4 h-4 text-brand-500 shrink-0" />
-                <span className="flex-1 leading-snug">{label}</span>
+                <span id={`${rowLabelIdBase}-${fire_at}`} className="flex-1 leading-snug">
+                  {label}
+                </span>
                 {canChange && (
                   <button
                     type="button"
+                    data-reminder-remove={fire_at}
                     onClick={() => void handleRemove(fire_at)}
                     disabled={busy}
                     aria-label={t('scheduledReminders.cancelOne')}
+                    aria-describedby={`${rowLabelIdBase}-${fire_at}`}
                     className="text-ink-600 hover:text-ink-900 disabled:opacity-40 leading-none text-lg px-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-1.5"
                   >
                     <span aria-hidden="true">×</span>
@@ -569,7 +705,11 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
       )}
 
       {(error ?? (fromOtherDevice ? t('scheduledReminders.otherDevice') : null)) && (
-        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
+        <p
+          ref={reasonRef}
+          tabIndex={-1}
+          className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3 outline-none"
+        >
           {error ?? t('scheduledReminders.otherDevice')}
         </p>
       )}
@@ -578,6 +718,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
         <div className="flex gap-2 flex-wrap">
           <button
             type="button"
+            ref={addAnotherRef}
             onClick={() => {
               setError(null)
               setOutcome(null)
@@ -593,6 +734,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
           {futureReminders.length > 0 && (
             <button
               type="button"
+              data-reminder-cancel-all
               onClick={() => void handleCancelAll()}
               disabled={busy}
               className="text-sm text-ink-600 hover:text-ink-900 disabled:opacity-50 font-medium px-3 py-2.5 min-h-[44px] inline-flex items-center justify-center"
@@ -605,7 +747,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
 
       {canChange && picking && (
         <div className="mt-2 p-3 rounded-xl bg-paper-50 border border-paper-200">
-          <p className="text-xs font-semibold text-ink-700 mb-2">
+          <p ref={pickHeaderRef} tabIndex={-1} className="text-xs font-semibold text-ink-700 mb-2 outline-none">
             {t('scheduledReminders.pickHeader')}
           </p>
           {!anyChipViable ? (
@@ -659,6 +801,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
           {anyChipViable && (
             <>
               <Button
+                data-remind-me
                 className="w-full gap-2 mt-3 min-h-[44px]"
                 onClick={() => void handleRemindMe()}
                 disabled={busy || pickedChips.length === 0}

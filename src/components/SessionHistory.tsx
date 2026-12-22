@@ -6,6 +6,7 @@ import { useLiveRecords } from '../lib/use-records-version'
 import { recordStatus } from '../lib/record-status'
 import { sessionTimezone } from '../lib/timezone'
 import { isNoSignReadRecord } from '../lib/sign-result'
+import { HISTORY_HEADING_ID } from '../lib/focus-targets'
 import { getWorkday, isActiveRecord } from '../lib/storage'
 import { historyEntries } from '../lib/workday-flow'
 import Icon from './Icon'
@@ -101,7 +102,11 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.backToHome')}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <h2
+        id={HISTORY_HEADING_ID}
+        tabIndex={-1}
+        className="font-display text-3xl font-extrabold text-paper-50 mb-1 outline-none"
+      >
         {t('history.header')}
       </h2>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>{t('history.intro')}</p>

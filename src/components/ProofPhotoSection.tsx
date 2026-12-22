@@ -2,6 +2,7 @@ import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ComplianceType } from '../types'
 import { COMPLIANCE_TYPE_KEYS, complianceTypesFor, proofInputOf } from '../lib/evidence-photos'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import type { PhotoSlots } from '../lib/use-photo-slots'
 import Icon from './Icon'
 
@@ -33,6 +34,9 @@ export default function ProofPhotoSection({ slots, type, onTypeChange, addLabel,
   const cameraRef = useRef<HTMLInputElement>(null)
   const libraryRef = useRef<HTMLInputElement>(null)
   const slot = slots.slots.compliance
+  // The photo takes the place of the button it was taken with, and of Retry.
+  const photoRef = useRef<HTMLImageElement>(null)
+  useFocusAfterChange(!!slot && slot.status !== 'failed', () => photoRef.current)
   const options = slot ? complianceTypesFor(proofInputOf(slot.input, slot.meta.source)) : []
 
   const pick = (file: File, input: 'camera' | 'library') => {
@@ -75,6 +79,8 @@ export default function ProofPhotoSection({ slots, type, onTypeChange, addLabel,
       ) : (
         <div className="rounded-lg border border-paper-300 bg-white overflow-hidden">
           <img
+            ref={photoRef}
+            tabIndex={-1}
             src={slot.dataUrl}
             alt={t('chain.photoRole.compliance')}
             className="w-full max-h-48 object-contain bg-paper-100"
@@ -108,12 +114,16 @@ export default function ProofPhotoSection({ slots, type, onTypeChange, addLabel,
                 inside the tile's edge (the tile clips anything past it, and
                 the focus ring is drawn 2 to 4 px outside the box), and
                 min-w-[44px] covers a shorter word. The text stays where it
-                was. */}
+                was. aria-disabled, not disabled, while the photo is saved:
+                it keeps focus after the tap that replaced the photo. */}
             <button
               type="button"
-              onClick={() => (slot.input === 'library' ? libraryRef : cameraRef).current?.click()}
-              disabled={disabled || slot.status === 'saving'}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center pl-2 -ml-2 pr-3 -mr-3 text-xs font-semibold text-brand-700 hover:text-brand-800 underline disabled:opacity-50"
+              onClick={() => {
+                if (slot.status !== 'saving') (slot.input === 'library' ? libraryRef : cameraRef).current?.click()
+              }}
+              disabled={disabled}
+              aria-disabled={slot.status === 'saving'}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center pl-2 -ml-2 pr-3 -mr-3 text-xs font-semibold text-brand-700 hover:text-brand-800 underline disabled:opacity-50 aria-disabled:opacity-50"
             >
               {t('logger.carRetake')}
             </button>
