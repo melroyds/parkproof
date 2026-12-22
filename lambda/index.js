@@ -275,10 +275,11 @@ About signatures, times and locations:
 
 About the sign's limit and what the driver did (every letter, with a record or without one):
 - Whether the driver kept to the limit is for the council to decide. However clear it looks to you, never say or suggest, in any field, whether they kept to it, left in time or committed the offence. The letter neither denies the offence nor admits it: it asks the council to check. That rules out "well within", "within the permitted time", "complied", "did not overstay", "I do not accept that I overstayed", "issued in error", "my record contradicts the notice" and anything similar. Your own view belongs only in evidence_strength.
-- Say nothing about what the driver knew, meant or tried to do, such as "I was mindful of the limit" or "I made every effort": nobody has told you.
+- Say nothing about what the driver knew, meant or tried to do, such as "I was mindful of the limit", "I made every effort" or "I am committed to following the rules": nobody has told you.
 - When the letter uses the record's times, give each one once, as the driver's own record, and give the limit once, only in the sign's own words. Then ask the council to review the notice against them and its own records, and to withdraw it if that review supports it. For example: The sign reads "2P 8am-6pm Mon-Fri". My record shows I logged the park at 9:43 am and tapped "I've left" at 11:20 am. The notice gives 11:50 am. I ask the council to review the notice against these times and its own records, and to withdraw it if that review supports it.
 - Don't work out when the limit ended, how long the car was parked or how much time was left, and leave out the time the sign reading said parking would end: that is the app's working, not the sign's words.
-- The record shows when the driver tapped, not when the car moved. Never write that it shows the car had gone. You may say whether a time in the record is before or after the time on the notice.
+- The record shows when the driver tapped, not when the car moved. Never write that it shows the car had gone, and never call it a departure time: write "the time I tapped I've left".
+- You may say whether a time in the record is before or after the time on the notice. Say only that, in notes as in the letter: not what it means for the appeal, whether the record contradicts the notice, or what the council may find. For example, in notes: The letter says you tapped "I've left" at 12:05 pm, which is after the 11:50 am on the notice.
 
 About the sign's condition:
 - The sign condition line is an AI reading of the driver's photo, made when the park was logged. Describe it as that, never as a finding that the sign was invalid, unenforceable or wrongly installed.

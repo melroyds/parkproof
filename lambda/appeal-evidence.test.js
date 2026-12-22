@@ -323,16 +323,34 @@ describe('APPEAL_SYSTEM_PROMPT', () => {
     expect(APPEAL_SYSTEM_PROMPT).toContain(
       'That rules out "well within", "within the permitted time", "complied", "did not overstay", "I do not accept that I overstayed", "issued in error", "my record contradicts the notice" and anything similar.',
     )
-    expect(APPEAL_SYSTEM_PROMPT).toContain('Say nothing about what the driver knew, meant or tried to do')
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      'Say nothing about what the driver knew, meant or tried to do, such as "I was mindful of the limit", "I made every effort" or "I am committed to following the rules": nobody has told you.',
+    )
   })
 
   it('works out no end time or length of stay, and keeps the tap apart from the car', () => {
     expect(APPEAL_SYSTEM_PROMPT).toContain(
       "Don't work out when the limit ended, how long the car was parked or how much time was left, and leave out the time the sign reading said parking would end",
     )
-    expect(APPEAL_SYSTEM_PROMPT).toContain('The record shows when the driver tapped, not when the car moved.')
-    // The factual comparison T8 allows stays open to the letter.
+    // Every real draft with a record (five, 23 December 2026) called the tap a
+    // "departure time", one of them "the server-signed departure time".
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      'The record shows when the driver tapped, not when the car moved. Never write that it shows the car had gone, and never call it a departure time: write "the time I tapped I\'ve left".',
+    )
+  })
+
+  // Two real drafts of a park that ran past the limit kept the letter factual
+  // and told the driver what it meant in the note: "the council may find that
+  // this record does not contradict the notice".
+  it('says a time is before or after the notice and stops there, in the note to the driver too', () => {
+    // The factual comparison T8 allows stays open.
     expect(APPEAL_SYSTEM_PROMPT).toContain('You may say whether a time in the record is before or after the time on the notice.')
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      'Say only that, in notes as in the letter: not what it means for the appeal, whether the record contradicts the notice, or what the council may find.',
+    )
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      'For example, in notes: The letter says you tapped "I\'ve left" at 12:05 pm, which is after the 11:50 am on the notice.',
+    )
   })
 
   it('has no em-dash, and tells the model not to use them in the letter', () => {
