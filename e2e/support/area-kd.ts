@@ -1150,10 +1150,10 @@ export function opensslVerify(openssl: string, cwd: string, args: { pem: string;
 /** certutil is Windows' own; elsewhere the Node decode stands in. */
 export const hasCertutil = process.platform === 'win32'
 
-/** `certutil -decode <in> <out>` in `cwd`. */
+/** `certutil -f -decode <in> <out>` in `cwd`, as the PDF prints it. */
 export function certutilDecode(cwd: string, input: string, output: string): void {
-  const r = spawnSync('certutil', ['-decode', input, output], { cwd, encoding: 'utf8' })
-  if (r.status !== 0) throw new Error(`certutil -decode ${input} ${output} failed: ${r.stdout}${r.stderr}`)
+  const r = spawnSync('certutil', ['-f', '-decode', input, output], { cwd, encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`certutil -f -decode ${input} ${output} failed: ${r.stdout}${r.stderr}`)
 }
 
 /** `certutil -hashfile <file> SHA256` in `cwd`: the hex it printed. */
@@ -1190,23 +1190,31 @@ export function jqPaths(block: string): string[] {
 }
 
 /**
- * Run a PowerShell block's `[IO.File]::WriteAllBytes((Join-Path $PWD
- * '<file>'), [Convert]::FromBase64String($e.<path>))` lines in Node: each
- * writes the decoded value of <path> to <file> in `dir`. Returns the files
- * written. A line of that shape this can't follow fails the test.
+ * Follow a PowerShell block's decoding lines in Node: `$e.<path> |
+ * Set-Content <file>` writes that value of the evidence file to <file> in
+ * `dir`, and `certutil -f -decode <from> <to>` decodes one file into another.
+ * Returns the files decoded. A line with either command in a shape this can't
+ * follow fails the test.
  */
-export function runWriteAllBytes(block: string, evidence: unknown, dir: string): string[] {
-  const written: string[] = []
-  for (const line of block.split(/\r?\n/).filter((l) => l.includes('WriteAllBytes'))) {
-    const m = /Join-Path\s+\$PWD\s+'([^']+)'\)\s*,\s*\[Convert\]::FromBase64String\(\$e\.([^)]+)\)/.exec(line)
-    if (!m) throw new Error(`Can't follow this line from the page: ${line}`)
-    const [, file, expression] = m
-    const value = resolvePath(evidence, expression)
-    if (typeof value !== 'string') throw new Error(`$e.${expression} in the evidence file is ${JSON.stringify(value)}, not base64`)
-    writeFileSync(path.join(dir, file), Buffer.from(value, 'base64'))
-    written.push(file)
+export function runPowershellDecodes(block: string, evidence: unknown, dir: string): string[] {
+  const decoded: string[] = []
+  for (const line of block.split(/\r?\n/).filter((l) => /Set-Content|-decode/.test(l))) {
+    const save = /^\$e\.(\S+) \| Set-Content (\S+)$/.exec(line.trim())
+    const decode = /^certutil -f -decode (\S+) (\S+)$/.exec(line.trim())
+    if (save) {
+      const [, expression, file] = save
+      const value = resolvePath(evidence, expression)
+      if (typeof value !== 'string') throw new Error(`$e.${expression} in the evidence file is ${JSON.stringify(value)}, not base64`)
+      writeFileSync(path.join(dir, file), `${value}\r\n`)
+    } else if (decode) {
+      const [, from, to] = decode
+      writeFileSync(path.join(dir, to), Buffer.from(readFileSync(path.join(dir, from), 'utf8'), 'base64'))
+      decoded.push(to)
+    } else {
+      throw new Error(`Can't follow this line from the page: ${line}`)
+    }
   }
-  return written
+  return decoded
 }
 
 // ─── The website ───────────────────────────────────────────────────────────

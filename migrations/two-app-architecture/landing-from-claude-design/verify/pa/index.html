@@ -299,35 +299,46 @@
   <h2>ਤੁਹਾਨੂੰ ਕੀ ਚਾਹੀਦਾ ਹੈ</h2>
   <ul>
     <li><strong>ਸਬੂਤ PDF ਜਾਂ ਸਬੂਤ ਫ਼ਾਈਲ</strong>, ਜੋ ਰਿਕਾਰਡ ਪੇਸ਼ ਕਰਨ ਵਾਲੇ ਵਿਅਕਤੀ ਤੋਂ ਮਿਲੇਗੀ। ਫੋਟੋਆਂ ਦੀ ਜਾਂਚ ਲਈ ਸਬੂਤ ਫ਼ਾਈਲ ਲੋੜੀਂਦੀ ਹੈ।</li>
-    <li><strong><code>openssl</code></strong>। ਇਹ macOS ਅਤੇ ਜ਼ਿਆਦਾਤਰ Linux ਸਿਸਟਮਾਂ ਵਿੱਚ ਹੁੰਦਾ ਹੈ। Windows 'ਤੇ ਇਹ Git for Windows (Git Bash) ਜਾਂ WSL ਵਿੱਚ ਹੁੰਦਾ ਹੈ।</li>
+    <li><strong><code>openssl</code></strong>। ਇਹ macOS ਅਤੇ ਜ਼ਿਆਦਾਤਰ Linux ਸਿਸਟਮਾਂ ਵਿੱਚ ਹੁੰਦਾ ਹੈ। Windows 'ਤੇ ਇਹ Git for Windows ਵਿੱਚ ਹੁੰਦਾ ਹੈ, ਅਤੇ ਹੇਠਾਂ ਦਿੱਤੇ ਕਦਮ PowerShell ਨੂੰ ਦੱਸਦੇ ਹਨ ਕਿ ਇਹ ਕਿੱਥੇ ਹੈ।</li>
     <li><strong>ਕੁਝ ਮਿੰਟ।</strong></li>
   </ul>
 
   <h2>ਕਦਮ-ਦਰ-ਕਦਮ</h2>
 
-  <p>PDF ਵਿੱਚ ਪਿੱਛੇ ਦਿੱਤੀ ਹਸਤਾਖਰ ਅੰਤਿਕਾ 'ਤੇ ਜਾਓ। ਹਰ ਕੜੀ ਦੇ ਤਿੰਨ ਬਲਾਕ ਹੁੰਦੇ ਹਨ: ਲਿਖਤ ਵਜੋਂ ਪੇਲੋਡ, base64 ਵਿੱਚ ਪੇਲੋਡ ਅਤੇ base64 ਵਿੱਚ ਹਸਤਾਖਰ। ਕੜੀ 0 ਦੇ ਦੋਵੇਂ base64 ਬਲਾਕ <code>link0-payload.b64</code> ਅਤੇ <code>link0-sig.b64</code> ਨਾਂ ਦੀਆਂ ਫ਼ਾਈਲਾਂ ਵਿੱਚ ਕਾਪੀ ਕਰੋ, ਫਿਰ ਚਲਾਓ:</p>
+  <p>PDF ਵਿੱਚ ਪਿੱਛੇ ਦਿੱਤੀ ਹਸਤਾਖਰ ਅੰਤਿਕਾ 'ਤੇ ਜਾਓ। ਹਰ ਕੜੀ ਦੇ ਤਿੰਨ ਬਲਾਕ ਹੁੰਦੇ ਹਨ: ਲਿਖਤ ਵਜੋਂ ਪੇਲੋਡ, base64 ਵਿੱਚ ਪੇਲੋਡ ਅਤੇ base64 ਵਿੱਚ ਹਸਤਾਖਰ। ਕੜੀ 0 ਦੇ ਦੋਵੇਂ base64 ਬਲਾਕ <code>link0-payload.b64</code> ਅਤੇ <code>link0-sig.b64</code> ਨਾਂ ਦੀਆਂ ਫ਼ਾਈਲਾਂ ਵਿੱਚ ਕਾਪੀ ਕਰੋ। Windows 'ਤੇ, ਹੇਠਾਂ "Windows 'ਤੇ" ਭਾਗ ਵਿੱਚ ਦਿੱਤੀਆਂ ਕਮਾਂਡਾਂ ਵਰਤੋ। macOS ਜਾਂ Linux 'ਤੇ, ਇਹ ਚਲਾਓ:</p>
 
   <pre><span class="comment"># 1. ਪੇਲੋਡ ਡੀਕੋਡ ਕਰੋ। base64 -d, PDF ਦੀ ਲਾਈਨ ਰੈਪਿੰਗ ਨੂੰ ਅਣਡਿੱਠ ਕਰਦਾ ਹੈ।</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># 2. ਹਸਤਾਖਰ ਡੀਕੋਡ ਕਰੋ।</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># 3. ParkProof ਦੀ ਜਨਤਕ ਕੁੰਜੀ ਡਾਊਨਲੋਡ ਕਰੋ।</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># 4. ਹਸਤਾਖਰ ਦੀ ਜਾਂਚ ਕਰੋ। ਉਮੀਦ ਕੀਤਾ ਆਉਟਪੁੱਟ: "Verified OK"।</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>ਹਰ ਕੜੀ ਲਈ ਉਸ ਦੇ ਆਪਣੇ ਫ਼ਾਈਲ ਨਾਵਾਂ (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> ਆਦਿ) ਨਾਲ ਕਦਮ 1, 2 ਅਤੇ 4 ਦੁਹਰਾਓ। base64 ਬਲਾਕ ਦੀ ਥਾਂ ਪੜ੍ਹਨਯੋਗ ਪੇਲੋਡ ਲਿਖਤ ਕਾਪੀ ਨਾ ਕਰੋ: PDF ਲੰਬੀਆਂ ਲਾਈਨਾਂ ਨੂੰ ਤੋੜ ਦਿੰਦੀ ਹੈ, ਜਿਸ ਨਾਲ ਬਾਈਟਾਂ ਬਦਲ ਜਾਂਦੀਆਂ ਹਨ ਅਤੇ ਜਾਂਚ ਅਸਫਲ ਹੋ ਜਾਂਦੀ ਹੈ।</p>
 
   <h3>Windows 'ਤੇ</h3>
-  <p>cmd ਜਾਂ PowerShell ਵਿੱਚ <code>base64 -d</code> ਉਪਲਬਧ ਨਹੀਂ ਹੈ। Windows ਨਾਲ ਆਉਣ ਵਾਲੇ <code>certutil</code> ਨਾਲ ਡੀਕੋਡ ਕਰੋ, ਅਤੇ PowerShell ਵਿੱਚ <code>curl</code> ਦੀ ਥਾਂ <code>curl.exe</code> ਟਾਈਪ ਕਰੋ। ਤੁਸੀਂ ਇਸ ਪੰਨੇ ਦੀਆਂ ਸਾਰੀਆਂ ਕਮਾਂਡਾਂ Git Bash ਵਿੱਚ ਉਵੇਂ ਹੀ ਚਲਾ ਵੀ ਸਕਦੇ ਹੋ ਜਿਵੇਂ ਲਿਖੀਆਂ ਹਨ।</p>
+  <p>ਜੇ ਇਹ ਦੋਵੇਂ ਬਲਾਕ Notepad ਨਾਲ ਸੰਭਾਲਣੇ ਹੋਣ, ਤਾਂ ਫ਼ਾਈਲ ਦੀ ਕਿਸਮ "ਸਾਰੀਆਂ ਫ਼ਾਈਲਾਂ" (All files) ਚੁਣੋ, ਨਹੀਂ ਤਾਂ Notepad ਫ਼ਾਈਲ ਦੇ ਨਾਂ ਵਿੱਚ .txt ਜੋੜ ਦਿੰਦਾ ਹੈ। ਫਿਰ ਫ਼ਾਈਲ ਐਕਸਪਲੋਰਰ (File Explorer) ਵਿੱਚ ਇਨ੍ਹਾਂ ਫ਼ਾਈਲਾਂ ਵਾਲਾ ਫੋਲਡਰ ਖੋਲ੍ਹੋ, ਐਡਰੈੱਸ ਬਾਰ ਵਿੱਚ <code>powershell.exe</code> ਟਾਈਪ ਕਰੋ ਅਤੇ Enter ਦਬਾਓ। PowerShell ਉਸੇ ਫੋਲਡਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।</p>
+  <p>PowerShell ਵਿੱਚ <code>base64 -d</code> ਨਹੀਂ ਹੁੰਦਾ, ਇਸ ਲਈ Windows ਨਾਲ ਆਉਣ ਵਾਲੇ <code>certutil</code> ਨਾਲ ਡੀਕੋਡ ਕਰੋ, ਅਤੇ <code>curl</code> ਦੀ ਥਾਂ <code>curl.exe</code> ਟਾਈਪ ਕਰੋ। PowerShell ਨੂੰ ਆਮ ਤੌਰ 'ਤੇ <code>openssl</code> ਵੀ ਨਹੀਂ ਲੱਭਦਾ, ਇਸ ਲਈ ਕਦਮ 4 ਸਭ ਤੋਂ ਪਹਿਲਾਂ ਉਸ ਨੂੰ ਦੱਸਦਾ ਹੈ ਕਿ Git for Windows ਵਿੱਚ <code>openssl</code> ਕਿੱਥੇ ਹੈ। ਇਸ ਦਾ ਅਸਰ ਵਿੰਡੋ ਬੰਦ ਹੋਣ ਤੱਕ ਹੀ ਰਹਿੰਦਾ ਹੈ: ਨਵੀਂ ਵਿੰਡੋ ਵਿੱਚ, ਕਿਸੇ ਹੋਰ <code>openssl</code> ਕਮਾਂਡ ਤੋਂ ਪਹਿਲਾਂ ਕਦਮ 4 ਦੁਬਾਰਾ ਚਲਾਓ।</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># 1. ਪੇਲੋਡ ਡੀਕੋਡ ਕਰੋ।</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># 2. ਹਸਤਾਖਰ ਡੀਕੋਡ ਕਰੋ।</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># 3. ParkProof ਦੀ ਜਨਤਕ ਕੁੰਜੀ ਡਾਊਨਲੋਡ ਕਰੋ।</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># 4. ਹਸਤਾਖਰ ਦੀ ਜਾਂਚ ਕਰੋ। ਉਮੀਦ ਕੀਤਾ ਆਉਟਪੁੱਟ: "Verified OK"।</span>
+$git = "C:\Program Files\Git"
+if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\Programs\Git" }
+Set-Alias openssl "$git\usr\bin\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>ਜਾਂਚੋ ਕਿ ਕੜੀਆਂ ਤਰਤੀਬ ਨਾਲ ਜੁੜੀਆਂ ਹਨ</h2>
   <p>ਕੜੀ 0 ਤੋਂ ਬਾਅਦ ਹਰ ਕੜੀ ਵਿੱਚ <code>parent_payload_sha256</code> ਹੁੰਦਾ ਹੈ, ਯਾਨੀ ਉਸ ਤੋਂ ਪਹਿਲੀ ਕੜੀ ਦੇ ਪੇਲੋਡ ਦਾ SHA-256। ਹਰ ਪੇਲੋਡ ਫ਼ਾਈਲ ਦਾ SHA-256 ਦਿਖਾਓ ਅਤੇ ਅਗਲੀ ਕੜੀ ਦੇ ਮੁੱਲ ਨਾਲ ਤੁਲਨਾ ਕਰੋ।</p>
@@ -352,13 +363,14 @@ openssl dgst -sha256 photo1.jpg
 jq '.photos[0].signed_in' evidence.json</pre>
 
   <p>ਇਹ ਹੈਕਸ ਮੁੱਲ <code>signed_in</code> ਵਿੱਚ ਦਿੱਤੀ ਹਰ ਕੜੀ ਦੇ ਹਸਤਾਖਰਿਤ ਪੇਲੋਡ ਵਿੱਚ ਉਸ ਫੋਟੋ ਦੇ <code>sha256</code> ਦੇ ਬਰਾਬਰ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ: ਕੜੀ 0 ਵਿੱਚ <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> ਜਾਂ <code>ambient_photo_sha256</code>, ਜਾਂ ਬਾਅਦ ਦੀ ਕੜੀ ਵਿੱਚ <code>photos</code>, <code>photo</code> ਜਾਂ <code>return_photos</code> ਹੇਠ ਕੋਈ <code>sha256</code>। ਇਸ ਦੀ ਤੁਲਨਾ ਉਸ ਪੇਲੋਡ ਨਾਲ ਕਰੋ ਜਿਸ ਦੇ ਹਸਤਾਖਰ ਦੀ ਤੁਸੀਂ ਕਦਮ 4 ਵਿੱਚ ਜਾਂਚ ਕੀਤੀ ਹੈ, ਨਾ ਕਿ ਸਿਰਫ਼ ਫ਼ਾਈਲ ਵਿੱਚ ਫੋਟੋ ਦੇ ਕੋਲ ਲਿਖੇ <code>sha256</code> ਨਾਲ, ਜਿਸ 'ਤੇ ਹਸਤਾਖਰ ਨਹੀਂ ਹਨ। ਦੂਜੀ ਫੋਟੋ ਲਈ <code>.photos[1]</code> ਵਰਤੋ, ਅਤੇ ਇਸੇ ਤਰ੍ਹਾਂ ਅੱਗੇ।</p>
-  <p>jq ਤੋਂ ਬਿਨਾਂ, ਫ਼ਾਈਲ ਨੂੰ ਟੈਕਸਟ ਐਡੀਟਰ ਵਿੱਚ ਖੋਲ੍ਹੋ, ਕਿਸੇ ਫੋਟੋ ਦਾ <code>bytes_base64</code> ਮੁੱਲ <code>photo1.b64</code> ਨਾਂ ਦੀ ਫ਼ਾਈਲ ਵਿੱਚ ਕਾਪੀ ਕਰੋ, ਫਿਰ <code>base64 -d photo1.b64 &gt; photo1.jpg</code> ਚਲਾਓ।</p>
+  <p>jq ਤੋਂ ਬਿਨਾਂ, ਫ਼ਾਈਲ ਨੂੰ ਟੈਕਸਟ ਐਡੀਟਰ ਵਿੱਚ ਖੋਲ੍ਹੋ, ਕਿਸੇ ਫੋਟੋ ਦਾ <code>bytes_base64</code> ਮੁੱਲ <code>photo1.b64</code> ਨਾਂ ਦੀ ਫ਼ਾਈਲ ਵਿੱਚ ਕਾਪੀ ਕਰੋ, ਫਿਰ <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code> ਚਲਾਓ।</p>
 
   <h3>Windows 'ਤੇ</h3>
   <p>Windows 'ਤੇ PowerShell ਫ਼ਾਈਲ ਨੂੰ ਖੁਦ ਪੜ੍ਹ ਸਕਦਾ ਹੈ:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -367,16 +379,18 @@ $e.photos[0].signed_in</pre>
   </div>
 
   <h2>PDF ਦੀ ਥਾਂ ਸਬੂਤ ਫ਼ਾਈਲ ਵਰਤਣਾ</h2>
-  <p>ਸਬੂਤ ਫ਼ਾਈਲ ਵਿੱਚ ਹਰ ਕੜੀ ਦਾ ਪੇਲੋਡ ਅਤੇ ਹਸਤਾਖਰ ਵੀ base64 ਵਿੱਚ ਹੁੰਦੇ ਹਨ, ਇਸ ਲਈ ਤੁਸੀਂ PDF ਤੋਂ ਬਿਨਾਂ ਕਦਮ 1 ਤੋਂ 5 ਕਰ ਸਕਦੇ ਹੋ। ਫ਼ਾਈਲ ਵਿੱਚੋਂ ਕੜੀ 0 ਕੱਢੋ, ਫਿਰ ਉੱਪਰ ਵਾਂਗ ਕਦਮ 3 ਤੋਂ 5 ਚਲਾਓ:</p>
+  <p>ਸਬੂਤ ਫ਼ਾਈਲ ਵਿੱਚ ਹਰ ਕੜੀ ਦਾ ਪੇਲੋਡ ਅਤੇ ਹਸਤਾਖਰ ਵੀ base64 ਵਿੱਚ ਹੁੰਦੇ ਹਨ, ਇਸ ਲਈ ਤੁਸੀਂ PDF ਤੋਂ ਬਿਨਾਂ ਕਦਮ 1 ਤੋਂ 5 ਕਰ ਸਕਦੇ ਹੋ। ਫ਼ਾਈਲ ਵਿੱਚੋਂ ਕੜੀ 0 ਕੱਢੋ, ਫਿਰ ਉੱਪਰ ਵਾਂਗ ਕਦਮ 3 ਤੋਂ 5 ਚਲਾਓ (Windows 'ਤੇ, "Windows 'ਤੇ" ਭਾਗ ਦੇ ਕਦਮ 3 ਅਤੇ 4 ਵਰਤੋ):</p>
 
   <pre>jq -r '.links[0].canonical_payload_base64' evidence.json | base64 -d > link0-payload.txt
 jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pre>
 
   <p>PowerShell ਵਿੱਚ:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>ਨਤੀਜੇ ਦਾ ਕੀ ਮਤਲਬ ਹੈ</h2>
 

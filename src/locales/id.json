@@ -876,7 +876,7 @@
       "canonicalPayloadHeader": "Payload kanonik (byte tepat yang ditandatangani):",
       "payloadB64Header": "Payload kanonis, base64. Simpan sebagai {{file}} untuk mengeceknya:",
       "signatureBlobHeader": "Tanda tangan (DER, base64). Simpan sebagai {{file}}:",
-      "verifyHeader": "Untuk memverifikasi dengan openssl (platform apa pun):",
+      "verifyHeader": "Untuk memverifikasi dengan openssl (perintah untuk Windows ada di bagian akhir):",
       "verifyStep1": "1. Simpan blok payload base64 dari mata rantai 0 ke berkas bernama link0-payload.b64, lalu dekode menjadi byte persis yang ditandatangani. base64 -d mengabaikan pembungkusan baris, sehingga kamu memperoleh byte yang tepat tanpa baris baru yang berlebih:",
       "verifyStep2": "2. Simpan blok tanda tangan dari mata rantai 0 ke berkas bernama link0-sig.b64.",
       "verifyStep3": "3. Unduh kunci publik:",
@@ -900,7 +900,7 @@
         "handover": "Serah terima mobil"
       },
       "verifyPhotoMatch": "Nilai hex itu harus sama dengan sha256 foto tersebut di dalam payload yang ditandatangani di atas, bukan hanya sha256 di sebelahnya dalam berkas bukti, yang tidak ditandatangani. Langkah 6 sudah menunjukkan nilai yang ditandatangani tidak berubah sejak ParkProof menandatanganinya. Lakukan hal yang sama untuk setiap foto.",
-      "verifyWindows": "Di Windows, cmd dan PowerShell tidak punya base64 -d. Gunakan certutil -decode sebagai gantinya, dan certutil -hashfile untuk mencetak SHA-256 sebuah berkas, seperti di bawah. Di PowerShell, ketik curl.exe sebagai ganti curl. openssl disertakan dalam Git for Windows, dan Git Bash-nya menjalankan perintah di atas persis seperti tertulis."
+      "verifyWindows": "Di Windows, jalankan perintah di bawah ini di PowerShell, sebagai ganti perintah pada langkah 1, 3, 4, 5, dan 7. Jika kamu menyimpan blok-blok itu dengan Notepad, pilih jenis berkas \"Semua file\" (All files). Kalau tidak, Notepad menambahkan .txt ke nama berkasnya. Lalu buka folder tempat berkas itu disimpan di File Explorer, ketik powershell.exe di bilah alamat, dan tekan Enter. PowerShell akan terbuka di folder itu. PowerShell tidak punya base64 -d, jadi perintah di bawah mendekode dengan certutil, yang sudah ada di Windows. openssl tersedia di Git for Windows, tetapi PowerShell biasanya tidak bisa menemukannya, jadi tiga baris sebelum perintah openssl memberi tahu PowerShell di mana letaknya. Ini berlaku sampai kamu menutup jendelanya: di jendela baru, jalankan lagi tiga baris itu sebelum perintah openssl apa pun. www.parkproof.com.au/verify/ menjelaskan pengecekan yang sama dengan lebih rinci."
     },
     "appeal": {
       "drafted": "Disusun {{when}}",

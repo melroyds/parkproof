@@ -355,7 +355,7 @@ test.describe('the Home Screen app', () => {
     has(t('pdf.photos.library'), 'the library line on the proof photo')
     // The Windows paragraph in the verify steps.
     has(t('pdf.signature.verifyWindows'), 'the Windows paragraph')
-    expect(text).toContain('certutil -decode')
+    expect(text).toContain('certutil -f -decode')
     expect(text).toContain('curl.exe')
 
     // The closing statement ends the record details, just before the signature pages.

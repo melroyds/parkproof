@@ -598,7 +598,7 @@ grep -rlF "$(grep '^VAPID_PRIVATE_KEY=' scripts/.aws-resources | cut -d= -f2-)" 
   - CloudWatch has `[parkproof.push.recurring]` with `created` 1 or more. Take the `rule_id` from it.
   - `aws scheduler get-schedule --name parkproof-push-r-<rule_id>-1 --query '{e:ScheduleExpression,tz:ScheduleExpressionTimezone,end:EndDate,after:ActionAfterCompletion}'` shows a `cron(...)`, `Australia/Melbourne`, an end date about 90 days out, and `DELETE`.
   - Delete the rule in the app. `[parkproof.push.recurring_cancel]` shows `deleted` 1 or more, and `list-schedules --name-prefix parkproof-push-r-<rule_id>` comes back empty.
-- [ ] From the new PDF, follow `/verify/` for link 0 with openssl in Git Bash. It prints `Verified OK`.
+- [ ] From the new PDF, run its own Windows commands for link 0 in an ordinary PowerShell window. It prints `Verified OK`.
 
 8.5 The three T5b Scheduler checks on real AWS [Claude, go-ahead] (item 7)
 

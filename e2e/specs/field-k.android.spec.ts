@@ -349,7 +349,7 @@ test('[K6][K7][K8] the appeal drafted with Record A claims nothing is verified o
   expect(pdf.flat).toContain(`${t('pdf.evidence.field.signCondition')} ${t(`pdf.evidence.signCondition.${condition}`)}`)
   // The Windows paragraph in the verify steps.
   expect(pdf.flat).toContain(squash(t('pdf.signature.verifyWindows')))
-  expect(pdf.flat).toContain('certutil -decode')
+  expect(pdf.flat).toContain('certutil -f -decode')
   expect(pdf.flat).toContain('curl.exe')
   // The closing statement ends the record details, just before the "Cryptographic signature" pages.
   const appendix = runIndexOf(pdf, t('pdf.signature.title'))

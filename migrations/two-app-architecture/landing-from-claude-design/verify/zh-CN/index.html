@@ -299,35 +299,46 @@
   <h2>你需要的</h2>
   <ul>
     <li><strong>证据 PDF 或证据文件</strong>，由提交记录的人提供。核对照片需要证据文件。</li>
-    <li><strong><code>openssl</code></strong>。macOS 和大多数 Linux 系统自带。在 Windows 上，Git for Windows（Git Bash）或 WSL 中都有。</li>
+    <li><strong><code>openssl</code></strong>。macOS 和大多数 Linux 系统自带。在 Windows 上，它包含在 Git for Windows 中，下面的步骤会告诉 PowerShell 到哪里找它。</li>
     <li><strong>几分钟时间。</strong></li>
   </ul>
 
   <h2>一步一步</h2>
 
-  <p>在 PDF 中翻到末尾的签名附录。每个环节有三块内容：文本形式的负载、base64 形式的负载和 base64 形式的签名。把环节 0 的两块 base64 内容复制到名为 <code>link0-payload.b64</code> 和 <code>link0-sig.b64</code> 的文件中，然后运行：</p>
+  <p>在 PDF 中翻到末尾的签名附录。每个环节有三块内容：文本形式的负载、base64 形式的负载和 base64 形式的签名。把环节 0 的两块 base64 内容复制到名为 <code>link0-payload.b64</code> 和 <code>link0-sig.b64</code> 的文件中。在 Windows 上，请使用下面"在 Windows 上"部分的命令。在 macOS 或 Linux 上，请运行：</p>
 
   <pre><span class="comment"># 1. 解码负载。base64 -d 会忽略 PDF 中的换行。</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># 2. 解码签名。</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># 3. 下载 ParkProof 的公钥。</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># 4. 核对签名。预期输出 "Verified OK"。</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>对每个环节用它自己的文件名（<code>link1-payload.b64</code>、<code>link1-sig.b64</code> 等）重复第 1、2、4 步。不要复制可读的负载文本来代替 base64 块：PDF 会把长行折行，字节因此改变，核对就会失败。</p>
 
   <h3>在 Windows 上</h3>
-  <p>在 cmd 或 PowerShell 中没有 <code>base64 -d</code>。请用 Windows 自带的 <code>certutil</code> 解码；在 PowerShell 中，请输入 <code>curl.exe</code> 而不是 <code>curl</code>。你也可以在 Git Bash 中按原样运行本页的所有命令。</p>
+  <p>如果用记事本保存这两块内容，请把文件类型选为"所有文件"（All files），否则记事本会在文件名后面加上 .txt。然后在文件资源管理器中打开这些文件所在的文件夹，在地址栏中输入 <code>powershell.exe</code> 并按 Enter 键，PowerShell 就会在这个文件夹中打开。</p>
+  <p>PowerShell 中没有 <code>base64 -d</code>，所以请用 Windows 自带的 <code>certutil</code> 解码，并输入 <code>curl.exe</code> 而不是 <code>curl</code>。PowerShell 通常也找不到 <code>openssl</code>，所以第 4 步会先告诉它 Git for Windows 把 <code>openssl</code> 放在哪里。关闭窗口后，这个设置就会失效：在新窗口中，请先重新运行第 4 步，再运行其他 <code>openssl</code> 命令。</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># 1. 解码负载。</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># 2. 解码签名。</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># 3. 下载 ParkProof 的公钥。</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># 4. 核对签名。预期输出 "Verified OK"。</span>
+$git = "C:\Program Files\Git"
+if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\Programs\Git" }
+Set-Alias openssl "$git\usr\bin\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>核对各环节按顺序相连</h2>
   <p>环节 0 之后的每个环节都带有 <code>parent_payload_sha256</code>，即前一个环节负载的 SHA-256。打印每个负载文件的 SHA-256，并与下一个环节中的值比较。</p>
@@ -352,13 +363,14 @@ openssl dgst -sha256 photo1.jpg
 jq '.photos[0].signed_in' evidence.json</pre>
 
   <p>这个十六进制值必须等于 <code>signed_in</code> 中每个环节的已签名负载里这张照片的 <code>sha256</code>：环节 0 中的 <code>sign_photo_sha256</code>、<code>car_photo_sha256</code> 或 <code>ambient_photo_sha256</code>，或后续环节中 <code>photos</code>、<code>photo</code> 或 <code>return_photos</code> 下的 <code>sha256</code>。请与你在第 4 步核对过签名的那个负载比较，而不只是与文件中照片旁边的 <code>sha256</code> 比较，后者没有签名。第二张照片用 <code>.photos[1]</code>，依此类推。</p>
-  <p>如果没有 jq，可以用文本编辑器打开文件，把某张照片的 <code>bytes_base64</code> 值复制到名为 <code>photo1.b64</code> 的文件中，然后运行 <code>base64 -d photo1.b64 &gt; photo1.jpg</code>。</p>
+  <p>如果没有 jq，可以用文本编辑器打开文件，把某张照片的 <code>bytes_base64</code> 值复制到名为 <code>photo1.b64</code> 的文件中，然后运行 <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>。</p>
 
   <h3>在 Windows 上</h3>
   <p>在 Windows 上，PowerShell 可以直接读取这个文件：</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -367,16 +379,18 @@ $e.photos[0].signed_in</pre>
   </div>
 
   <h2>用证据文件代替 PDF</h2>
-  <p>证据文件也以 base64 形式包含每个环节的负载和签名，所以不用 PDF 也能完成第 1 到 5 步。从文件中取出环节 0，然后按上面的说明运行第 3 到 5 步：</p>
+  <p>证据文件也以 base64 形式包含每个环节的负载和签名，所以不用 PDF 也能完成第 1 到 5 步。从文件中取出环节 0，然后按上面的说明运行第 3 到 5 步（在 Windows 上，第 3 和第 4 步请用"在 Windows 上"部分的命令）：</p>
 
   <pre>jq -r '.links[0].canonical_payload_base64' evidence.json | base64 -d > link0-payload.txt
 jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pre>
 
   <p>在 PowerShell 中：</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>结果意味着什么</h2>
 
