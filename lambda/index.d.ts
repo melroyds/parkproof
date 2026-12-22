@@ -197,6 +197,9 @@ export function buildAppealEvidenceText(session: AppealSessionInput): string
 /** The notice's date and time for the appeal drafter, written out from a request's `notice_date` and `notice_time`, or null for neither. */
 export function buildAppealNoticeWhenText(body: Pick<DraftAppealInput, 'notice_date' | 'notice_time'>): string | null
 
+/** The line above the letter (`ticket_summary`): the model's own, or a short one with the driver's date and time when the model's has any other. */
+export function appealSummary(summary: string, body: Pick<DraftAppealInput, 'notice_date' | 'notice_time'>): string
+
 /** Draft an appeal letter (the async /draft-appeal worker). The body is a DraftAppealInput. */
 export function handleDraftAppeal(event: LambdaEvent): Promise<unknown>
 

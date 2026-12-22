@@ -544,6 +544,41 @@ export function buildAppealNoticeWhenText(body) {
   ].filter(Boolean).join('\n')
 }
 
+const SUMMARY_DAY = '\\d{1,2}(?:st|nd|rd|th)?'
+const SUMMARY_MONTH =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b'
+// '14 November 2026', '14th of Nov', 'November 14' or '14/11/2026'.
+const SUMMARY_DATE_RE = new RegExp(
+  `\\b${SUMMARY_DAY}(?: of)? ${SUMMARY_MONTH}(?:,? \\d{4}\\b)?|\\b${SUMMARY_MONTH} ${SUMMARY_DAY}\\b|\\b\\d{1,4}([/.-])\\d{1,2}\\1\\d{2,4}\\b`,
+  'gi',
+)
+// '3:33 PM', '3.33pm' or '15:33', and never a price such as '$99.00'.
+const SUMMARY_TIME_RE = /\b\d{1,2}(?:[:.]\d{2} ?[ap]\.?m|:\d{2})\b/gi
+
+/**
+ * `ticket_summary`, the line the app shows above the letter, once the
+ * driver gave the notice's date or time. The model writes it from the
+ * photo, and two of six real drafts put the date the driver had corrected
+ * back in it, whatever the prompt said. So the line is passed on only when
+ * every date and time in it is the driver's. Otherwise this writes a short
+ * one with theirs. Pure; exported for tests.
+ */
+export function appealSummary(summary, body) {
+  const date = appealNoticeDate(body.notice_date)
+  const time = appealNoticeTime(body.notice_time)
+  // The ways the model writes them. One the driver didn't give has none, and isn't checked.
+  const dates = []
+  if (date !== null) {
+    const [, day, month, year] = date.toLowerCase().split(' ')
+    for (const name of [month, month.slice(0, 3)]) dates.push(`${day} ${name} ${year}`, `${day} ${name}`)
+  }
+  const times = time === null ? [] : [time, time.replace(' ', ''), body.notice_time]
+  const hasOther = (re, theirs) =>
+    theirs.length > 0 && (summary.match(re) ?? []).some((found) => !theirs.includes(found.toLowerCase()))
+  if (!hasOther(SUMMARY_DATE_RE, dates) && !hasOther(SUMMARY_TIME_RE, times)) return summary
+  return `Infringement notice, alleged offence${date === null ? '' : ` on ${date}`}${time === null ? '' : ` at ${time}`}.`
+}
+
 function formatObservationsForAppeal(groups) {
   if (!Array.isArray(groups) || groups.length === 0) return '(none recorded)'
   return groups
@@ -642,7 +677,9 @@ export async function handleDraftAppeal(event) {
   }
 
   try {
-    return JSON.parse(textBlock.text)
+    const draft = JSON.parse(textBlock.text)
+    draft.ticket_summary = appealSummary(draft.ticket_summary, body)
+    return draft
   } catch (parseErr) {
     // Do NOT log the raw model text — for the appeal flow it embeds the user's
     // address, GPS, and infringement details. Length + reason is enough.

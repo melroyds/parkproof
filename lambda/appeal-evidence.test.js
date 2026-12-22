@@ -23,9 +23,8 @@ vi.mock('@anthropic-ai/sdk', () => ({
   },
 }))
 
-const { APPEAL_SYSTEM_PROMPT, appealZonedTime, buildAppealEvidenceText, buildAppealNoticeWhenText, handleDraftAppeal } = await import(
-  './index.js'
-)
+const { APPEAL_SYSTEM_PROMPT, appealSummary, appealZonedTime, buildAppealEvidenceText, buildAppealNoticeWhenText, handleDraftAppeal } =
+  await import('./index.js')
 
 const EVIDENCE = {
   time_zone: 'Australia/Melbourne',
@@ -275,6 +274,63 @@ describe('buildAppealNoticeWhenText (the date and time the driver left on the no
   })
 })
 
+describe("appealSummary (the line above the letter, once the driver gave the notice's date or time)", () => {
+  const WHEN = { notice_date: '2026-11-12', notice_time: '14:45' }
+  const THEIRS = 'Infringement notice, alleged offence on Thursday 12 November 2026 at 2:45 pm.'
+  // Real drafts, word for word. The photo they read prints 14/11/2026 3:33 PM.
+  const NOTICE = 'Infringement notice #TV-0000-1234 from Testville City Council'
+  const OFFENCE = 'for parking longer than indicated (2P) at 1 Example Street, Testville'
+
+  it("swaps a line with the photo's date in it for a short one with the driver's (two real drafts)", () => {
+    for (const summary of [
+      `${NOTICE} dated 14 November 2026 (offence date 12 November 2026), $0.00, ${OFFENCE} at 2:45 pm.`,
+      `${NOTICE}, $0.00, ${OFFENCE} on 14 November 2026 at 3:33 PM (note: the driver advises the notice date and time are 12 November 2026 at 2:45 pm, which I have used throughout as instructed).`,
+    ]) {
+      expect(appealSummary(summary, WHEN), summary).toBe(THEIRS)
+    }
+  })
+
+  it("passes on a line whose only date and time are the driver's (three real drafts), or that has none", () => {
+    for (const summary of [
+      `${NOTICE} dated Thursday 12 November 2026 at 2:45 pm, penalty $0.00, ${OFFENCE}, vehicle registration TEST00.`,
+      `${NOTICE}, $0.00, ${OFFENCE}, alleged offence time 2:45 pm on Thursday 12 November 2026.`,
+      `${NOTICE}, $0.00, ${OFFENCE} on Thursday 12 November 2026 at 2:45 pm.`,
+      `${NOTICE}, 12 Nov 2026, 2:45PM.`,
+      `${NOTICE}, 12 November at 14:45.`,
+      // A price isn't a time, a street isn't a month, and a month with no day isn't a date.
+      `${NOTICE}, $99.00, for parking longer than indicated (2P) at 10 Market Street, Testville, in November 2026.`,
+    ]) {
+      expect(appealSummary(summary, WHEN), summary).toBe(summary)
+    }
+  })
+
+  it('knows another date or time in each of the usual ways to write one', () => {
+    for (const other of [
+      'on 14 November', 'on 14 Nov 2026', 'on the 14th of November 2026', 'on November 14, 2026', 'on November 14th', 'on 14/11/2026', 'on 14-11-26', 'on 2026-11-14',
+      'on 12 November 2025', 'on 2 November 2026', 'on 12 December 2026',
+      'at 3:33 PM', 'at 3:33pm', 'at 3.33 pm', 'at 3.33 p.m.', 'at 15:33', 'at 12:45 pm', 'at 2:45 am',
+    ]) {
+      expect(appealSummary(`${NOTICE}, ${OFFENCE} ${other}.`, WHEN), other).toBe(THEIRS)
+    }
+  })
+
+  it('checks only the one the driver gave: the other still comes from the photo', () => {
+    const photo = `${NOTICE}, ${OFFENCE} on 14 November 2026 at 3:33 PM.`
+    const dateRight = photo.replace('14 November', '12 November')
+    const timeRight = photo.replace('3:33 PM', '2:45 pm')
+    expect(appealSummary(dateRight, { notice_date: WHEN.notice_date })).toBe(dateRight)
+    expect(appealSummary(timeRight, { notice_time: WHEN.notice_time })).toBe(timeRight)
+    expect(appealSummary(photo, { notice_date: WHEN.notice_date })).toBe('Infringement notice, alleged offence on Thursday 12 November 2026.')
+    expect(appealSummary(photo, { notice_time: WHEN.notice_time })).toBe('Infringement notice, alleged offence at 2:45 pm.')
+  })
+
+  it('leaves every line alone when neither was sent, or neither is real', () => {
+    const photo = `${NOTICE} dated 14 November 2026, ${OFFENCE} at 3:33 PM.`
+    expect(appealSummary(photo, {})).toBe(photo)
+    expect(appealSummary(photo, { notice_date: '2026-02-31', notice_time: '25:00' })).toBe(photo)
+  })
+})
+
 describe('APPEAL_SYSTEM_PROMPT', () => {
   it('says what a signature shows, how to describe tapped times and when a location is GPS-based', () => {
     expect(APPEAL_SYSTEM_PROMPT).toContain(
@@ -425,6 +481,18 @@ describe('handleDraftAppeal', () => {
     } finally {
       log.mockRestore()
     }
+  })
+
+  it("keeps the photo's date out of the line above the letter, and leaves the rest of the draft alone", async () => {
+    const draft = { ticket_summary: 'Notice TV-0000-1234 dated 14 November 2026.', appeal_subject: 'Appeal', appeal_letter: 'L', evidence_strength: 'weak', notes: 'n' }
+    mockCreate.mockResolvedValue({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify(draft) }] })
+    const drafted = (fields) => handleDraftAppeal({ body: JSON.stringify({ ticket_image_base64: 'AAAA', session: null, ...fields }) })
+    expect(await drafted({ notice_date: '2026-11-12', notice_time: '14:45' })).toEqual({
+      ...draft,
+      ticket_summary: 'Infringement notice, alleged offence on Thursday 12 November 2026 at 2:45 pm.',
+    })
+    // An older app, or an appeal from a record: the model's own line, as before.
+    expect(await drafted({})).toEqual(draft)
   })
 
   it('the no-record request has no em-dash and no "session" wording', async () => {
