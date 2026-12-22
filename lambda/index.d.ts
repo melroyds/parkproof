@@ -171,6 +171,20 @@ export interface AppealSessionInput {
   evidence?: AppealEvidenceInput | null
 }
 
+/**
+ * A /draft-appeal body. `notice_date` ('YYYY-MM-DD') and `notice_time`
+ * ('HH:MM') are the notice's date and time as the driver left them on the
+ * notice screen. Each is optional, and ignored unless it is a real date or
+ * time: the letter then takes it from the photo.
+ */
+export interface DraftAppealInput {
+  ticket_image_base64?: string
+  ticket_media_type?: string
+  session?: AppealSessionInput | null
+  notice_date?: string
+  notice_time?: string
+}
+
 /** The appeal drafter's system prompt (exported for prompt guard tests). */
 export const APPEAL_SYSTEM_PROMPT: string
 
@@ -180,7 +194,13 @@ export function appealZonedTime(value: unknown, timeZone: string): string | null
 /** The record as labelled lines for the appeal drafter: phone-clock and server-clock times kept apart. */
 export function buildAppealEvidenceText(session: AppealSessionInput): string
 
-/** Draft an appeal letter (the async /draft-appeal worker). */
+/** The notice's date and time for the appeal drafter, written out from a request's `notice_date` and `notice_time`, or null for neither. */
+export function buildAppealNoticeWhenText(body: Pick<DraftAppealInput, 'notice_date' | 'notice_time'>): string | null
+
+/** The line above the letter (`ticket_summary`): the model's own, or a short one with the driver's date and time when the model's has any other. */
+export function appealSummary(summary: string, body: Pick<DraftAppealInput, 'notice_date' | 'notice_time'>): string
+
+/** Draft an appeal letter (the async /draft-appeal worker). The body is a DraftAppealInput. */
 export function handleDraftAppeal(event: LambdaEvent): Promise<unknown>
 
 // ── Notice reader (build spec T8) ──

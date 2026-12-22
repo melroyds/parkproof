@@ -4,7 +4,8 @@
 // labelled, pre-formatted values: phone clock for the logged time and the
 // I've left tap, server clock for ParkProof's signing time of each part, in
 // the record's zone with its name, plus location_source. The standalone
-// appeal (no record) still sends session null.
+// appeal (no record) still sends session null. An appeal from the notice
+// screen also sends the notice's date and time as the driver left them.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ParkingSession, SignatureBundle } from '../types'
 
@@ -36,6 +37,9 @@ function record(overrides: Partial<ParkingSession> = {}): ParkingSession {
     ...overrides,
   }
 }
+
+/** The body of the last request. */
+const sentBody = () => (postJsonAndPoll.mock.calls.at(-1) as unknown as [string, Record<string, unknown>])[1]
 
 beforeEach(() => {
   postJsonAndPoll.mockClear()
@@ -70,5 +74,32 @@ describe('draftAppeal', () => {
   it('the standalone appeal sends no record', async () => {
     await draftAppeal('AAAA', 'image/jpeg', null)
     expect((postJsonAndPoll.mock.calls[0] as unknown as [string, { session: unknown }])[1].session).toBeNull()
+  })
+
+  // The Lambda reads the photo again, so a date or time the driver corrected
+  // on the notice screen reaches the letter only if it is sent.
+  it("sends the notice's date and time as the driver left them, with a record or without one", async () => {
+    for (const session of [record(), null]) {
+      await draftAppeal('AAAA', 'image/jpeg', session, { date: '2026-10-25', time: '14:10' })
+      expect(sentBody()).toMatchObject({ notice_date: '2026-10-25', notice_time: '14:10' })
+      expect(sentBody().session === null).toBe(session === null)
+    }
+  })
+
+  it('sends only the one that is filled in, and nothing else the notice screen holds', async () => {
+    const notice = { ticket_image_base64: 'AAAA', ticket_media_type: 'image/jpeg', session: null }
+    // The screen's own snapshot has more in it (the photo, the fields, the match).
+    const snapshot = { issuingState: 'VIC', selectedId: 'rec-appeal', noticePoint: { lat: -37.8, lng: 144.9 } }
+    await draftAppeal('AAAA', 'image/jpeg', null, { ...snapshot, date: '2026-10-25', time: '' })
+    expect(sentBody()).toEqual({ ...notice, notice_date: '2026-10-25' })
+    await draftAppeal('AAAA', 'image/jpeg', null, { ...snapshot, date: '', time: '14:10' })
+    expect(sentBody()).toEqual({ ...notice, notice_time: '14:10' })
+  })
+
+  it('without a date or a time the request has no new fields', async () => {
+    for (const when of [undefined, null, { date: '', time: '' }]) {
+      await draftAppeal('AAAA', 'image/jpeg', null, when)
+      expect(Object.keys(sentBody())).toEqual(['ticket_image_base64', 'ticket_media_type', 'session'])
+    }
   })
 })

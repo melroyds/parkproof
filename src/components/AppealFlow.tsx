@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AppealDraft, ParkingSession } from '../types'
 import type { CapturedNotice } from '../lib/notice-read'
-import { draftAppeal } from '../lib/claude'
+import { draftAppeal, type NoticeWhen } from '../lib/claude'
 import { resizeImageFile } from '../lib/image'
 import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import Icon from './Icon'
@@ -26,6 +26,12 @@ interface Props {
    * starts once per mount, even when StrictMode runs the effect twice.
    */
   initialNotice?: CapturedNotice | null
+  /**
+   * The notice's date and time as the driver left them on the notice
+   * screen. Every draft uses them, one from another photo after a failed
+   * draft included: it is still a photo of that notice.
+   */
+  noticeWhen?: NoticeWhen | null
   /** The back link's label key. Default: back to the record, or home without one. */
   backLabelKey?: string
 }
@@ -39,17 +45,21 @@ type Stage =
 type DraftOutcome = { ok: true; draft: AppealDraft; ticketPhoto: string } | { ok: false; message: string }
 
 /** Draft from a resized notice photo. Never throws: a failure comes back as its message. */
-async function draftFrom(notice: CapturedNotice, session: ParkingSession | null): Promise<DraftOutcome> {
+async function draftFrom(
+  notice: CapturedNotice,
+  session: ParkingSession | null,
+  noticeWhen: NoticeWhen | null,
+): Promise<DraftOutcome> {
   try {
     const base64 = notice.dataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
-    const draft = await draftAppeal(base64, notice.mediaType, session)
+    const draft = await draftAppeal(base64, notice.mediaType, session, noticeWhen)
     return { ok: true, draft, ticketPhoto: notice.dataUrl }
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : String(err) }
   }
 }
 
-export default function AppealFlow({ session, onBack, initialNotice = null, backLabelKey }: Props) {
+export default function AppealFlow({ session, onBack, initialNotice = null, noticeWhen = null, backLabelKey }: Props) {
   const { t, i18n } = useTranslation()
   // With a notice photo already in hand there is nothing to capture: the
   // first paint is the drafting screen.
@@ -79,7 +89,7 @@ export default function AppealFlow({ session, onBack, initialNotice = null, back
   const initialDraft = useRef<Promise<DraftOutcome> | null>(null)
   useEffect(() => {
     if (!initialNotice) return
-    if (!initialDraft.current) initialDraft.current = draftFrom(initialNotice, session)
+    if (!initialDraft.current) initialDraft.current = draftFrom(initialNotice, session, noticeWhen)
     let active = true
     void initialDraft.current.then((outcome) => {
       if (active) showOutcome(outcome)
@@ -100,7 +110,7 @@ export default function AppealFlow({ session, onBack, initialNotice = null, back
       setStage({ name: 'error', message: err instanceof Error ? err.message : String(err) })
       return
     }
-    showOutcome(await draftFrom(notice, session))
+    showOutcome(await draftFrom(notice, session, noticeWhen))
   }
 
   const handleCopy = async () => {

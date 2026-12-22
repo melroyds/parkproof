@@ -177,19 +177,38 @@ export function appealSessionBody(session: ParkingSession, now: number = Date.no
   }
 }
 
+/**
+ * The notice's date and time as the driver left them on the notice screen
+ * (NoticeSnapshot): 'YYYY-MM-DD' and 'HH:MM', or '' when unknown.
+ */
+export interface NoticeWhen {
+  date: string
+  time: string
+}
+
+/**
+ * Draft an appeal letter from a notice photo. The Lambda reads the photo
+ * again, so `noticeWhen` carries what the driver may have corrected on the
+ * notice screen: each value they left filled in goes along, and the letter
+ * uses it as the notice's own. An appeal that didn't come through that
+ * screen has none, and the letter's date and time come from the photo.
+ */
 export async function draftAppeal(
   ticketImageBase64: string,
   ticketMediaType: string,
   session: ParkingSession | null,
+  noticeWhen?: NoticeWhen | null,
 ): Promise<AppealDraft> {
   // session is null on the standalone entry — a user who got a ticket but never
   // logged a ParkProof park for the spot. The Lambda drafts from the notice
   // alone and is instructed not to fabricate evidence the user doesn't have.
-  const body = {
+  const body: Record<string, unknown> = {
     ticket_image_base64: ticketImageBase64,
     ticket_media_type: ticketMediaType,
     session: session ? appealSessionBody(session) : null,
   }
+  if (noticeWhen?.date) body.notice_date = noticeWhen.date
+  if (noticeWhen?.time) body.notice_time = noticeWhen.time
   return postJsonAndPoll<AppealDraft>('/draft-appeal', body)
 }
 

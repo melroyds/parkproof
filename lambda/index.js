@@ -273,6 +273,14 @@ About signatures, times and locations:
 - Never present a phone-clock time as a signed time. A part marked as not signed has no ParkProof signature at all.
 - If you say any part of the record existed before the time on the notice, base it on the server-clock signed time, never the phone-clock time. If the signed time is after the notice time, don't say the record shows the driver had left by then. When a signed time is more than 5 minutes after its phone-clock time, give both.
 
+About the sign's limit and what the driver did (every letter, with a record or without one):
+- Whether the driver kept to the limit is for the council to decide. However clear it looks to you, never say or suggest, in any field, whether they kept to it, left in time or committed the offence. The letter neither denies the offence nor admits it: it asks the council to check. That rules out "well within", "within the permitted time", "complied", "did not overstay", "I do not accept that I overstayed", "issued in error", "my record contradicts the notice" and anything similar. Your own view belongs only in evidence_strength.
+- Say nothing about what the driver knew, meant or tried to do, such as "I was mindful of the limit", "I made every effort" or "I am committed to following the rules": nobody has told you.
+- When the letter uses the record's times, give each one once, as the driver's own record, and give the limit once, only in the sign's own words. Then ask the council to review the notice against them and its own records, and to withdraw it if that review supports it. For example: The sign reads "2P 8am-6pm Mon-Fri". My record shows I logged the park at 9:43 am and tapped "I've left" at 11:20 am. The notice gives 11:50 am. I ask the council to review the notice against these times and its own records, and to withdraw it if that review supports it.
+- Don't work out when the limit ended, how long the car was parked or how much time was left, and leave out the time the sign reading said parking would end: that is the app's working, not the sign's words.
+- The record shows when the driver tapped, not when the car moved. Never write that it shows the car had gone, and never call it a departure time: write "the time I tapped I've left".
+- You may say whether a time in the record is before or after the time on the notice. Say only that, in notes as in the letter: not what it means for the appeal, whether the record contradicts the notice, or what the council may find. For example, in notes: The letter says you tapped "I've left" at 12:05 pm, which is after the 11:50 am on the notice.
+
 About the sign's condition:
 - The sign condition line is an AI reading of the driver's photo, made when the park was logged. Describe it as that, never as a finding that the sign was invalid, unenforceable or wrongly installed.
 - If it says part of the sign couldn't be read clearly, or that parts of the sign disagree, you may say so and ask the council to check the sign. Quote the notes as given. Don't add details the notes don't contain.
@@ -479,6 +487,98 @@ function appealSignConditionLines(session) {
   ]
 }
 
+// The notice's date and time as the driver left them on the notice screen
+// (build spec T8), where they can correct what the AI misread. They are
+// untrusted input for a prompt, so each is a real date ('YYYY-MM-DD', 1970
+// to 2100 as in src/lib/notice-match.ts) or time ('HH:MM'), or dropped. The
+// words the model gets are written here from the numbers, never the
+// client's own text.
+const APPEAL_NOTICE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const APPEAL_NOTICE_TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+
+/** '2026-10-25' as 'Sunday 25 October 2026', or null when it isn't a real date. */
+function appealNoticeDate(value) {
+  if (typeof value !== 'string' || !APPEAL_NOTICE_DATE_RE.test(value)) return null
+  if (value < '1970-01-01' || value > '2100-12-31') return null
+  if (noticeLocalDateTime(`${value}T00:00`) === null) return null // no such day, e.g. 31 February
+  const parts = new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).formatToParts(new Date(`${value}T00:00:00Z`))
+  const part = (type) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('weekday')} ${part('day')} ${part('month')} ${part('year')}`
+}
+
+/** '14:10' as '2:10 pm', or null when it isn't a time of day. */
+function appealNoticeTime(value) {
+  if (typeof value !== 'string' || !APPEAL_NOTICE_TIME_RE.test(value)) return null
+  const [hour, minute] = value.split(':')
+  return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? 'am' : 'pm'}`
+}
+
+/**
+ * The notice's date and time for the drafter, from a request's
+ * `notice_date` and `notice_time`, or null when it has neither. The model
+ * reads the photo too, so this says whose reading counts, that a
+ * difference is the model's own misreading and never an error on the
+ * notice, and that the photo's date isn't to come back as an issue date
+ * (a real draft did that). Pure; exported for tests.
+ */
+export function buildAppealNoticeWhenText(body) {
+  const date = appealNoticeDate(body.notice_date)
+  const time = appealNoticeTime(body.notice_time)
+  if (date === null && time === null) return null
+  const what = date === null ? 'time' : time === null ? 'date' : 'date and time'
+  return [
+    `The driver's reading of the ${what} of the alleged offence, as printed on the notice in the photo:`,
+    date === null ? '' : `- Date: ${date}`,
+    time === null ? '' : `- Time: ${time}`,
+    [
+      `Use ${what === 'date and time' ? 'these' : 'this'} wherever you give the ${what} of the alleged offence (ticket_summary, appeal_subject, appeal_letter, notes) and in anything you compare with the notice.`,
+      date === null ? '' : "Give no other date for the notice: don't say when it was dated or issued.",
+      `If the photo looks different to you, you have misread it: leave out what you read and don't mention the difference. It is not an error on the notice, so never say or suggest that anything about the notice's ${what} is wrong, unclear or inconsistent. Read everything else on the notice from the photo.`,
+    ].filter(Boolean).join(' '),
+  ].filter(Boolean).join('\n')
+}
+
+const SUMMARY_DAY = '\\d{1,2}(?:st|nd|rd|th)?'
+const SUMMARY_MONTH =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b'
+// '14 November 2026', '14th of Nov', 'November 14' or '14/11/2026'.
+const SUMMARY_DATE_RE = new RegExp(
+  `\\b${SUMMARY_DAY}(?: of)? ${SUMMARY_MONTH}(?:,? \\d{4}\\b)?|\\b${SUMMARY_MONTH} ${SUMMARY_DAY}\\b|\\b\\d{1,4}([/.-])\\d{1,2}\\1\\d{2,4}\\b`,
+  'gi',
+)
+// '3:33 PM', '3.33pm' or '15:33', and never a price such as '$99.00'.
+const SUMMARY_TIME_RE = /\b\d{1,2}(?:[:.]\d{2} ?[ap]\.?m|:\d{2})\b/gi
+
+/**
+ * `ticket_summary`, the line the app shows above the letter, once the
+ * driver gave the notice's date or time. The model writes it from the
+ * photo, and two of six real drafts put the date the driver had corrected
+ * back in it, whatever the prompt said. So the line is passed on only when
+ * every date and time in it is the driver's. Otherwise this writes a short
+ * one with theirs. Pure; exported for tests.
+ */
+export function appealSummary(summary, body) {
+  const date = appealNoticeDate(body.notice_date)
+  const time = appealNoticeTime(body.notice_time)
+  // The ways the model writes them. One the driver didn't give has none, and isn't checked.
+  const dates = []
+  if (date !== null) {
+    const [, day, month, year] = date.toLowerCase().split(' ')
+    for (const name of [month, month.slice(0, 3)]) dates.push(`${day} ${name} ${year}`, `${day} ${name}`)
+  }
+  const times = time === null ? [] : [time, time.replace(' ', ''), body.notice_time]
+  const hasOther = (re, theirs) =>
+    theirs.length > 0 && (summary.match(re) ?? []).some((found) => !theirs.includes(found.toLowerCase()))
+  if (!hasOther(SUMMARY_DATE_RE, dates) && !hasOther(SUMMARY_TIME_RE, times)) return summary
+  return `Infringement notice, alleged offence${date === null ? '' : ` on ${date}`}${time === null ? '' : ` at ${time}`}.`
+}
+
 function formatObservationsForAppeal(groups) {
   if (!Array.isArray(groups) || groups.length === 0) return '(none recorded)'
   return groups
@@ -519,6 +619,11 @@ export async function handleDraftAppeal(event) {
     ? buildAppealEvidenceText(session)
     : 'No saved ParkProof parking record is linked to this appeal. The user did not log a park for this spot in the app, so there is NO contemporaneous sign reading, GPS, address, or timestamp evidence on file.'
 
+  // Last in the request, after the evidence. '' for an appeal that didn't
+  // come through the notice screen: the date and time come from the photo.
+  const noticeWhen = buildAppealNoticeWhenText(body)
+  const noticeWhenText = noticeWhen === null ? '' : `\n\n${noticeWhen}`
+
   const client = new Anthropic({ apiKey })
   const t1 = Date.now()
   console.log(
@@ -547,8 +652,8 @@ export async function handleDraftAppeal(event) {
           {
             type: 'text',
             text: hasSession
-              ? `Please read the infringement notice in the attached photo and draft a concise appeal letter (target 250-400 words for the letter body) using the following parking-record evidence:\n\n${evidenceText}`
-              : `Please read the infringement notice in the attached photo and draft a concise appeal letter (target 250-400 words for the letter body). There is NO saved parking-record evidence for this appeal. Draft from the infringement notice alone. Do NOT invent or assert evidence the user does not have: make no claims about saved photos, GPS coordinates, timestamps, or a recorded sign reading. Focus on procedural grounds, any inconsistencies or errors visible on the notice itself, and a courteous request for review or leniency. Set evidence_strength honestly (likely "weak" without saved evidence). Context:\n\n${evidenceText}`,
+              ? `Please read the infringement notice in the attached photo and draft a concise appeal letter (target 250-400 words for the letter body) using the following parking-record evidence:\n\n${evidenceText}${noticeWhenText}`
+              : `Please read the infringement notice in the attached photo and draft a concise appeal letter (target 250-400 words for the letter body). There is NO saved parking-record evidence for this appeal. Draft from the infringement notice alone. Do NOT invent or assert evidence the user does not have: make no claims about saved photos, GPS coordinates, timestamps, or a recorded sign reading. Focus on procedural grounds, any inconsistencies or errors visible on the notice itself, and a courteous request for review or leniency. Set evidence_strength honestly (likely "weak" without saved evidence). Context:\n\n${evidenceText}${noticeWhenText}`,
           },
         ],
       },
@@ -572,7 +677,9 @@ export async function handleDraftAppeal(event) {
   }
 
   try {
-    return JSON.parse(textBlock.text)
+    const draft = JSON.parse(textBlock.text)
+    draft.ticket_summary = appealSummary(draft.ticket_summary, body)
+    return draft
   } catch (parseErr) {
     // Do NOT log the raw model text — for the appeal flow it embeds the user's
     // address, GPS, and infringement details. Length + reason is enough.

@@ -2,7 +2,8 @@
 //
 // AppealFlow from the notice lookup (build spec T8 item 5): with an
 // `initialNotice` the flow skips capture and drafts from that photo at
-// once, exactly once even under StrictMode's double effects; the review
+// once, exactly once even under StrictMode's double effects; it passes on
+// the notice's date and time as the driver left them there; the review
 // never shows the model's "Strong evidence" style verdict; and the back
 // link can be relabelled for the screen the driver came from.
 import { StrictMode } from 'react'
@@ -13,16 +14,20 @@ import type { AppealDraft, ParkingSession } from '../types'
 import AppealFlow from './AppealFlow'
 
 const mocks = vi.hoisted(() => ({
-  draftAppeal: vi.fn<(base64: string, mediaType: string, session: unknown) => Promise<AppealDraft>>(),
+  draftAppeal: vi.fn<(base64: string, mediaType: string, session: unknown, noticeWhen?: unknown) => Promise<AppealDraft>>(),
+  resizeImageFile: vi.fn(async () => ({ dataUrl: 'data:image/jpeg;base64,U0VDT05E', mediaType: 'image/jpeg' })),
 }))
 vi.mock('../lib/claude', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/claude')>()),
   draftAppeal: mocks.draftAppeal,
 }))
+vi.mock('../lib/image', () => ({ resizeImageFile: mocks.resizeImageFile }))
 vi.mock('../lib/pdf', () => ({ materializeRemotePhotos: async (s: ParkingSession) => s, downloadAppealPdf: () => {} }))
 vi.mock('../lib/pdf-fonts', () => ({ prefetchPdfFont: async () => {} }))
 
 const NOTICE = { dataUrl: 'data:image/png;base64,Tk9USUNF', mediaType: 'image/png' }
+/** The notice's date and time as the driver left them on the notice screen. */
+const WHEN = { date: '2026-10-25', time: '14:10' }
 
 function draft(strength: AppealDraft['evidence_strength']): AppealDraft {
   return {
@@ -74,7 +79,7 @@ describe('AppealFlow with an initial notice', () => {
     expect(screen.getByText(i18n.t('appeal.draftingHeader'))).toBeTruthy()
     expect(screen.queryByText(i18n.t('scanner.takePhoto'))).toBeNull()
     expect(mocks.draftAppeal).toHaveBeenCalledTimes(1)
-    expect(mocks.draftAppeal).toHaveBeenCalledWith('Tk9USUNF', 'image/png', SESSION)
+    expect(mocks.draftAppeal).toHaveBeenCalledWith('Tk9USUNF', 'image/png', SESSION, null)
     await act(async () => pending.resolve(draft('moderate')))
     expect(screen.getByText(i18n.t('appeal.reviewHeader'))).toBeTruthy()
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Dear Sir or Madam, ...')
@@ -89,7 +94,7 @@ describe('AppealFlow with an initial notice', () => {
       </StrictMode>,
     )
     expect(mocks.draftAppeal).toHaveBeenCalledTimes(1)
-    expect(mocks.draftAppeal).toHaveBeenCalledWith('Tk9USUNF', 'image/png', null)
+    expect(mocks.draftAppeal).toHaveBeenCalledWith('Tk9USUNF', 'image/png', null, null)
     await act(async () => pending.resolve(draft('weak')))
     expect(screen.getByText(i18n.t('appeal.reviewHeader'))).toBeTruthy()
     expect(mocks.draftAppeal).toHaveBeenCalledTimes(1)
@@ -117,6 +122,32 @@ describe('AppealFlow with an initial notice', () => {
     await screen.findByText(i18n.t('appeal.reviewHeader'))
     rerender(<AppealFlow session={SESSION} initialNotice={{ ...NOTICE, dataUrl: 'data:image/png;base64,T1RIRVI=' }} onBack={() => {}} />)
     expect(mocks.draftAppeal).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a record', SESSION],
+    ['no record', null],
+  ])("drafts with the notice's date and time as the driver left them (%s)", async (_name, session) => {
+    mocks.draftAppeal.mockResolvedValue(draft('weak'))
+    render(<AppealFlow session={session} initialNotice={NOTICE} noticeWhen={WHEN} onBack={() => {}} />)
+    await screen.findByText(i18n.t('appeal.reviewHeader'))
+    expect(mocks.draftAppeal.mock.calls).toEqual([['Tk9USUNF', 'image/png', session, WHEN]])
+  })
+
+  // The error screen's only way on is another photo of the notice: the
+  // driver's correction has to outlive the failed draft.
+  it('another photo after a failed draft keeps the date and time', async () => {
+    mocks.draftAppeal.mockRejectedValueOnce(new Error('ParkProof is busy right now.')).mockResolvedValue(draft('weak'))
+    const { container } = render(<AppealFlow session={SESSION} initialNotice={NOTICE} noticeWhen={WHEN} onBack={() => {}} />)
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('appeal.tryDifferentPhoto') }))
+    const camera = container.querySelector('input[type="file"][capture]') as HTMLInputElement
+    fireEvent.change(camera, { target: { files: [new File(['notice'], 'notice.jpg', { type: 'image/jpeg' })] } })
+    await screen.findByText(i18n.t('appeal.reviewHeader'))
+    expect(mocks.draftAppeal.mock.calls).toEqual([
+      ['Tk9USUNF', 'image/png', SESSION, WHEN],
+      ['U0VDT05E', 'image/jpeg', SESSION, WHEN],
+    ])
   })
 })
 
