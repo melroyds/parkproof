@@ -1554,10 +1554,10 @@ export function drawAppendixSafely(
  * as base64, saved as linkN-payload.b64) and its signature (linkN-sig.b64),
  * then the openssl steps for link 0, the "repeat for each link" line, the
  * photo step (re-hash an original photo from the evidence file, T2), the
- * chain step and the Windows alternative (certutil) (`openssl dgst -sha256 link0-payload.txt`
- * prints the hex that must equal `parent_payload_sha256` in link 1; the
- * spec's `sha256sum` prints the same value but isn't on Windows or macOS). Starts on a new page; draws nothing
- * when the record has no signed link.
+ * chain step (`openssl dgst -sha256 link0-payload.txt` prints the hex that
+ * must equal `parent_payload_sha256` in link 1; the spec's `sha256sum` prints
+ * the same value but isn't on Windows or macOS) and the Windows commands.
+ * Starts on a new page; draws nothing when the record has no signed link.
  */
 export function drawSignatureAppendix(
   doc: jsPDF,
@@ -1670,7 +1670,8 @@ export function drawSignatureAppendix(
 
   // Verification instructions. The shell commands are left verbatim (they
   // must be typed exactly as shown) and drawn in courier; the steps around
-  // them are translated and drawn in the locale's font, wrapped.
+  // them are translated and drawn in the locale's font, wrapped. base64 gets
+  // its file through "<", because macOS's base64 stops at a file name.
   const zero = appendixFileNames(links[0].name)
   const step = (text: string) => {
     doc.setTextColor(40)
@@ -1684,15 +1685,16 @@ export function drawSignatureAppendix(
   doc.setTextColor(15, 23, 42)
   y = drawWrapped(doc, t('pdf.signature.verifyHeader'), y, { font, style: 'bold', size: 10, lineHeight: 14 })
   step(t('pdf.signature.verifyStep1'))
-  command(`   base64 -d ${zero.payloadB64} > ${zero.payloadTxt}`)
+  command(`   base64 -d < ${zero.payloadB64} > ${zero.payloadTxt}`)
   step(t('pdf.signature.verifyStep2'))
   step(t('pdf.signature.verifyStep3'))
   command('   curl -O https://www.parkproof.com.au/parkproof-public-key.pem')
   step(t('pdf.signature.verifyStep4'))
-  command(`   base64 -d ${zero.sigB64} > ${zero.sigBin}`)
+  command(`   base64 -d < ${zero.sigB64} > ${zero.sigBin}`)
   step(t('pdf.signature.verifyStep5'))
-  command('   openssl dgst -sha256 -verify parkproof-public-key.pem \\')
-  command(`     -signature ${zero.sigBin} ${zero.payloadTxt}`)
+  // One line, with room to spare on the page: PowerShell doesn't join a line ending in a backslash to the next.
+  const checkSignature = `   openssl dgst -sha256 -verify parkproof-public-key.pem -signature ${zero.sigBin} ${zero.payloadTxt}`
+  command(checkSignature)
   step(t('pdf.signature.verifyStep6'))
   if (links.length > 1) step(t('pdf.signature.verifyRepeat'))
   // Step 7, the photo re-hash check: the openssl check alone does NOT show
@@ -1700,7 +1702,7 @@ export function drawSignatureAppendix(
   // record's evidence file (T2), one bytes_base64 value per photo.
   y += 2
   step(t('pdf.signature.verifyStep7'))
-  command(`   base64 -d ${PHOTO_FILES.b64} > ${PHOTO_FILES.jpg}`)
+  command(`   base64 -d < ${PHOTO_FILES.b64} > ${PHOTO_FILES.jpg}`)
   command(`   openssl dgst -sha256 ${PHOTO_FILES.jpg}`)
   step(t('pdf.signature.verifyPhotoMatch'))
 
@@ -1726,14 +1728,24 @@ export function drawSignatureAppendix(
     }
   }
 
-  // Windows: cmd and PowerShell have no base64 -d (fix list, Tier 3).
-  // certutil, built into Windows, decodes base64 and hashes files.
+  // Windows: the /verify/ page's own PowerShell commands, in the order of the
+  // steps above (1, 3, 4 and 5, then 7 for a photo). The page's generator,
+  // scripts/_build_verify_pages.py, says why each is the way it is: change
+  // them there too. The paragraph above them has to do without the page: the
+  // reader may have only the PDF. Room for the whole section (up to 215 pt,
+  // in Greek), so the commands can be copied in one go.
   y += 2
-  y = ensureSpace(doc, y, 60)
+  y = ensureSpace(doc, y, 230)
   step(t('pdf.signature.verifyWindows'))
-  command(`   certutil -decode ${zero.payloadB64} ${zero.payloadTxt}`)
-  command(`   certutil -decode ${zero.sigB64} ${zero.sigBin}`)
-  command(`   certutil -decode ${PHOTO_FILES.b64} ${PHOTO_FILES.jpg}`)
+  command(`   certutil -f -decode ${zero.payloadB64} ${zero.payloadTxt}`)
+  command('   curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem')
+  command(`   certutil -f -decode ${zero.sigB64} ${zero.sigBin}`)
+  command('   $git = "C:\\Program Files\\Git"')
+  command('   if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\\Programs\\Git" }')
+  command('   Set-Alias openssl "$git\\usr\\bin\\openssl.exe"')
+  command(checkSignature)
+  y += 8
+  command(`   certutil -f -decode ${PHOTO_FILES.b64} ${PHOTO_FILES.jpg}`)
   command(`   certutil -hashfile ${PHOTO_FILES.jpg} SHA256`)
 }
 
