@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
 import { getWorkday, isActiveRecord } from '../lib/storage'
+import { WORKDAY_STATUS_ID } from '../lib/focus-targets'
 import { formatInZone } from '../lib/time-format'
 import { sessionTimezone } from '../lib/timezone'
 import { useLiveRecords, useRecordsVersion } from '../lib/use-records-version'
@@ -52,7 +53,14 @@ export default function WorkdayView({ workdayId, onBack, backLabelKey, onOpenSto
       <BackButton onClick={onBack}>{t(backLabelKey)}</BackButton>
 
       <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('workday.view.title')}</h2>
-      <div className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
+      {/* Where focus goes after End workday, which removes its button:
+          these lines then say when the workday ended. */}
+      <div
+        id={WORKDAY_STATUS_ID}
+        tabIndex={-1}
+        className="text-sm mb-6 leading-relaxed outline-none"
+        style={{ color: '#A9CFBE' }}
+      >
         {startedAt && <p>{t('workday.view.started', { time: formatInZone(startedAt, zone) })}</p>}
         {workday?.ended_at ? (
           <p>{t('workday.view.ended', { time: formatInZone(workday.ended_at, zone) })}</p>

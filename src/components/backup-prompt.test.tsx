@@ -115,6 +115,24 @@ describe('BackupPrompt', () => {
     expect(backupPromptShown()).toBe(true)
   })
 
+  it('closing it when what had focus as it opened has gone (a record ended in another tab took it) gives focus to returnFocus', () => {
+    saveSession(record())
+    const opener = document.createElement('button')
+    const fallback = document.createElement('button')
+    document.body.append(opener, fallback)
+    opener.focus()
+    render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} returnFocus={() => fallback} />)
+    act(() => {
+      setArrivalSignature('rec-backup', LINK0)
+    })
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    opener.remove()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(fallback)
+    fallback.remove()
+  })
+
   it('[R2-A58] a tap outside straight after it opened (meant for the screen below) closes it without counting it as shown', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
     saveSession(record({ signature: LINK0 }))
