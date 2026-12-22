@@ -55,6 +55,7 @@ describe("the words around the PDF's Windows commands", () => {
     expect(script.windowsTextProblems(old)).toEqual([
       "doesn't say .txt",
       "doesn't say All files",
+      "doesn't say how to open PowerShell in the folder (type powershell)",
       "doesn't name steps 1, 3, 4, 5 and 7",
       "doesn't give the page's address, with its last slash, before a space",
       'sends the reader to Git Bash or cmd',

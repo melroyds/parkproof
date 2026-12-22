@@ -1,18 +1,21 @@
 // @vitest-environment node
 //
-// The /verify page's commands, run for real, in the order a reader runs
-// them: the Windows ones in Windows PowerShell 5.1 and in PowerShell 7, the
-// others in bash. src/lib/verify-pages.test.ts checks what the 9 pages say
-// and that all 9 have the same commands, so this follows the English one.
+// The /verify page's commands, and the ones the PDF's signature appendix
+// prints, run for real, in the order a reader runs them: the Windows ones in
+// Windows PowerShell 5.1 and in PowerShell 7, the others in bash.
+// src/lib/verify-pages.test.ts checks what the 9 pages say and that all 9 have
+// the same commands, so this follows the English one. The PDF's commands are
+// in its code, so they are the same in every language too.
 //
 // Everything is made here: a throwaway P-256 key, a payload signed with it,
-// the two base64 blocks wrapped as the PDF prints them, and an evidence file
-// from the app's own builder. The key's address is swapped for a file:// one,
-// so nothing here touches the live site, the real key or a real record.
+// the appendix and an evidence file from the app's own code. The key's address
+// is swapped for a file:// one, so nothing here touches the live site, the
+// real key or a real record.
 //
 // What is checked:
 // - The PDF's blocks and the evidence file both lead to "Verified OK", and to
 //   "Verification failure" after one character of the payload is changed.
+// - So do the PDF's own commands, for a reader who has only the PDF.
 // - PowerShell is an ordinary window: none of Git's folders is on its PATH
 //   (the runner stops if it finds openssl by itself), so openssl works only
 //   if the page says where it is. That is the fault this file was written for,
@@ -31,8 +34,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { jsPDF } from 'jspdf'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildEvidenceFile } from '../src/lib/evidence-bundle.ts'
+import { drawSignatureAppendix } from '../src/lib/pdf.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PAGE = readFileSync(
@@ -78,13 +83,44 @@ const PAYLOAD = JSON.stringify({
   signed_at: '2026-11-08T01:00:04.000Z',
 })
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
-/** DER, as KMS signs. */
-const SIGNATURE = sign('sha256', Buffer.from(PAYLOAD), privateKey)
+const SIGNATURE = {
+  schema: 'parkproof-evidence-v2',
+  signed_at: '2026-11-08T01:00:04.000Z',
+  algorithm: 'ECDSA_SHA_256',
+  key_alias: 'test-local',
+  canonical_payload: PAYLOAD,
+  // DER, as KMS signs.
+  signature_base64: sign('sha256', Buffer.from(PAYLOAD), privateKey).toString('base64'),
+}
 
-/** A base64 block copied out of the PDF, which wraps it, and saved in a text file (Notepad ends lines with CRLF). */
-const copiedBlock = (bytes) => {
+/** The lines the English PDF's signature appendix prints, from the top. */
+const APPENDIX = (() => {
+  const en = JSON.parse(readFileSync(join(ROOT, 'src', 'locales', 'en.json'), 'utf8'))
+  const t = (key, values = {}) =>
+    String(key.split('.').reduce((node, part) => node[part], en)).replace(/\{\{(\w+)\}\}/g, (_, name) => values[name])
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+  const lines = []
+  const draw = doc.text.bind(doc)
+  doc.text = (text, ...where) => {
+    lines.push(...[text].flat())
+    return draw(text, ...where)
+  }
+  drawSignatureAppendix(doc, { id: 'rec-1', signature: SIGNATURE }, t, 'helvetica', 'Australia/Melbourne')
+  return lines
+})()
+/** Its commands, which it prints indented: the ones under steps 1 to 7, then the ones for Windows. */
+const [pdfSteps, pdfWindowsSteps] = (() => {
+  const windows = APPENDIX.findIndex((line) => line.startsWith('On Windows, '))
+  if (windows === -1) throw new Error('The PDF has no Windows steps')
+  const commands = (lines) => lines.filter((line) => line.startsWith('   ')).join('\n')
+  return [commands(APPENDIX.slice(0, windows)), commands(APPENDIX.slice(windows))]
+})()
+
+/** The base64 block the PDF says to save as `file`, copied out of it line by line and saved (Notepad ends lines with CRLF). */
+function copiedBlock(file) {
+  const block = APPENDIX.slice(APPENDIX.findIndex((line) => line.includes(`Save it as ${file}`)) + 1)
   const newline = WINDOWS ? '\r\n' : '\n'
-  return bytes.toString('base64').match(/.{1,118}/g).join(newline) + newline
+  return block.slice(0, block.findIndex((line) => !/^[A-Za-z0-9+/]+=*$/.test(line))).join(newline) + newline
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'pp-verify-'))
@@ -93,15 +129,7 @@ let evidenceFile = ''
 beforeAll(async () => {
   mkdirSync(join(scratch, 'site'))
   writeFileSync(join(scratch, 'site', 'parkproof-public-key.pem'), publicKey.export({ type: 'spki', format: 'pem' }))
-  const signature = {
-    schema: 'parkproof-evidence-v2',
-    signed_at: '2026-11-08T01:00:04.000Z',
-    algorithm: 'ECDSA_SHA_256',
-    key_alias: 'test-local',
-    canonical_payload: PAYLOAD,
-    signature_base64: SIGNATURE.toString('base64'),
-  }
-  const record = { id: 'rec-1', arrived_at: '2026-11-08T01:00:00.000Z', rules: '2P', observations: [], signature }
+  const record = { id: 'rec-1', arrived_at: '2026-11-08T01:00:00.000Z', rules: '2P', observations: [], signature: SIGNATURE }
   const photoBytes = new Map([[sha256(PHOTO), { bytes: new Uint8Array(PHOTO), type: 'image/jpeg' }]])
   evidenceFile = JSON.stringify(await buildEvidenceFile(record, { photoBytes, includePermit: false, now: 0 }))
 })
@@ -114,7 +142,9 @@ function folder(files) {
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content)
   return dir
 }
-const pdfBlocks = () => ({ 'link0-payload.b64': copiedBlock(Buffer.from(PAYLOAD)), 'link0-sig.b64': copiedBlock(SIGNATURE) })
+const pdfBlocks = () => ({ 'link0-payload.b64': copiedBlock('link0-payload.b64'), 'link0-sig.b64': copiedBlock('link0-sig.b64') })
+/** A photo's bytes_base64, copied out of the evidence file and saved, as the PDF's step 7 says. */
+const copiedPhoto = () => ({ 'photo1.b64': PHOTO.toString('base64') + (WINDOWS ? '\r\n' : '\n') })
 
 /** Change one character of the decoded payload, as the test plan's tamper check does. */
 function changeOneCharacter(dir) {
@@ -184,28 +214,43 @@ const MAC_BASE64 = `base64() {
 `
 const bash = (dir, lines) => type(BASH, ['-s'], MAC_BASE64 + lines, { cwd: dir, env: process.env })
 
-// ─── The page, followed ─────────────────────────────────────────────────────
+// ─── The page and the PDF, followed ─────────────────────────────────────────
+
+/**
+ * Follows `steps` in PowerShell with a block copied wrong, then again with it
+ * copied right, then runs `openssl` (the lines from the first that says where
+ * openssl is) in a new window on a changed payload. Gives back what the second
+ * try printed.
+ */
+async function followInPowershell(exe, files, steps, openssl) {
+  const wrong = files['link0-payload.b64'].replace(/^.{20}/, (start) => start.toLowerCase())
+  const dir = folder({ ...files, 'link0-payload.b64': wrong })
+  const first = await powershell(exe, dir, steps)
+  expect(first).toContain('Verification failure')
+  expect(first).not.toContain('Verified OK')
+
+  // "Copy the base64 blocks again in full and retry": the first try's files are still there.
+  writeFileSync(join(dir, 'link0-payload.b64'), files['link0-payload.b64'])
+  const retry = await powershell(exe, dir, steps)
+  expect(retry).toContain('Verified OK')
+
+  changeOneCharacter(dir)
+  const changed = await powershell(exe, dir, openssl)
+  expect(changed).toContain('Verification failure')
+  expect(changed).not.toContain('Verified OK')
+  return retry
+}
 
 describe.each(POWERSHELLS)('the Windows commands in %s', (_name, exe) => {
-  it.concurrent('the PDF: a block copied wrong fails, the retry passes, and a changed character fails', async () => {
-    const files = pdfBlocks()
-    const wrong = files['link0-payload.b64'].replace(/^.{20}/, (start) => start.toLowerCase())
-    const dir = folder({ ...files, 'link0-payload.b64': wrong })
-    const first = await powershell(exe, dir, windowsSteps)
-    expect(first).toContain('Verification failure')
-    expect(first).not.toContain('Verified OK')
+  it.concurrent('the page, with the PDF: a block copied wrong fails, the retry passes, and a changed character fails', async () => {
+    const printed = await followInPowershell(exe, pdfBlocks(), `${windowsSteps}\n${chainStep}`, fromStep(4, windowsSteps))
+    expect(printed).toContain(`= ${sha256(PAYLOAD)}`)
+  }, TIMEOUT)
 
-    // "Copy the base64 blocks again in full and retry": the first try's files are still there.
-    writeFileSync(join(dir, 'link0-payload.b64'), files['link0-payload.b64'])
-    const retry = await powershell(exe, dir, `${windowsSteps}\n${chainStep}`)
-    expect(retry).toContain('Verified OK')
-    expect(retry).toContain(`= ${sha256(PAYLOAD)}`)
-
-    // Step 4 on its own, in a new window.
-    changeOneCharacter(dir)
-    const changed = await powershell(exe, dir, fromStep(4, windowsSteps))
-    expect(changed).toContain('Verification failure')
-    expect(changed).not.toContain('Verified OK')
+  it.concurrent("the PDF's own commands do the same without the page, and print the photo's SHA-256", async () => {
+    const openssl = pdfWindowsSteps.slice(pdfWindowsSteps.indexOf('$git = '))
+    const printed = await followInPowershell(exe, { ...pdfBlocks(), ...copiedPhoto() }, pdfWindowsSteps, openssl)
+    expect(printed.replace(/ /g, '')).toContain(sha256(PHOTO))
   }, TIMEOUT)
 
   it.concurrent('the evidence file: "In PowerShell", then steps 3 and 4 under "On Windows" and step 5', async () => {
@@ -235,9 +280,17 @@ describe.each(POWERSHELLS)('the Windows commands in %s', (_name, exe) => {
 })
 
 describe.skipIf(!BASH)("the macOS and Linux commands in bash, with macOS's rule for base64", () => {
-  it.concurrent('the PDF: Verified OK, the chain value, and a changed character fails', async () => {
-    const files = Object.fromEntries(Object.entries(pdfBlocks()).map(([name, text]) => [name, text.replace(/\r\n/g, '\n')]))
-    const dir = folder(files)
+  /** Saved on a Mac or on Linux, where lines end in LF. */
+  const withLf = (files) => Object.fromEntries(Object.entries(files).map(([name, text]) => [name, text.replace(/\r\n/g, '\n')]))
+
+  it.concurrent("the PDF's own commands: Verified OK, and the photo's SHA-256", async () => {
+    const printed = await bash(folder(withLf({ ...pdfBlocks(), ...copiedPhoto() })), pdfSteps)
+    expect(printed).toContain('Verified OK')
+    expect(printed).toContain(`= ${sha256(PHOTO)}`)
+  }, TIMEOUT)
+
+  it.concurrent('the page, with the PDF: Verified OK, the chain value, and a changed character fails', async () => {
+    const dir = folder(withLf(pdfBlocks()))
     const printed = await bash(dir, `${unixSteps}\n${chainStep}`)
     expect(printed).toContain('Verified OK')
     expect(printed).toContain(`= ${sha256(PAYLOAD)}`)

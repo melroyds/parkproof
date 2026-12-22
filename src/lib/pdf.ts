@@ -1731,10 +1731,11 @@ export function drawSignatureAppendix(
   // Windows: the /verify/ page's own PowerShell commands, in the order of the
   // steps above (1, 3, 4 and 5, then 7 for a photo). The page's generator,
   // scripts/_build_verify_pages.py, says why each is the way it is: change
-  // them there too. Room for the whole section (up to 204 pt, in Indonesian
-  // and Greek), so the commands can be copied in one go.
+  // them there too. The paragraph above them has to do without the page: the
+  // reader may have only the PDF. Room for the whole section (up to 215 pt,
+  // in Greek), so the commands can be copied in one go.
   y += 2
-  y = ensureSpace(doc, y, 220)
+  y = ensureSpace(doc, y, 230)
   step(t('pdf.signature.verifyWindows'))
   command(`   certutil -f -decode ${zero.payloadB64} ${zero.payloadTxt}`)
   command('   curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem')
