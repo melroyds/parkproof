@@ -248,6 +248,27 @@ describe('focus ring', () => {
   })
 })
 
+// A button that goes off because it was tapped keeps focus with
+// aria-disabled (see ui/Button.tsx), which Tailwind's disabled: styles don't
+// cover.
+describe('a button that is off', () => {
+  it('looks it with aria-disabled as well as with disabled', () => {
+    const button = read('components/ui/Button.tsx')
+    const looks = (variant: string) =>
+      [...button.matchAll(new RegExp(`(?<=[ '])${variant}:([\\w/-]+)`, 'g'))].map((m) => m[1])
+    expect(looks('disabled').length).toBeGreaterThan(0)
+    expect(looks('aria-disabled')).toEqual(looks('disabled'))
+
+    const looksOn: string[] = []
+    for (const [file, src] of componentSources()) {
+      for (const { line, attrs } of openingTags(src, 'button')) {
+        if (attrs.includes('aria-disabled=') && !attrs.includes('aria-disabled:')) looksOn.push(`${file}:${line}`)
+      }
+    }
+    expect(looksOn).toEqual([])
+  })
+})
+
 describe('install offer at startup', () => {
   // The browser can fire beforeinstallprompt before Home is on screen (a
   // reminder tap opens a record first, a scan is in progress), and an event

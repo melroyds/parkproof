@@ -23,6 +23,10 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
  * Layout extras (w-full, flex-1, gap, margins) come through className.
  * The focus ring is the global :focus-visible rule in index.css.
  *
+ * Off: `disabled`. But a button that goes off because it was tapped (while
+ * it works, or once it has) takes `aria-disabled` and ignores further taps:
+ * it looks the same, and a browser takes focus off a disabled button.
+ *
  * Genuinely bespoke buttons (the Apple/Google federation buttons, etc.)
  * stay inline by design: not everything is a primitive.
  */
@@ -38,13 +42,13 @@ const SIZE: Record<Size, string> = {
 
 const VARIANT: Record<Variant, string> = {
   primary:
-    'bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 text-white font-semibold gf-btn',
+    'bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 aria-disabled:bg-brand-300 text-white font-semibold gf-btn',
   secondary:
-    'bg-brand-50 hover:bg-brand-100 active:bg-brand-200 disabled:opacity-60 text-brand-700 font-semibold',
+    'bg-brand-50 hover:bg-brand-100 active:bg-brand-200 disabled:opacity-60 aria-disabled:opacity-60 text-brand-700 font-semibold',
   outline:
-    'bg-white border border-paper-300 hover:border-brand-500 hover:text-brand-700 disabled:opacity-60 text-ink-900 font-medium',
+    'bg-white border border-paper-300 hover:border-brand-500 hover:text-brand-700 disabled:opacity-60 aria-disabled:opacity-60 text-ink-900 font-medium',
   danger:
-    'bg-transparent border border-danger-300/40 hover:bg-danger-300/10 hover:border-danger-300 active:bg-danger-300/15 disabled:opacity-60 text-danger-300 font-semibold min-h-[44px]',
+    'bg-transparent border border-danger-300/40 hover:bg-danger-300/10 hover:border-danger-300 active:bg-danger-300/15 disabled:opacity-60 aria-disabled:opacity-60 text-danger-300 font-semibold min-h-[44px]',
 }
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {

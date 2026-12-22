@@ -90,8 +90,9 @@ function RemindMeButton({
   disabled: boolean
 }) {
   const { t } = useTranslation()
+  // aria-disabled while it works, so it keeps focus. The callers ignore a tap then.
   return (
-    <Button size="lg" className="w-full gap-2" onClick={onClick} disabled={busy || disabled}>
+    <Button size="lg" className="w-full gap-2" onClick={onClick} disabled={disabled} aria-disabled={busy}>
       <Icon name="bell" className="w-5 h-5" />
       {busy ? t('reminders.remindMe.busy') : t('reminders.remindMe.cta')}
     </Button>
@@ -122,11 +123,13 @@ function CalendarCard({
           <p className="text-xs text-ink-600 mt-1 leading-relaxed">{copy}</p>
         </div>
       </div>
+      {/* aria-disabled once downloaded, so it keeps focus and its new words are heard. */}
       <Button
         variant="secondary"
         size="sm"
-        onClick={onDownload}
-        disabled={state === 'downloaded' || count === 0}
+        onClick={state === 'downloaded' ? undefined : onDownload}
+        disabled={count === 0}
+        aria-disabled={state === 'downloaded'}
         className="w-full min-h-[44px]"
       >
         {state === 'downloaded'

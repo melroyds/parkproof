@@ -30,6 +30,7 @@ import { discardUnreferencedPhotos } from '../lib/record-photos'
 import { DRIVER_NAME_MAX, defaultDriverName, driverBadgeText, savedDriverName } from '../lib/driver-name'
 import { usePhotoSlots } from '../lib/use-photo-slots'
 import { isTypingTarget } from '../lib/typing-target'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { useNow } from '../lib/use-now'
 import { loadSessions } from '../lib/storage'
 import { isWorkdayEnabled } from '../lib/features'
@@ -218,8 +219,31 @@ export default function SessionLogger({
   const [editValue, setEditValue] = useState('')
   const [editStatus, setEditStatus] = useState<'idle' | 'pending'>('idle')
   const [editError, setEditError] = useState<string | null>(null)
+  // The address field takes focus itself. When it goes, focus goes to the
+  // address it found, which can differ from what was typed, or after Cancel
+  // to the button that opened it. And Retry hands focus to the status that
+  // takes its place.
+  const editButtonRef = useRef<HTMLButtonElement>(null)
+  const addressRef = useRef<HTMLDivElement>(null)
+  const addressFound = useRef(false)
+  useFocusAfterChange(editMode, (wasEditing) =>
+    wasEditing ? (addressFound.current ? addressRef : editButtonRef).current : null,
+  )
+  const locationStatusRef = useRef<HTMLDivElement>(null)
+  useFocusAfterChange(gps.status, (before) => (before === 'error' ? locationStatusRef.current : null))
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const libraryInputRef = useRef<HTMLInputElement>(null)
+  // The car photo takes the place of the buttons it was taken with, and of
+  // Retry when it couldn't be kept. Retake brings them back, with focus on
+  // the one that was used.
+  const carPhotoRef = useRef<HTMLImageElement>(null)
+  const carCameraRef = useRef<HTMLButtonElement>(null)
+  const carLibraryRef = useRef<HTMLButtonElement>(null)
+  const carPhotoInput = useRef<'camera' | 'library'>('camera')
+  useFocusAfterChange(
+    !carPhoto ? 'buttons' : carPhoto.status === 'failed' ? 'photo and Retry' : 'photo',
+    () => carPhotoRef.current ?? (carPhotoInput.current === 'camera' ? carCameraRef : carLibraryRef).current,
+  )
   // "Record the car's condition (optional)": collapsed until the driver
   // opens it. Its photos and the damage note go into the arrival_context.
   const trackWrite = (write: Promise<unknown>) => {
@@ -281,6 +305,7 @@ export default function SessionLogger({
     setEditValue(gps.status === 'ok' ? gps.address ?? '' : '')
     setEditError(null)
     setEditStatus('idle')
+    addressFound.current = false
     setEditMode(true)
   }
 
@@ -292,6 +317,7 @@ export default function SessionLogger({
   }
 
   const submitEdit = async () => {
+    if (editStatus === 'pending') return
     const trimmed = editValue.trim()
     if (!trimmed) {
       setEditError(t('logger.enterAddressFirst'))
@@ -317,6 +343,7 @@ export default function SessionLogger({
       addressLoading: false,
       source: 'manual',
     })
+    addressFound.current = true
     setEditMode(false)
     setEditStatus('idle')
   }
@@ -456,6 +483,7 @@ export default function SessionLogger({
       return
     }
     if (closed.current) return
+    carPhotoInput.current = input
     writeCarPhoto(dataUrl, meta)
   }
 
@@ -763,7 +791,7 @@ export default function SessionLogger({
       <Card pad="sm" className="mb-3">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-sm text-ink-900">{t('logger.location')}</h3>
-          <div role="status" aria-live="polite">
+          <div ref={locationStatusRef} tabIndex={-1} role="status" aria-live="polite">
             {gps.status === 'pending' && (
               <span className="text-xs text-ink-600">{t('logger.acquiringGps')}</span>
             )}
@@ -814,6 +842,7 @@ export default function SessionLogger({
                 </div>
                 {/* 40 px tall: HIT_AREA_44 makes the tap area 44 px without changing the button. */}
                 <button
+                  ref={editButtonRef}
                   onClick={startEdit}
                   className={`${HIT_AREA_44} w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors`}
                 >
@@ -825,7 +854,7 @@ export default function SessionLogger({
 
           return (
             <div className="mt-2 flex items-start gap-3">
-              <div className="flex-1 min-w-0" role="status" aria-live="polite">
+              <div ref={addressRef} tabIndex={-1} className="flex-1 min-w-0" role="status" aria-live="polite">
                 {gps.address ? (
                   <p className="text-sm text-ink-900">
                     {gps.address}{' '}
@@ -851,6 +880,7 @@ export default function SessionLogger({
               </div>
               {/* A 44 px box whose negative margins leave the row and the text where the text alone would. */}
               <button
+                ref={editButtonRef}
                 onClick={startEdit}
                 className="min-h-[44px] inline-flex items-center px-3 -mx-3 -my-3.5 text-xs font-medium text-brand-700 hover:text-brand-800 underline shrink-0"
               >
@@ -896,10 +926,11 @@ export default function SessionLogger({
               >
                 {t('common.cancel')}
               </button>
+              {/* aria-disabled, not disabled: it keeps focus while it looks the address up. */}
               <button
                 onClick={submitEdit}
-                disabled={editStatus === 'pending'}
-                className={`${HIT_AREA_44} flex-1 bg-brand-500 hover:bg-brand-600 disabled:bg-brand-300 text-white font-semibold py-2 rounded-lg text-sm transition-colors`}
+                aria-disabled={editStatus === 'pending'}
+                className={`${HIT_AREA_44} flex-1 bg-brand-500 hover:bg-brand-600 aria-disabled:bg-brand-300 text-white font-semibold py-2 rounded-lg text-sm transition-colors`}
               >
                 {editStatus === 'pending' ? t('logger.lookingUp') : t('logger.update')}
               </button>
@@ -915,6 +946,7 @@ export default function SessionLogger({
                 same forwardGeocode edit flow as the imprecise-GPS branch.
                 40 px tall: HIT_AREA_44 makes the tap area 44 px. */}
             <button
+              ref={editButtonRef}
               onClick={startEdit}
               className={`${HIT_AREA_44} w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors`}
             >
@@ -930,6 +962,8 @@ export default function SessionLogger({
         {carPhoto ? (
           <>
             <img
+              ref={carPhotoRef}
+              tabIndex={-1}
               src={carPhoto.dataUrl}
               alt={t('logger.carAtSpot')}
               className="w-full rounded-lg border border-white/10 object-contain max-h-[50vh] bg-white"
@@ -960,6 +994,7 @@ export default function SessionLogger({
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <button
+              ref={carCameraRef}
               onClick={() => cameraInputRef.current?.click()}
               className="border-2 border-dashed border-brand-300 hover:border-brand-500 hover:bg-brand-50/50 bg-white rounded-lg py-8 px-4 flex flex-col items-center text-brand-600 transition-colors"
             >
@@ -968,6 +1003,7 @@ export default function SessionLogger({
               <span className="text-xs text-ink-600 mt-1 text-center">{t('scanner.takePhotoSub')}</span>
             </button>
             <button
+              ref={carLibraryRef}
               onClick={() => libraryInputRef.current?.click()}
               className="border-2 border-dashed border-accent-300 hover:border-accent-500 hover:bg-accent-50/50 bg-white rounded-lg py-8 px-4 flex flex-col items-center text-accent-700 transition-colors"
             >

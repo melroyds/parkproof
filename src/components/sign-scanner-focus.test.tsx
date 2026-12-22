@@ -7,15 +7,19 @@
 //   press moves it to "No sign here? Just log my park".
 // - A photo takes the place of the buttons it was taken with. Focus goes to
 //   the photo, and Retake gives it back.
+// - Dismissing a card moves focus to the card that takes its place, or to
+//   what the step shows: the camera button, or the panel's heading.
 // Opening the scanner itself moves nothing. Each tap focuses its button
 // first, as a tap does in Chrome on Android.
 import type { ReactNode } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import { levelOf } from '../lib/back-nav'
 import { createMemoryPhotoBackend, setPhotoBackendForTests } from '../lib/photo-store'
+import { saveSession } from '../lib/storage'
 import { useBackNavigation } from '../lib/use-back-nav'
+import type { ParkingSession } from '../types'
 import SignScanner from './SignScanner'
 
 // No canvas to resize with in happy-dom.
@@ -42,6 +46,8 @@ function tap(el: HTMLElement) {
 }
 
 const noSign = () => screen.queryByRole('button', { name: i18n.t('scanner.noSignHere') })
+/** One of the big photo buttons: its name starts with this key's words. */
+const photoButton = (key: string) => screen.getByRole('button', { name: new RegExp(`^${i18n.t(key)}`) })
 const heading = () => screen.queryByRole('heading', { name: i18n.t('scanner.noSignChooseHeader') })
 /** The panel's own Back: the screen's BackButton, at the top, comes first. */
 const panelBack = () => screen.getAllByRole('button', { name: i18n.t('common.back') }).at(-1)!
@@ -166,7 +172,6 @@ describe('Focus when a photo is taken', () => {
     ['scanner.noSignTakeAmbient', 0, 'scanner.noSignAmbientAlt'],
     ['scanner.noSignFromLibrary', 1, 'scanner.noSignAmbientAlt'],
   ]
-  const photoButton = (key: string) => screen.getByRole('button', { name: new RegExp(`^${i18n.t(key)}`) })
   const photo = (altKey: string) => screen.queryByRole('img', { name: i18n.t(altKey) })
 
   /** A tap on the button, then the camera or the library hands its photo over. */
@@ -199,5 +204,88 @@ describe('Focus when a photo is taken', () => {
     tap(retake)
     expect(photo(altKey)).toBeNull()
     expectMovedTo(photoButton(key), focus)
+  })
+})
+
+describe('Focus when a card is dismissed', () => {
+  /** A scan here ten minutes ago, so the scanner offers to use it again. */
+  function scannedHere(over: Partial<ParkingSession> = {}) {
+    saveSession({
+      id: 'recent',
+      arrived_at: new Date(Date.now() - 10 * 60_000).toISOString(),
+      location: { lat: -37.8136, lng: 144.9631 },
+      sign_photo: 'data:image/jpeg;base64,AAAA',
+      car_photo: null,
+      rules: '2P',
+      observations: [],
+      expires_at: null,
+      confidence: 'high',
+      ...over,
+    })
+  }
+  /** The phone knows where it is, once the returned function is called. */
+  function locationAllowed() {
+    let found!: PositionCallback
+    Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'granted' }) }, configurable: true })
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { getCurrentPosition: (callback: PositionCallback) => (found = callback) },
+      configurable: true,
+    })
+    return () =>
+      act(async () => found({ coords: { latitude: -37.8136, longitude: 144.9631, accuracy: 10 } } as GeolocationPosition))
+  }
+  const listHeading = () => screen.queryByRole('heading', { name: i18n.t('reuse.pickerHeader') })
+  const dismiss = () => screen.getByRole('button', { name: i18n.t('reuse.dismiss') })
+
+  it('the list of recent scans: focus goes to the camera button', async () => {
+    scannedHere()
+    await openScanner()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    tap(dismiss())
+    expect(listHeading()).toBeNull()
+    expectMovedTo(photoButton('scanner.takePhoto'), focus)
+  })
+
+  it('the card for a scan made here: it comes without moving focus, and hands it to the list in its place', async () => {
+    scannedHere()
+    const found = locationAllowed()
+    await openScanner()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    await found()
+    expect(focus).not.toHaveBeenCalled()
+    tap(dismiss())
+    expectMovedTo(listHeading(), focus)
+    expect(listHeading()!.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it("the same with its photo no longer on this phone: the list has nothing to offer and goes too, so focus goes to the camera button", async () => {
+    const sign = { role: 'sign' as const, sha256: 'a'.repeat(64), captured_at: new Date().toISOString(), source: 'camera_input' as const }
+    scannedHere({ sign_photo: null, photos: [sign] })
+    const found = locationAllowed()
+    await openScanner()
+    await found()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    tap(dismiss())
+    await waitFor(() => expectMovedTo(photoButton('scanner.takePhoto'), focus))
+    expect(listHeading()).toBeNull()
+  })
+
+  it('over the "No sign here" panel: focus goes to its heading', async () => {
+    scannedHere()
+    const focus = await openPanel()
+    tap(dismiss())
+    expectMovedTo(heading(), focus)
+  })
+
+  it('the hint that camera access is off: focus goes to the camera button', async () => {
+    await openScanner()
+    tap(photoButton('scanner.takePhoto'))
+    // Back from the camera with no photo.
+    window.dispatchEvent(new Event('focus'))
+    const hint = (await screen.findByText(i18n.t('scanner.cameraDeniedTitle'))).closest<HTMLElement>('.gf-card')!
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    tap(within(hint).getByRole('button'))
+    expect(hint.isConnected).toBe(false)
+    expectMovedTo(photoButton('scanner.takePhoto'), focus)
   })
 })

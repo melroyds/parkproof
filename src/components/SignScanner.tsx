@@ -6,6 +6,7 @@ import { loadSessions } from '../lib/storage'
 import { analyseSignPhoto, type QualityResult } from '../lib/photo-quality'
 import { captureMetaFor, type PhotoCaptureMeta } from '../lib/session-photos'
 import { useBackLayer } from '../lib/use-back-nav'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
@@ -162,14 +163,10 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
   })
   // The scan choices, the sign photo, the "No sign here" panel and its photo
   // take each other's place, and the button that was tapped leaves with the
-  // one that goes. So focus goes to the one that comes, instead of dropping
-  // to the page: to a photo as it shows (not to Translate, where a stray
-  // Enter would send it), to the panel's heading, to "No sign here" as the
-  // panel closes, and on Retake of the sign photo to the button it was taken
-  // with. Focus that is still on something stays there: a photo takes a
-  // moment to read, and the driver may have moved on. Nothing moves on the
-  // first render.
-  // preventScroll: a change inside a screen never moves the page.
+  // one that goes. So focus goes to the one that comes: to a photo as it
+  // shows (not to Translate, where a stray Enter would send it), to the
+  // panel's heading, to "No sign here" as the panel closes, and on Retake of
+  // the sign photo to the button it was taken with.
   const cameraButtonRef = useRef<HTMLButtonElement>(null)
   const libraryButtonRef = useRef<HTMLButtonElement>(null)
   const noSignButtonRef = useRef<HTMLButtonElement>(null)
@@ -177,13 +174,7 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
   const photoRef = useRef<HTMLImageElement>(null)
   const signPhotoInput = useRef<'camera' | 'library'>('camera')
   const step = preview ? 'preview' : noSignStage
-  const shownStep = useRef(step)
-  useEffect(() => {
-    const from = shownStep.current
-    if (from === step) return
-    shownStep.current = step
-    const active = document.activeElement
-    if (active && active !== document.body) return
+  useFocusAfterChange(step, (from) => {
     const signPhotoButton = signPhotoInput.current === 'camera' ? cameraButtonRef : libraryButtonRef
     const targets = {
       preview: photoRef,
@@ -191,8 +182,8 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
       choosing: noSignHeadingRef,
       idle: from === 'preview' ? signPhotoButton : noSignButtonRef,
     }
-    targets[step].current?.focus({ preventScroll: true })
-  }, [step])
+    return targets[step].current
+  })
 
   useEffect(() => {
     // Recent-sessions list is initialised lazily via useState above — no need
@@ -274,6 +265,17 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
     !preview &&
     !pickerDismissed &&
     recentSessions.length > 0
+
+  // Dismissing a card takes its button away too. The card for a scan made
+  // here makes way for the list of recent ones, so focus goes to the list's
+  // heading. After the list, and after the camera hint's x, it goes to what
+  // the step shows: the camera button, or the "No sign here" panel's heading
+  // or photo. A card that comes by itself moves nothing.
+  const pickerHeadingRef = useRef<HTMLHeadingElement>(null)
+  const card = showProximityCard ? 'scanned here' : showPicker ? 'recent scans' : 'none'
+  const stepTarget = () => cameraButtonRef.current ?? noSignHeadingRef.current ?? photoRef.current
+  useFocusAfterChange(card, (from) => (from === 'none' ? null : (pickerHeadingRef.current ?? stepTarget())))
+  useFocusAfterChange(cameraDenied, (wasShown) => (wasShown ? stepTarget() : null))
 
   const handleFile = async (file: File, input: 'camera' | 'library') => {
     // Run the quality check on the ORIGINAL file (full resolution) — the
@@ -384,6 +386,7 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
 
       {showPicker && (
         <RecentScansPicker
+          headingRef={pickerHeadingRef}
           sessions={recentSessions}
           onPick={onReuseSession}
           onDismiss={() => setPickerDismissed(true)}
