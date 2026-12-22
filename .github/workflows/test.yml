@@ -45,8 +45,8 @@ jobs:
       - name: Type-check
         # tsc -b is already part of `npm run build`, but running it
         # standalone here surfaces type errors as their own CI step (clearer
-        # signal than buried inside a build log).
-        run: npx tsc -b --noEmit || true
+        # signal than buried inside a build log). A type error fails the run.
+        run: npx tsc -b --noEmit
 
       - name: Run tests
         run: npm test
