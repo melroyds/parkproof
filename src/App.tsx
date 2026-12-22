@@ -232,7 +232,8 @@ type View =
    * The appeal flow. From the notice lookup it carries the notice photo
    * (`notice`, so the flow skips its capture step) and the lookup's state
    * (`returnTo`, so Back returns to the same matches without reading the
-   * notice again). From a record's screen it carries that screen
+   * notice again, and the letter uses the date and time the driver left
+   * there). From a record's screen it carries that screen
    * (`record`), so Back returns to it with its own Back.
    */
   | {
@@ -1834,6 +1835,7 @@ function App() {
         <AppealFlow
           session={view.session}
           initialNotice={view.notice ?? null}
+          noticeWhen={returnTo}
           backLabelKey={returnTo ? 'common.back' : undefined}
           // The lookup's matches, the record, or home (backViewFor).
           onBack={goBack}

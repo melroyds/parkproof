@@ -4,9 +4,10 @@
 // the home "Got a fine? Start here" link opens it; "Draft an appeal with
 // this record" opens the appeal flow with the stored copy of the record and
 // the notice photo (so it skips capture), labelled to go back; "Draft an
-// appeal anyway" opens it without a record; and Back from the appeal flow
-// returns to the notice screen with what it had read, not to capture. After
-// a failed reading, "Draft an appeal anyway" still opens the appeal flow,
+// appeal anyway" opens it without a record; both pass on the notice's date
+// and time as the driver left them; and Back from the appeal flow returns
+// to the notice screen with what it had read, not to capture. After a
+// failed reading, "Draft an appeal anyway" still opens the appeal flow,
 // which asks for the photo itself.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -171,6 +172,31 @@ describe('App: the notice view', () => {
     expect(screen.getByText('Fake notice read')).toBeTruthy()
   })
 
+  // The driver can correct a misread date or time on the notice screen, and
+  // the appeal reads the photo again: without these the letter would carry
+  // the date the driver had just fixed.
+  it.each(['Fake draft with record', 'Fake draft anyway'])(
+    "%s: the appeal gets the notice's date and time as the driver left them",
+    (button) => {
+      saveSession(STORED)
+      renderApp()
+      openNotice()
+      fireEvent.click(screen.getByText(button))
+      expect(appealProps.at(-1)?.noticeWhen).toMatchObject({ date: '2026-10-25', time: '14:10' })
+    },
+  )
+
+  it("an appeal from the record's own screen has no notice date or time to pass on", () => {
+    saveSession(STORED)
+    window.history.replaceState({}, '', '/app/?session=rec-1')
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('session.draftAppeal') }))
+    const props = appealProps.at(-1)!
+    expect((props.session as ParkingSession).id).toBe('rec-1')
+    expect(props.initialNotice).toBeNull()
+    expect(props.noticeWhen).toBeUndefined()
+  })
+
   // T4's home layout: with the notice lookup wired, "Got a fine? Start here"
   // takes the place of the old standalone "Got a ticket? Draft an appeal"
   // link, and is the way in to an appeal with no record ("Draft an appeal
@@ -200,6 +226,7 @@ describe('App: the notice view', () => {
     expect(props.session).toBeNull()
     // No photo: the appeal flow starts at its own capture step.
     expect(props.initialNotice).toBeNull()
+    expect(props.noticeWhen).toBeUndefined()
     expect(props.backLabelKey).toBeUndefined()
     fireEvent.click(screen.getByText('Fake appeal back'))
     expect(screen.getByRole('button', { name: i18n.t('home.fineStart') })).toBeTruthy()

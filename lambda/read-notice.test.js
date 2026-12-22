@@ -636,6 +636,20 @@ describe('GET /read-notice/status/{job_id}', () => {
     }
   })
 
+  // The corrected date and time go the whole way: request, self-invoke, model.
+  it("an appeal job carries the notice's date and time from the request to the model, and its row holds neither", async () => {
+    const draft = { ticket_summary: 's', appeal_subject: 'a', appeal_letter: 'l', evidence_strength: 'weak', notes: 'n' }
+    mockCreate.mockResolvedValue(modelReply(draft))
+    const sent = { ticket_image_base64: IMAGE, session: null, notice_date: '2026-10-25', notice_time: '14:10' }
+    const { job_id } = parse(await post('/draft-appeal', sent))
+    expect(fake.invokes.at(-1).payload).toMatchObject({ _async_kind: 'draft-appeal', job_id, body: sent })
+    expect(JSON.stringify(fake.rows.get(job_id))).not.toMatch(/2026-10-25|14:10/)
+    await handler(fake.invokes.at(-1).payload)
+    const text = mockCreate.mock.calls[0][0].messages[0].content.find((b) => b.type === 'text').text
+    expect(text).toContain('- Date: Sunday 25 October 2026\n- Time: 2:10 pm\n')
+    expect(parse(await get(`/draft-appeal/status/${job_id}`))).toMatchObject({ status: 'done', result: draft })
+  })
+
   it('never deletes a row that is not a notice job, such as a rate-limit counter', async () => {
     const id = '0b1f0c9e-3a52-4c1e-9d2a-0f4e8b7c6a51'
     fake.rows.set(id, { job_id: id, count: 3 })
