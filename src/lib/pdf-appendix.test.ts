@@ -202,8 +202,14 @@ describe('the appendix in the evidence PDF', () => {
     for (const file of ['link0-payload.b64', 'link1-payload.b64', 'link2-payload.b64', 'link0-sig.b64', 'link2-sig.b64']) {
       expect(all).toContain(file)
     }
-    expect(all).toContain('base64 -d link0-payload.b64 > link0-payload.txt')
-    expect(all).toContain('-signature link0-sig.bin link0-payload.txt')
+    // Each file goes in through "<": macOS's base64 stops with an error at a file name.
+    expect(all).toContain('base64 -d < link0-payload.b64 > link0-payload.txt')
+    expect(all).toContain('base64 -d < link0-sig.b64 > link0-sig.bin')
+    // In one piece: PowerShell reads a line ending in a backslash, or a line wrapped to the page, as two commands.
+    expect(drawn.map((s) => s.trim())).toContain(
+      'openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt',
+    )
+    expect(drawn.filter((s) => s.trimEnd().endsWith('\\'))).toEqual([])
     expect(all).toContain('openssl dgst -sha256 link0-payload.txt')
     expect(all).toContain('That hex value must equal parent_payload_sha256 in link 1.')
     expect(all).toContain('openssl dgst -sha256 link1-payload.txt')

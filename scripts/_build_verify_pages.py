@@ -16,6 +16,28 @@ link's base64 blocks decode with base64 -d (certutil -decode on Windows),
 the chain step checks parent_payload_sha256, and the photo step re-hashes
 the originals in the record's evidence file (src/lib/evidence-bundle.ts).
 
+The Windows commands have to work pasted into an ordinary PowerShell window
+(5.1 and 7) on an office PC, so each choice below has a reason.
+scripts/verify-pages-commands.test.mjs runs them.
+- One line per command: PowerShell doesn't join a line ending in a backslash
+  to the next.
+- Set-Alias for openssl: Git for Windows has it in usr\\bin, which its
+  installer normally leaves off the PATH. Don't put that folder there instead.
+  Git's base64 would then run too, but PowerShell's > changes the bytes it
+  decodes, so a record nobody touched would fail the check. Git is in Program
+  Files, or in the user's own folder when it was installed without
+  administrator rights.
+- certutil -f, or it won't replace the file from an earlier try.
+- -Encoding UTF8, or 5.1 reads the evidence file in the PC's own code page,
+  and on a Chinese or Korean PC the JSON may not parse.
+- No .NET calls ([IO.File]::WriteAllBytes): they fail in a folder on a server
+  share, and in a PowerShell locked down by an administrator.
+Git Bash isn't offered: its base64 -d rejects the line endings Notepad saves.
+
+The macOS and Linux commands give base64 its file through <, because macOS's
+base64 stops at a file name (bintrans.c in Apple's text_cmds). The > would then
+leave an empty file, and a record nobody touched would fail the check.
+
 Run:   python scripts/_build_verify_pages.py           (writes the 9 pages)
 Check: python scripts/_build_verify_pages.py --check   (writes nothing; exits 1
        when a page on disk differs from what this script renders)
@@ -287,16 +309,18 @@ STEPS = {
         'p_verifying_1': "A ParkProof record is signed in parts, called links. Link 0 is signed when ParkProof receives the saved record. Each later link, such as the details at parking, condition photos, a proof of payment photo or the departure, is signed when ParkProof receives it, and carries the SHA-256 of the link before it, so the links form a chain. Each link has a <strong>payload</strong> (the exact text that was signed, including the SHA-256 fingerprints of its photos) and a <strong>signature</strong> made with ParkProof's private key (ECDSA P-256), which never leaves AWS KMS. The evidence PDF prints every link in its signature appendix. The record's <strong>evidence file</strong> (a .json file the driver can download from the record in the app) holds the same payloads and signatures, plus the original photos.",
         'p_verifying_2': 'The <strong>public key</strong> needed to check the signatures is published at ' + KEY_LINK + '. Open it in a browser to confirm it loads, then save it.',
         'li_need_1': '<strong>The evidence PDF or the evidence file</strong>, from the person producing the record. Checking the photos needs the evidence file.',
-        'li_need_2': '<strong><code>openssl</code></strong>. It comes with macOS and most Linux systems. On Windows, it comes with Git for Windows (Git Bash) or WSL.',
+        'li_need_2': '<strong><code>openssl</code></strong>. It comes with macOS and most Linux systems. On Windows, it comes with Git for Windows, and the steps below tell PowerShell where to find it.',
         'li_need_3': '<strong>A few minutes.</strong>',
-        'p_steps': 'In the PDF, go to the signature appendix at the back. Each link has three blocks: the payload as text, the payload in base64 and the signature in base64. Copy the two base64 blocks of link 0 into files named <code>link0-payload.b64</code> and <code>link0-sig.b64</code>, then run:',
+        'p_steps': 'In the PDF, go to the signature appendix at the back. Each link has three blocks: the payload as text, the payload in base64 and the signature in base64. Copy the two base64 blocks of link 0 into files named <code>link0-payload.b64</code> and <code>link0-sig.b64</code>. On Windows, use the commands under "On Windows" below. On macOS or Linux, run:',
         'c_step_1': "1. Decode the payload. base64 -d ignores the PDF's line wrapping.",
         'c_step_2': '2. Decode the signature.',
         'c_step_3': "3. Download ParkProof's public key.",
         'c_step_4': '4. Check the signature. Expect "Verified OK".',
         'p_repeat': "Do steps 1, 2 and 4 for each link, with its own file names (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> and so on). Don't copy the readable payload text instead of the base64 block: the PDF wraps long lines, which changes the bytes, and the check fails.",
         'h3_windows': 'On Windows',
-        'p_windows': "In cmd or PowerShell, <code>base64 -d</code> isn't available. Decode with <code>certutil</code>, which comes with Windows, and in PowerShell type <code>curl.exe</code> in place of <code>curl</code>. You can also run every command on this page as written in Git Bash.",
+        'c_win_1': '1. Decode the payload.',
+        'p_windows_files': 'If you save the two blocks with Notepad, choose "All files" as the file type, or it adds .txt to their names. Then open their folder in File Explorer, type <code>powershell</code> in the address bar and press Enter. That opens PowerShell in the same folder.',
+        'p_windows': "PowerShell has no <code>base64 -d</code>, so decode with <code>certutil</code>, which comes with Windows, and type <code>curl.exe</code> in place of <code>curl</code>. PowerShell usually can't find <code>openssl</code> either, so step 4 starts by telling it where Git for Windows keeps <code>openssl</code>. That lasts until you close the window: in a new one, run step 4 again before any other <code>openssl</code> command.",
         'h2_chain': 'Check the links are joined in order',
         'p_chain': "Each link after link 0 carries <code>parent_payload_sha256</code>: the SHA-256 of the payload of the link before it. Print the SHA-256 of each payload file and compare it with the next link's value.",
         'c_chain_1': "5. Print the SHA-256 of link 0's payload.",
@@ -309,12 +333,12 @@ STEPS = {
         'c_photo_2': '7. Print its SHA-256.',
         'c_photo_3': '8. See which link and field sign it.',
         'p_photo_match': "The hex value must equal the photo's <code>sha256</code> inside the signed payload of each link in <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> or <code>ambient_photo_sha256</code> in link 0, or a <code>sha256</code> under <code>photos</code>, <code>photo</code> or <code>return_photos</code> in a later link. Check it against the payload whose signature you checked in step 4, not just the <code>sha256</code> next to the photo in the file, which isn't signed. Use <code>.photos[1]</code> for the second photo, and so on.",
-        'p_photo_nojq': "Without jq, open the file in a text editor, copy a photo's <code>bytes_base64</code> value into a file named <code>photo1.b64</code>, then run <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.",
+        'p_photo_nojq': "Without jq, open the file in a text editor, copy a photo's <code>bytes_base64</code> value into a file named <code>photo1.b64</code>, then run <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.",
         'p_photo_windows': 'On Windows, PowerShell can read the file itself:',
         'callout_photo_label': 'The photo check is separate.',
         'callout_photo_body': "<code>Verified OK</code> shows the fingerprints in a payload haven't changed. Only re-hashing the original photo shows a photo is the one that was signed. If the hashes differ, that photo isn't the one ParkProof signed, even when the signature check passed. A file with no bytes for a photo (<code>bytes</code> is <code>not_on_this_device</code>, or <code>withheld_permit</code> for a photo of a permit the driver chose not to include) can't be used to check that photo.",
         'h2_file': 'Using the evidence file instead of the PDF',
-        'p_file': "The evidence file also holds each link's payload and signature in base64, so you can do steps 1 to 5 without the PDF. Take link 0 out of the file, then run steps 3 to 5 as above:",
+        'p_file': "The evidence file also holds each link's payload and signature in base64, so you can do steps 1 to 5 without the PDF. Take link 0 out of the file, then run steps 3 to 5 as above (on Windows, use steps 3 and 4 under \"On Windows\"):",
         'p_file_windows': 'In PowerShell:',
         'pass_body': "<code>Verified OK</code>: the payload is exactly what ParkProof signed. The details and photo fingerprints in it haven't changed since ParkProof signed them, at the <code>signed_at</code> time inside it. The photos themselves are checked in steps 6 to 8.",
         'fail_body': "<code>Verification failure</code>: the payload or the signature isn't what ParkProof signed. The record may have been changed, or a block may have been copied with a mistake. Copy the base64 blocks again in full and retry before drawing conclusions.",
@@ -331,16 +355,18 @@ STEPS = {
         'p_verifying_1': 'ParkProof 记录是分成几个部分签名的，这些部分称为环节。环节 0 在 ParkProof 收到保存的记录时签名。之后的每个环节（例如停车时的补充信息、车况照片、付款凭证照片或离开）在 ParkProof 收到时签名，并带有前一个环节的 SHA-256，因此各环节连成一条链。每个环节都有一个<strong>负载</strong>（被签名的确切文本，包括其照片的 SHA-256 指纹）和一个用 ParkProof 私钥（ECDSA P-256）生成的<strong>签名</strong>，该私钥从不离开 AWS KMS。证据 PDF 在签名附录中打印每个环节。记录的<strong>证据文件</strong>（驾驶员可以在应用中的记录页面下载的 .json 文件）包含同样的负载和签名，以及原始照片。',
         'p_verifying_2': '核对签名所需的<strong>公钥</strong>发布在 ' + KEY_LINK + '。请在浏览器中打开以确认能加载，然后保存下来。',
         'li_need_1': '<strong>证据 PDF 或证据文件</strong>，由提交记录的人提供。核对照片需要证据文件。',
-        'li_need_2': '<strong><code>openssl</code></strong>。macOS 和大多数 Linux 系统自带。在 Windows 上，Git for Windows（Git Bash）或 WSL 中都有。',
+        'li_need_2': '<strong><code>openssl</code></strong>。macOS 和大多数 Linux 系统自带。在 Windows 上，它包含在 Git for Windows 中，下面的步骤会告诉 PowerShell 到哪里找它。',
         'li_need_3': '<strong>几分钟时间。</strong>',
-        'p_steps': '在 PDF 中翻到末尾的签名附录。每个环节有三块内容：文本形式的负载、base64 形式的负载和 base64 形式的签名。把环节 0 的两块 base64 内容复制到名为 <code>link0-payload.b64</code> 和 <code>link0-sig.b64</code> 的文件中，然后运行：',
+        'p_steps': '在 PDF 中翻到末尾的签名附录。每个环节有三块内容：文本形式的负载、base64 形式的负载和 base64 形式的签名。把环节 0 的两块 base64 内容复制到名为 <code>link0-payload.b64</code> 和 <code>link0-sig.b64</code> 的文件中。在 Windows 上，请使用下面"在 Windows 上"部分的命令。在 macOS 或 Linux 上，请运行：',
         'c_step_1': '1. 解码负载。base64 -d 会忽略 PDF 中的换行。',
         'c_step_2': '2. 解码签名。',
         'c_step_3': '3. 下载 ParkProof 的公钥。',
         'c_step_4': '4. 核对签名。预期输出 "Verified OK"。',
         'p_repeat': '对每个环节用它自己的文件名（<code>link1-payload.b64</code>、<code>link1-sig.b64</code> 等）重复第 1、2、4 步。不要复制可读的负载文本来代替 base64 块：PDF 会把长行折行，字节因此改变，核对就会失败。',
         'h3_windows': '在 Windows 上',
-        'p_windows': '在 cmd 或 PowerShell 中没有 <code>base64 -d</code>。请用 Windows 自带的 <code>certutil</code> 解码；在 PowerShell 中，请输入 <code>curl.exe</code> 而不是 <code>curl</code>。你也可以在 Git Bash 中按原样运行本页的所有命令。',
+        'c_win_1': '1. 解码负载。',
+        'p_windows_files': '如果用记事本保存这两块内容，请把文件类型选为"所有文件"（All files），否则记事本会在文件名后面加上 .txt。然后在文件资源管理器中打开这些文件所在的文件夹，在地址栏中输入 <code>powershell</code> 并按 Enter 键，PowerShell 就会在这个文件夹中打开。',
+        'p_windows': 'PowerShell 中没有 <code>base64 -d</code>，所以请用 Windows 自带的 <code>certutil</code> 解码，并输入 <code>curl.exe</code> 而不是 <code>curl</code>。PowerShell 通常也找不到 <code>openssl</code>，所以第 4 步会先告诉它 Git for Windows 把 <code>openssl</code> 放在哪里。关闭窗口后，这个设置就会失效：在新窗口中，请先重新运行第 4 步，再运行其他 <code>openssl</code> 命令。',
         'h2_chain': '核对各环节按顺序相连',
         'p_chain': '环节 0 之后的每个环节都带有 <code>parent_payload_sha256</code>，即前一个环节负载的 SHA-256。打印每个负载文件的 SHA-256，并与下一个环节中的值比较。',
         'c_chain_1': '5. 打印环节 0 负载的 SHA-256。',
@@ -353,12 +379,12 @@ STEPS = {
         'c_photo_2': '7. 打印它的 SHA-256。',
         'c_photo_3': '8. 查看哪个环节、哪个字段为它签名。',
         'p_photo_match': '这个十六进制值必须等于 <code>signed_in</code> 中每个环节的已签名负载里这张照片的 <code>sha256</code>：环节 0 中的 <code>sign_photo_sha256</code>、<code>car_photo_sha256</code> 或 <code>ambient_photo_sha256</code>，或后续环节中 <code>photos</code>、<code>photo</code> 或 <code>return_photos</code> 下的 <code>sha256</code>。请与你在第 4 步核对过签名的那个负载比较，而不只是与文件中照片旁边的 <code>sha256</code> 比较，后者没有签名。第二张照片用 <code>.photos[1]</code>，依此类推。',
-        'p_photo_nojq': '如果没有 jq，可以用文本编辑器打开文件，把某张照片的 <code>bytes_base64</code> 值复制到名为 <code>photo1.b64</code> 的文件中，然后运行 <code>base64 -d photo1.b64 &gt; photo1.jpg</code>。',
+        'p_photo_nojq': '如果没有 jq，可以用文本编辑器打开文件，把某张照片的 <code>bytes_base64</code> 值复制到名为 <code>photo1.b64</code> 的文件中，然后运行 <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>。',
         'p_photo_windows': '在 Windows 上，PowerShell 可以直接读取这个文件：',
         'callout_photo_label': '照片核对是单独的一步。',
         'callout_photo_body': '<code>Verified OK</code> 表明负载中的指纹没有改动。只有重新计算原始照片的哈希，才能表明照片就是被签名的那张。如果哈希不一致，那张照片就不是 ParkProof 签名的那张，即使签名核对通过也是如此。如果文件中某张照片没有字节（<code>bytes</code> 为 <code>not_on_this_device</code>，或者对于驾驶员选择不包含的许可证照片为 <code>withheld_permit</code>），就无法用它核对那张照片。',
         'h2_file': '用证据文件代替 PDF',
-        'p_file': '证据文件也以 base64 形式包含每个环节的负载和签名，所以不用 PDF 也能完成第 1 到 5 步。从文件中取出环节 0，然后按上面的说明运行第 3 到 5 步：',
+        'p_file': '证据文件也以 base64 形式包含每个环节的负载和签名，所以不用 PDF 也能完成第 1 到 5 步。从文件中取出环节 0，然后按上面的说明运行第 3 到 5 步（在 Windows 上，第 3 和第 4 步请用"在 Windows 上"部分的命令）：',
         'p_file_windows': '在 PowerShell 中：',
         'pass_body': '<code>Verified OK</code>：负载正是 ParkProof 签名的内容。其中的详情和照片指纹自 ParkProof 在负载内的 <code>signed_at</code> 时间签名以来没有改动。照片本身在第 6 到 8 步中核对。',
         'fail_body': '<code>Verification failure</code>：负载或签名不是 ParkProof 签名的内容。记录可能被改动过，也可能是复制时出了错。在下结论之前，请完整地重新复制 base64 块并重试。',
@@ -375,16 +401,18 @@ STEPS = {
         'p_verifying_1': 'Một bản ghi ParkProof được ký theo từng phần, gọi là mắt xích. Mắt xích 0 được ký khi ParkProof nhận được bản ghi đã lưu. Mỗi mắt xích sau đó, chẳng hạn thông tin lúc đỗ, ảnh tình trạng xe, ảnh bằng chứng thanh toán hoặc lúc rời đi, được ký khi ParkProof nhận được và mang SHA-256 của mắt xích trước nó, nên các mắt xích nối thành một chuỗi. Mỗi mắt xích có một <strong>payload</strong> (đúng đoạn văn bản đã được ký, gồm cả dấu vân tay số SHA-256 của các ảnh) và một <strong>chữ ký</strong> tạo bằng khóa riêng của ParkProof (ECDSA P-256), khóa này không bao giờ rời khỏi AWS KMS. PDF bằng chứng in mọi mắt xích trong phụ lục chữ ký. <strong>Tệp bằng chứng</strong> của bản ghi (một tệp .json mà tài xế có thể tải về từ bản ghi trong ứng dụng) chứa cùng các payload và chữ ký đó, cùng với ảnh gốc.',
         'p_verifying_2': '<strong>Khóa công khai</strong> cần để kiểm tra chữ ký được công bố tại ' + KEY_LINK + '. Mở trong trình duyệt để xác nhận tải được, rồi lưu lại.',
         'li_need_1': '<strong>PDF bằng chứng hoặc tệp bằng chứng</strong>, do người cung cấp bản ghi đưa cho bạn. Cần tệp bằng chứng để kiểm tra ảnh.',
-        'li_need_2': '<strong><code>openssl</code></strong>. Có sẵn trên macOS và hầu hết các hệ thống Linux. Trên Windows, có trong Git for Windows (Git Bash) hoặc WSL.',
+        'li_need_2': '<strong><code>openssl</code></strong>. Có sẵn trên macOS và hầu hết các hệ thống Linux. Trên Windows, có trong Git for Windows, và các bước bên dưới cho PowerShell biết nó nằm ở đâu.',
         'li_need_3': '<strong>Vài phút.</strong>',
-        'p_steps': 'Trong PDF, mở phụ lục chữ ký ở cuối. Mỗi mắt xích có ba khối: payload dạng văn bản, payload dạng base64 và chữ ký dạng base64. Sao chép hai khối base64 của mắt xích 0 vào các tệp tên <code>link0-payload.b64</code> và <code>link0-sig.b64</code>, rồi chạy:',
+        'p_steps': 'Trong PDF, mở phụ lục chữ ký ở cuối. Mỗi mắt xích có ba khối: payload dạng văn bản, payload dạng base64 và chữ ký dạng base64. Sao chép hai khối base64 của mắt xích 0 vào các tệp tên <code>link0-payload.b64</code> và <code>link0-sig.b64</code>. Trên Windows, hãy dùng các lệnh ở mục "Trên Windows" bên dưới. Trên macOS hoặc Linux, hãy chạy:',
         'c_step_1': '1. Giải mã payload. base64 -d bỏ qua việc xuống dòng trong PDF.',
         'c_step_2': '2. Giải mã chữ ký.',
         'c_step_3': '3. Tải khóa công khai của ParkProof.',
         'c_step_4': '4. Kiểm tra chữ ký. Kết quả mong đợi: "Verified OK".',
         'p_repeat': 'Làm các bước 1, 2 và 4 cho từng mắt xích, với tên tệp riêng của nó (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, v.v.). Đừng sao chép payload dạng văn bản thay cho khối base64: PDF ngắt các dòng dài, làm thay đổi các byte, và việc kiểm tra sẽ thất bại.',
         'h3_windows': 'Trên Windows',
-        'p_windows': 'Trong cmd hoặc PowerShell không có <code>base64 -d</code>. Hãy giải mã bằng <code>certutil</code>, có sẵn trong Windows, và trong PowerShell hãy gõ <code>curl.exe</code> thay cho <code>curl</code>. Bạn cũng có thể chạy mọi lệnh trên trang này đúng như đã viết trong Git Bash.',
+        'c_win_1': '1. Giải mã payload.',
+        'p_windows_files': 'Nếu lưu hai khối này bằng Notepad, hãy chọn loại tệp "Tất cả tệp" (All files), nếu không Notepad sẽ thêm .txt vào tên tệp. Sau đó mở thư mục chứa các tệp này trong File Explorer, gõ <code>powershell</code> vào thanh địa chỉ rồi nhấn Enter. PowerShell sẽ mở ngay trong thư mục đó.',
+        'p_windows': 'PowerShell không có <code>base64 -d</code>, nên hãy giải mã bằng <code>certutil</code>, có sẵn trong Windows, và gõ <code>curl.exe</code> thay cho <code>curl</code>. PowerShell thường cũng không tìm thấy <code>openssl</code>, nên bước 4 bắt đầu bằng việc cho nó biết <code>openssl</code> nằm ở đâu trong Git for Windows. Thiết lập này chỉ có tác dụng cho đến khi bạn đóng cửa sổ: trong cửa sổ mới, hãy chạy lại bước 4 trước khi chạy bất kỳ lệnh <code>openssl</code> nào khác.',
         'h2_chain': 'Kiểm tra các mắt xích được nối đúng thứ tự',
         'p_chain': 'Mỗi mắt xích sau mắt xích 0 mang <code>parent_payload_sha256</code>: SHA-256 của payload của mắt xích trước nó. In SHA-256 của từng tệp payload và so sánh với giá trị trong mắt xích tiếp theo.',
         'c_chain_1': '5. In SHA-256 của payload mắt xích 0.',
@@ -397,12 +425,12 @@ STEPS = {
         'c_photo_2': '7. In SHA-256 của ảnh.',
         'c_photo_3': '8. Xem mắt xích và trường nào ký ảnh này.',
         'p_photo_match': 'Giá trị hex phải bằng <code>sha256</code> của ảnh trong payload đã ký của từng mắt xích trong <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> hoặc <code>ambient_photo_sha256</code> ở mắt xích 0, hoặc một <code>sha256</code> trong <code>photos</code>, <code>photo</code> hoặc <code>return_photos</code> ở mắt xích sau. Hãy đối chiếu với payload mà bạn đã kiểm tra chữ ký ở bước 4, chứ không chỉ với <code>sha256</code> đặt cạnh ảnh trong tệp, vốn không được ký. Dùng <code>.photos[1]</code> cho ảnh thứ hai, v.v.',
-        'p_photo_nojq': 'Nếu không có jq, hãy mở tệp bằng trình soạn thảo văn bản, sao chép giá trị <code>bytes_base64</code> của một ảnh vào tệp tên <code>photo1.b64</code>, rồi chạy <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.',
+        'p_photo_nojq': 'Nếu không có jq, hãy mở tệp bằng trình soạn thảo văn bản, sao chép giá trị <code>bytes_base64</code> của một ảnh vào tệp tên <code>photo1.b64</code>, rồi chạy <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.',
         'p_photo_windows': 'Trên Windows, PowerShell có thể tự đọc tệp:',
         'callout_photo_label': 'Kiểm tra ảnh là một bước riêng.',
         'callout_photo_body': '<code>Verified OK</code> cho thấy các dấu vân tay số trong payload không thay đổi. Chỉ việc băm lại ảnh gốc mới cho thấy ảnh đó đúng là ảnh đã được ký. Nếu giá trị băm khác nhau, ảnh đó không phải ảnh ParkProof đã ký, kể cả khi kiểm tra chữ ký đã đạt. Nếu tệp không có byte của một ảnh (<code>bytes</code> là <code>not_on_this_device</code>, hoặc <code>withheld_permit</code> với ảnh giấy phép mà tài xế chọn không đưa vào), không thể dùng tệp để kiểm tra ảnh đó.',
         'h2_file': 'Dùng tệp bằng chứng thay cho PDF',
-        'p_file': 'Tệp bằng chứng cũng chứa payload và chữ ký của từng mắt xích dạng base64, nên bạn có thể làm các bước 1 đến 5 mà không cần PDF. Lấy mắt xích 0 ra khỏi tệp, rồi chạy các bước 3 đến 5 như trên:',
+        'p_file': 'Tệp bằng chứng cũng chứa payload và chữ ký của từng mắt xích dạng base64, nên bạn có thể làm các bước 1 đến 5 mà không cần PDF. Lấy mắt xích 0 ra khỏi tệp, rồi chạy các bước 3 đến 5 như trên (trên Windows, dùng bước 3 và 4 ở mục "Trên Windows"):',
         'p_file_windows': 'Trong PowerShell:',
         'pass_body': '<code>Verified OK</code>: payload đúng là những gì ParkProof đã ký. Các thông tin và dấu vân tay số của ảnh trong đó không thay đổi kể từ khi ParkProof ký, vào thời điểm <code>signed_at</code> ghi trong payload. Bản thân các ảnh được kiểm tra ở các bước 6 đến 8.',
         'fail_body': '<code>Verification failure</code>: payload hoặc chữ ký không phải là những gì ParkProof đã ký. Bản ghi có thể đã bị thay đổi, hoặc một khối đã bị sao chép sai. Hãy sao chép lại đầy đủ các khối base64 và thử lại trước khi kết luận.',
@@ -419,16 +447,18 @@ STEPS = {
         'p_verifying_1': 'Catatan ParkProof ditandatangani per bagian, yang disebut mata rantai. Mata rantai 0 ditandatangani saat ParkProof menerima catatan yang disimpan. Setiap mata rantai berikutnya, misalnya detail saat parkir, foto kondisi mobil, foto bukti pembayaran, atau saat pergi, ditandatangani saat diterima ParkProof dan memuat SHA-256 mata rantai sebelumnya, sehingga semua mata rantai membentuk rantai. Setiap mata rantai punya <strong>payload</strong> (teks persis yang ditandatangani, termasuk sidik jari SHA-256 foto-fotonya) dan <strong>tanda tangan</strong> yang dibuat dengan kunci privat ParkProof (ECDSA P-256), yang tidak pernah keluar dari AWS KMS. PDF bukti mencetak setiap mata rantai di lampiran tanda tangannya. <strong>Berkas bukti</strong> catatan (berkas .json yang bisa diunduh pengemudi dari catatan di aplikasi) berisi payload dan tanda tangan yang sama, ditambah foto aslinya.',
         'p_verifying_2': '<strong>Kunci publik</strong> yang diperlukan untuk mengecek tanda tangan diterbitkan di ' + KEY_LINK + '. Buka di browser untuk memastikan kunci itu dimuat, lalu simpan.',
         'li_need_1': '<strong>PDF bukti atau berkas bukti</strong>, dari orang yang menyerahkan catatan. Untuk mengecek foto, kamu perlu berkas bukti.',
-        'li_need_2': '<strong><code>openssl</code></strong>. Tersedia di macOS dan kebanyakan sistem Linux. Di Windows, tersedia di Git for Windows (Git Bash) atau WSL.',
+        'li_need_2': '<strong><code>openssl</code></strong>. Tersedia di macOS dan kebanyakan sistem Linux. Di Windows, tersedia di Git for Windows, dan langkah-langkah di bawah memberi tahu PowerShell di mana letaknya.',
         'li_need_3': '<strong>Beberapa menit.</strong>',
-        'p_steps': 'Di PDF, buka lampiran tanda tangan di bagian belakang. Setiap mata rantai punya tiga blok: payload sebagai teks, payload dalam base64, dan tanda tangan dalam base64. Salin dua blok base64 dari mata rantai 0 ke berkas bernama <code>link0-payload.b64</code> dan <code>link0-sig.b64</code>, lalu jalankan:',
+        'p_steps': 'Di PDF, buka lampiran tanda tangan di bagian belakang. Setiap mata rantai punya tiga blok: payload sebagai teks, payload dalam base64, dan tanda tangan dalam base64. Salin dua blok base64 dari mata rantai 0 ke berkas bernama <code>link0-payload.b64</code> dan <code>link0-sig.b64</code>. Di Windows, gunakan perintah di bagian "Di Windows" di bawah. Di macOS atau Linux, jalankan:',
         'c_step_1': '1. Dekode payload. base64 -d mengabaikan pembungkusan baris di PDF.',
         'c_step_2': '2. Dekode tanda tangan.',
         'c_step_3': '3. Unduh kunci publik ParkProof.',
         'c_step_4': '4. Cek tanda tangan. Keluaran yang diharapkan: "Verified OK".',
         'p_repeat': 'Lakukan langkah 1, 2, dan 4 untuk setiap mata rantai, dengan nama berkasnya sendiri (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, dan seterusnya). Jangan menyalin teks payload yang bisa dibaca sebagai ganti blok base64: PDF memotong baris yang panjang, sehingga byte-nya berubah dan pengecekan gagal.',
         'h3_windows': 'Di Windows',
-        'p_windows': 'Di cmd atau PowerShell, <code>base64 -d</code> tidak tersedia. Dekode dengan <code>certutil</code>, yang sudah ada di Windows, dan di PowerShell ketik <code>curl.exe</code> sebagai ganti <code>curl</code>. Kamu juga bisa menjalankan semua perintah di halaman ini persis seperti tertulis di Git Bash.',
+        'c_win_1': '1. Dekode payload.',
+        'p_windows_files': 'Jika kamu menyimpan kedua blok itu dengan Notepad, pilih jenis berkas "Semua file" (All files). Kalau tidak, Notepad menambahkan .txt ke nama berkasnya. Lalu buka folder tempat berkas itu disimpan di File Explorer, ketik <code>powershell</code> di bilah alamat, dan tekan Enter. PowerShell akan terbuka di folder itu.',
+        'p_windows': 'PowerShell tidak punya <code>base64 -d</code>, jadi dekode dengan <code>certutil</code>, yang sudah ada di Windows, dan ketik <code>curl.exe</code> sebagai ganti <code>curl</code>. PowerShell biasanya juga tidak bisa menemukan <code>openssl</code>, jadi langkah 4 diawali dengan memberi tahu PowerShell di mana Git for Windows menyimpan <code>openssl</code>. Ini berlaku sampai kamu menutup jendelanya: di jendela baru, jalankan lagi langkah 4 sebelum perintah <code>openssl</code> lainnya.',
         'h2_chain': 'Cek bahwa mata rantai tersambung berurutan',
         'p_chain': 'Setiap mata rantai setelah mata rantai 0 memuat <code>parent_payload_sha256</code>: SHA-256 dari payload mata rantai sebelumnya. Cetak SHA-256 setiap berkas payload dan bandingkan dengan nilai di mata rantai berikutnya.',
         'c_chain_1': '5. Cetak SHA-256 payload mata rantai 0.',
@@ -441,12 +471,12 @@ STEPS = {
         'c_photo_2': '7. Cetak SHA-256-nya.',
         'c_photo_3': '8. Lihat mata rantai dan kolom mana yang menandatanganinya.',
         'p_photo_match': 'Nilai hex itu harus sama dengan <code>sha256</code> foto tersebut di dalam payload yang ditandatangani dari setiap mata rantai di <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code>, atau <code>ambient_photo_sha256</code> di mata rantai 0, atau sebuah <code>sha256</code> di bawah <code>photos</code>, <code>photo</code>, atau <code>return_photos</code> di mata rantai berikutnya. Cocokkan dengan payload yang tanda tangannya sudah kamu cek di langkah 4, bukan hanya dengan <code>sha256</code> di sebelah foto dalam berkas, yang tidak ditandatangani. Gunakan <code>.photos[1]</code> untuk foto kedua, dan seterusnya.',
-        'p_photo_nojq': 'Tanpa jq, buka berkas di editor teks, salin nilai <code>bytes_base64</code> sebuah foto ke berkas bernama <code>photo1.b64</code>, lalu jalankan <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.',
+        'p_photo_nojq': 'Tanpa jq, buka berkas di editor teks, salin nilai <code>bytes_base64</code> sebuah foto ke berkas bernama <code>photo1.b64</code>, lalu jalankan <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.',
         'p_photo_windows': 'Di Windows, PowerShell bisa membaca berkas itu sendiri:',
         'callout_photo_label': 'Pengecekan foto adalah langkah terpisah.',
         'callout_photo_body': '<code>Verified OK</code> menunjukkan sidik jari di dalam payload tidak berubah. Hanya menghitung ulang hash foto asli yang bisa menunjukkan bahwa foto itu adalah foto yang ditandatangani. Jika hash-nya berbeda, foto itu bukan foto yang ditandatangani ParkProof, meskipun pengecekan tanda tangan lolos. Jika berkas tidak memuat byte sebuah foto (<code>bytes</code> bernilai <code>not_on_this_device</code>, atau <code>withheld_permit</code> untuk foto izin yang tidak disertakan pengemudi), berkas itu tidak bisa dipakai untuk mengecek foto tersebut.',
         'h2_file': 'Memakai berkas bukti sebagai ganti PDF',
-        'p_file': 'Berkas bukti juga memuat payload dan tanda tangan setiap mata rantai dalam base64, jadi kamu bisa melakukan langkah 1 sampai 5 tanpa PDF. Ambil mata rantai 0 dari berkas, lalu jalankan langkah 3 sampai 5 seperti di atas:',
+        'p_file': 'Berkas bukti juga memuat payload dan tanda tangan setiap mata rantai dalam base64, jadi kamu bisa melakukan langkah 1 sampai 5 tanpa PDF. Ambil mata rantai 0 dari berkas, lalu jalankan langkah 3 sampai 5 seperti di atas (di Windows, gunakan langkah 3 dan 4 di bagian "Di Windows"):',
         'p_file_windows': 'Di PowerShell:',
         'pass_body': '<code>Verified OK</code>: payload itu persis yang ditandatangani ParkProof. Detail dan sidik jari foto di dalamnya tidak berubah sejak ParkProof menandatanganinya, pada waktu <code>signed_at</code> di dalamnya. Foto-fotonya sendiri dicek di langkah 6 sampai 8.',
         'fail_body': '<code>Verification failure</code>: payload atau tanda tangan bukan yang ditandatangani ParkProof. Catatan itu mungkin telah diubah, atau sebuah blok tersalin dengan keliru. Salin ulang blok base64 secara lengkap dan coba lagi sebelum menarik kesimpulan.',
@@ -463,16 +493,18 @@ STEPS = {
         'p_verifying_1': 'ParkProof 기록은 링크라는 여러 부분으로 나누어 서명됩니다. 링크 0은 ParkProof가 저장된 기록을 받을 때 서명됩니다. 이후의 각 링크(주차할 때의 세부 정보, 차량 상태 사진, 결제 증빙 사진, 출차 등)는 ParkProof가 받을 때 서명되며 바로 앞 링크의 SHA-256을 담고 있어, 링크들이 하나의 체인을 이룹니다. 각 링크에는 <strong>페이로드</strong>(서명된 정확한 텍스트로, 사진의 SHA-256 디지털 지문 포함)와 ParkProof의 개인 키(ECDSA P-256)로 만든 <strong>서명</strong>이 있으며, 이 개인 키는 AWS KMS 밖으로 나가지 않습니다. 증거 PDF는 서명 부록에 모든 링크를 인쇄합니다. 기록의 <strong>증거 파일</strong>(운전자가 앱의 기록 화면에서 다운로드할 수 있는 .json 파일)에는 같은 페이로드와 서명, 그리고 원본 사진이 들어 있습니다.',
         'p_verifying_2': '서명을 확인하는 데 필요한 <strong>공개 키</strong>는 ' + KEY_LINK + '에 게시되어 있습니다. 브라우저에서 열어 로드되는지 확인한 다음 저장하세요.',
         'li_need_1': '<strong>증거 PDF 또는 증거 파일</strong>. 기록을 제출하는 사람에게서 받습니다. 사진을 확인하려면 증거 파일이 필요합니다.',
-        'li_need_2': '<strong><code>openssl</code></strong>. macOS와 대부분의 Linux 시스템에 들어 있습니다. Windows에서는 Git for Windows(Git Bash)나 WSL에 들어 있습니다.',
+        'li_need_2': '<strong><code>openssl</code></strong>. macOS와 대부분의 Linux 시스템에 들어 있습니다. Windows에서는 Git for Windows에 들어 있으며, 아래 단계에서 PowerShell에 그 위치를 알려 줍니다.',
         'li_need_3': '<strong>몇 분.</strong>',
-        'p_steps': 'PDF에서 맨 뒤의 서명 부록으로 가세요. 각 링크에는 텍스트로 된 페이로드, base64로 된 페이로드, base64로 된 서명의 세 블록이 있습니다. 링크 0의 base64 블록 두 개를 <code>link0-payload.b64</code>와 <code>link0-sig.b64</code>라는 파일에 복사한 다음 실행하세요:',
+        'p_steps': 'PDF에서 맨 뒤의 서명 부록으로 가세요. 각 링크에는 텍스트로 된 페이로드, base64로 된 페이로드, base64로 된 서명의 세 블록이 있습니다. 링크 0의 base64 블록 두 개를 <code>link0-payload.b64</code>와 <code>link0-sig.b64</code>라는 파일에 복사하세요. Windows에서는 아래 "Windows에서" 부분의 명령을 사용하세요. macOS나 Linux에서는 다음을 실행하세요:',
         'c_step_1': '1. 페이로드를 디코딩합니다. base64 -d는 PDF의 줄바꿈을 무시합니다.',
         'c_step_2': '2. 서명을 디코딩합니다.',
         'c_step_3': '3. ParkProof의 공개 키를 다운로드합니다.',
         'c_step_4': '4. 서명을 확인합니다. 예상 출력: "Verified OK".',
         'p_repeat': '각 링크마다 해당 파일 이름(<code>link1-payload.b64</code>, <code>link1-sig.b64</code> 등)으로 1, 2, 4단계를 반복하세요. base64 블록 대신 읽을 수 있는 페이로드 텍스트를 복사하지 마세요. PDF는 긴 줄을 줄바꿈하므로 바이트가 바뀌어 확인에 실패합니다.',
         'h3_windows': 'Windows에서',
-        'p_windows': 'cmd나 PowerShell에는 <code>base64 -d</code>가 없습니다. Windows에 들어 있는 <code>certutil</code>로 디코딩하고, PowerShell에서는 <code>curl</code> 대신 <code>curl.exe</code>를 입력하세요. Git Bash에서는 이 페이지의 모든 명령을 그대로 실행할 수도 있습니다.',
+        'c_win_1': '1. 페이로드를 디코딩합니다.',
+        'p_windows_files': '두 블록을 메모장으로 저장할 때는 파일 형식으로 "모든 파일"(All files)을 선택하세요. 그러지 않으면 메모장이 파일 이름 뒤에 .txt를 붙입니다. 그런 다음 파일 탐색기에서 파일이 있는 폴더를 열고, 주소 표시줄에 <code>powershell</code>을 입력한 뒤 Enter 키를 누르세요. 그러면 PowerShell이 그 폴더에서 열립니다.',
+        'p_windows': 'PowerShell에는 <code>base64 -d</code>가 없으므로 Windows에 들어 있는 <code>certutil</code>로 디코딩하고, <code>curl</code> 대신 <code>curl.exe</code>를 입력하세요. PowerShell은 보통 <code>openssl</code>도 찾지 못하므로, 4단계에서는 먼저 <code>openssl</code>이 Git for Windows의 어디에 있는지 PowerShell에 알려 줍니다. 이 설정은 창을 닫으면 사라집니다. 새 창에서는 다른 <code>openssl</code> 명령을 실행하기 전에 4단계를 다시 실행하세요.',
         'h2_chain': '링크가 순서대로 이어져 있는지 확인',
         'p_chain': '링크 0 다음의 각 링크에는 <code>parent_payload_sha256</code>, 즉 바로 앞 링크 페이로드의 SHA-256이 들어 있습니다. 각 페이로드 파일의 SHA-256을 출력해 다음 링크의 값과 비교하세요.',
         'c_chain_1': '5. 링크 0 페이로드의 SHA-256을 출력합니다.',
@@ -485,12 +517,12 @@ STEPS = {
         'c_photo_2': '7. 사진의 SHA-256을 출력합니다.',
         'c_photo_3': '8. 어느 링크의 어느 필드가 서명했는지 확인합니다.',
         'p_photo_match': '이 16진수 값은 <code>signed_in</code>에 있는 각 링크의 서명된 페이로드 안에 있는 해당 사진의 <code>sha256</code>과 같아야 합니다. 링크 0에서는 <code>sign_photo_sha256</code>, <code>car_photo_sha256</code>, <code>ambient_photo_sha256</code>이고, 이후 링크에서는 <code>photos</code>, <code>photo</code>, <code>return_photos</code> 아래의 <code>sha256</code>입니다. 파일에서 사진 옆에 있는 <code>sha256</code>은 서명되지 않았으므로, 그것만이 아니라 4단계에서 서명을 확인한 페이로드와 비교하세요. 두 번째 사진은 <code>.photos[1]</code>을 사용하는 식입니다.',
-        'p_photo_nojq': 'jq가 없다면 텍스트 편집기로 파일을 열어 사진의 <code>bytes_base64</code> 값을 <code>photo1.b64</code>라는 파일에 복사한 다음 <code>base64 -d photo1.b64 &gt; photo1.jpg</code>를 실행하세요.',
+        'p_photo_nojq': 'jq가 없다면 텍스트 편집기로 파일을 열어 사진의 <code>bytes_base64</code> 값을 <code>photo1.b64</code>라는 파일에 복사한 다음 <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>를 실행하세요.',
         'p_photo_windows': 'Windows에서는 PowerShell이 파일을 직접 읽을 수 있습니다:',
         'callout_photo_label': '사진 확인은 별도의 단계입니다.',
         'callout_photo_body': '<code>Verified OK</code>는 페이로드 안의 디지털 지문이 변경되지 않았음을 보여 줍니다. 원본 사진의 해시를 다시 계산해야만 그 사진이 서명된 사진임을 보여 줄 수 있습니다. 해시가 다르면 서명 확인을 통과했더라도 그 사진은 ParkProof가 서명한 사진이 아닙니다. 파일에 사진의 바이트가 없다면(<code>bytes</code>가 <code>not_on_this_device</code>이거나, 운전자가 포함하지 않기로 한 허가증 사진이라 <code>withheld_permit</code>인 경우) 그 파일로는 해당 사진을 확인할 수 없습니다.',
         'h2_file': 'PDF 대신 증거 파일 사용하기',
-        'p_file': '증거 파일에는 각 링크의 페이로드와 서명도 base64로 들어 있으므로 PDF 없이 1~5단계를 할 수 있습니다. 파일에서 링크 0을 꺼낸 다음 위와 같이 3~5단계를 실행하세요:',
+        'p_file': '증거 파일에는 각 링크의 페이로드와 서명도 base64로 들어 있으므로 PDF 없이 1~5단계를 할 수 있습니다. 파일에서 링크 0을 꺼낸 다음 위와 같이 3~5단계를 실행하세요(Windows에서는 "Windows에서" 부분의 3단계와 4단계를 사용하세요):',
         'p_file_windows': 'PowerShell에서:',
         'pass_body': '<code>Verified OK</code>: 페이로드가 ParkProof가 서명한 것과 정확히 같습니다. 그 안의 내용과 사진 지문은 페이로드 안의 <code>signed_at</code> 시각에 ParkProof가 서명한 이후 변경되지 않았습니다. 사진 자체는 6~8단계에서 확인합니다.',
         'fail_body': '<code>Verification failure</code>: 페이로드나 서명이 ParkProof가 서명한 것이 아닙니다. 기록이 변경되었거나 블록이 잘못 복사되었을 수 있습니다. 결론을 내리기 전에 base64 블록을 빠짐없이 다시 복사해 다시 시도하세요.',
@@ -507,16 +539,18 @@ STEPS = {
         'p_verifying_1': "Un record ParkProof è firmato in parti, chiamate anelli. L'anello 0 viene firmato quando ParkProof riceve il record salvato. Ogni anello successivo, come i dettagli al momento del parcheggio, le foto delle condizioni dell'auto, una foto della prova di pagamento o la partenza, viene firmato quando ParkProof lo riceve e contiene lo SHA-256 dell'anello precedente, così gli anelli formano una catena. Ogni anello ha un <strong>payload</strong> (il testo esatto che è stato firmato, comprese le impronte digitali SHA-256 delle sue foto) e una <strong>firma</strong> fatta con la chiave privata di ParkProof (ECDSA P-256), che non esce mai da AWS KMS. Il PDF di prova stampa ogni anello nella sua appendice di firma. Il <strong>file delle prove</strong> del record (un file .json che il conducente può scaricare dal record nell'app) contiene gli stessi payload e le stesse firme, più le foto originali.",
         'p_verifying_2': 'La <strong>chiave pubblica</strong> necessaria per verificare le firme è pubblicata su ' + KEY_LINK + '. Aprila nel browser per confermare che si carica, poi salvala.',
         'li_need_1': '<strong>Il PDF di prova o il file delle prove</strong>, fornito da chi presenta il record. Per verificare le foto serve il file delle prove.',
-        'li_need_2': '<strong><code>openssl</code></strong>. È incluso in macOS e nella maggior parte dei sistemi Linux. Su Windows è incluso in Git for Windows (Git Bash) o in WSL.',
+        'li_need_2': '<strong><code>openssl</code></strong>. È incluso in macOS e nella maggior parte dei sistemi Linux. Su Windows è incluso in Git for Windows, e i passaggi qui sotto indicano a PowerShell dove trovarlo.',
         'li_need_3': '<strong>Qualche minuto.</strong>',
-        'p_steps': "Nel PDF, vai all'appendice di firma in fondo. Ogni anello ha tre blocchi: il payload come testo, il payload in base64 e la firma in base64. Copia i due blocchi base64 dell'anello 0 in file chiamati <code>link0-payload.b64</code> e <code>link0-sig.b64</code>, poi esegui:",
+        'p_steps': "Nel PDF, vai all'appendice di firma in fondo. Ogni anello ha tre blocchi: il payload come testo, il payload in base64 e la firma in base64. Copia i due blocchi base64 dell'anello 0 in file chiamati <code>link0-payload.b64</code> e <code>link0-sig.b64</code>. Su Windows, usa i comandi nella sezione \"Su Windows\" qui sotto. Su macOS o Linux, esegui:",
         'c_step_1': '1. Decodifica il payload. base64 -d ignora gli a capo del PDF.',
         'c_step_2': '2. Decodifica la firma.',
         'c_step_3': '3. Scarica la chiave pubblica di ParkProof.',
         'c_step_4': '4. Verifica la firma. Output atteso: "Verified OK".',
         'p_repeat': 'Ripeti i passaggi 1, 2 e 4 per ogni anello, con i relativi nomi di file (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> e così via). Non copiare il testo leggibile del payload al posto del blocco base64: il PDF manda a capo le righe lunghe, i byte cambiano e la verifica non riesce.',
         'h3_windows': 'Su Windows',
-        'p_windows': 'In cmd o PowerShell <code>base64 -d</code> non è disponibile. Decodifica con <code>certutil</code>, incluso in Windows, e in PowerShell digita <code>curl.exe</code> al posto di <code>curl</code>. Puoi anche eseguire tutti i comandi di questa pagina così come sono scritti in Git Bash.',
+        'c_win_1': '1. Decodifica il payload.',
+        'p_windows_files': 'Se salvi i due blocchi con Blocco note, scegli "Tutti i file" (All files) come tipo di file, altrimenti Blocco note aggiunge .txt ai nomi. Poi apri la loro cartella in Esplora file, digita <code>powershell</code> nella barra degli indirizzi e premi Invio. PowerShell si apre in quella cartella.',
+        'p_windows': "PowerShell non ha <code>base64 -d</code>, quindi decodifica con <code>certutil</code>, incluso in Windows, e digita <code>curl.exe</code> al posto di <code>curl</code>. Di solito PowerShell non trova nemmeno <code>openssl</code>, quindi il passaggio 4 comincia indicandogli dove Git for Windows tiene <code>openssl</code>. L'indicazione vale finché non chiudi la finestra: in una finestra nuova, ripeti il passaggio 4 prima di qualsiasi altro comando <code>openssl</code>.",
         'h2_chain': 'Controlla che gli anelli siano collegati in ordine',
         'p_chain': "Ogni anello dopo l'anello 0 contiene <code>parent_payload_sha256</code>: lo SHA-256 del payload dell'anello precedente. Stampa lo SHA-256 di ogni file payload e confrontalo con il valore nell'anello successivo.",
         'c_chain_1': "5. Stampa lo SHA-256 del payload dell'anello 0.",
@@ -529,12 +563,12 @@ STEPS = {
         'c_photo_2': '7. Stampa il suo SHA-256.',
         'c_photo_3': '8. Guarda quale anello e quale campo la firmano.',
         'p_photo_match': "Il valore esadecimale deve essere uguale allo <code>sha256</code> della foto nel payload firmato di ogni anello in <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> o <code>ambient_photo_sha256</code> nell'anello 0, oppure uno <code>sha256</code> sotto <code>photos</code>, <code>photo</code> o <code>return_photos</code> in un anello successivo. Confrontalo con il payload di cui hai controllato la firma al passo 4, non solo con lo <code>sha256</code> accanto alla foto nel file, che non è firmato. Usa <code>.photos[1]</code> per la seconda foto, e così via.",
-        'p_photo_nojq': 'Senza jq, apri il file in un editor di testo, copia il valore <code>bytes_base64</code> di una foto in un file chiamato <code>photo1.b64</code>, poi esegui <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.',
+        'p_photo_nojq': 'Senza jq, apri il file in un editor di testo, copia il valore <code>bytes_base64</code> di una foto in un file chiamato <code>photo1.b64</code>, poi esegui <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.',
         'p_photo_windows': 'Su Windows, PowerShell può leggere il file da sé:',
         'callout_photo_label': 'La verifica delle foto è un passaggio a parte.',
         'callout_photo_body': "<code>Verified OK</code> mostra che le impronte digitali nel payload non sono cambiate. Solo ricalcolare l'hash della foto originale mostra che la foto è quella firmata. Se gli hash sono diversi, quella foto non è quella firmata da ParkProof, anche se la verifica della firma è riuscita. Se il file non ha i byte di una foto (<code>bytes</code> vale <code>not_on_this_device</code>, oppure <code>withheld_permit</code> per la foto di un permesso che il conducente ha scelto di non includere), non si può usare per verificare quella foto.",
         'h2_file': 'Usare il file delle prove al posto del PDF',
-        'p_file': "Il file delle prove contiene anche il payload e la firma di ogni anello in base64, quindi puoi fare i passaggi da 1 a 5 senza il PDF. Estrai l'anello 0 dal file, poi esegui i passaggi da 3 a 5 come sopra:",
+        'p_file': "Il file delle prove contiene anche il payload e la firma di ogni anello in base64, quindi puoi fare i passaggi da 1 a 5 senza il PDF. Estrai l'anello 0 dal file, poi esegui i passaggi da 3 a 5 come sopra (su Windows, usa i passaggi 3 e 4 della sezione \"Su Windows\"):",
         'p_file_windows': 'In PowerShell:',
         'pass_body': "<code>Verified OK</code>: il payload è esattamente ciò che ParkProof ha firmato. I dettagli e le impronte digitali delle foto che contiene non sono cambiati da quando ParkProof li ha firmati, all'ora <code>signed_at</code> indicata al suo interno. Le foto stesse si verificano nei passaggi da 6 a 8.",
         'fail_body': '<code>Verification failure</code>: il payload o la firma non sono ciò che ParkProof ha firmato. Il record potrebbe essere stato modificato, oppure un blocco potrebbe essere stato copiato con un errore. Copia di nuovo i blocchi base64 per intero e riprova prima di trarre conclusioni.',
@@ -551,16 +585,18 @@ STEPS = {
         'p_verifying_1': 'Μια εγγραφή ParkProof υπογράφεται σε μέρη, που λέγονται κρίκοι. Ο κρίκος 0 υπογράφεται όταν το ParkProof λάβει την αποθηκευμένη εγγραφή. Κάθε επόμενος κρίκος, όπως τα στοιχεία κατά τη στάθμευση, οι φωτογραφίες κατάστασης του αυτοκινήτου, μια φωτογραφία απόδειξης πληρωμής ή η αναχώρηση, υπογράφεται όταν το λάβει το ParkProof και περιέχει το SHA-256 του προηγούμενου κρίκου, ώστε οι κρίκοι να σχηματίζουν αλυσίδα. Κάθε κρίκος έχει ένα <strong>payload</strong> (το ακριβές κείμενο που υπογράφηκε, μαζί με τα αποτυπώματα SHA-256 των φωτογραφιών του) και μια <strong>υπογραφή</strong> με το ιδιωτικό κλειδί του ParkProof (ECDSA P-256), που δεν φεύγει ποτέ από το AWS KMS. Το PDF αποδεικτικών τυπώνει κάθε κρίκο στο παράρτημα υπογραφής. Το <strong>αρχείο αποδεικτικών</strong> της εγγραφής (ένα αρχείο .json που ο οδηγός μπορεί να κατεβάσει από την εγγραφή στην εφαρμογή) περιέχει τα ίδια payload και τις ίδιες υπογραφές, καθώς και τις πρωτότυπες φωτογραφίες.',
         'p_verifying_2': 'Το <strong>δημόσιο κλειδί</strong> που χρειάζεται για τον έλεγχο των υπογραφών δημοσιεύεται στο ' + KEY_LINK + '. Άνοιξέ το σε έναν browser για να δεις ότι φορτώνει, και μετά αποθήκευσέ το.',
         'li_need_1': '<strong>Το PDF αποδεικτικών ή το αρχείο αποδεικτικών</strong>, από το άτομο που προσκομίζει την εγγραφή. Για τον έλεγχο των φωτογραφιών χρειάζεται το αρχείο αποδεικτικών.',
-        'li_need_2': '<strong><code>openssl</code></strong>. Υπάρχει στο macOS και στα περισσότερα συστήματα Linux. Στα Windows, υπάρχει στο Git for Windows (Git Bash) ή στο WSL.',
+        'li_need_2': '<strong><code>openssl</code></strong>. Υπάρχει στο macOS και στα περισσότερα συστήματα Linux. Στα Windows, υπάρχει στο Git for Windows, και τα παρακάτω βήματα δείχνουν στο PowerShell πού να το βρει.',
         'li_need_3': '<strong>Λίγα λεπτά.</strong>',
-        'p_steps': 'Στο PDF, πήγαινε στο παράρτημα υπογραφής στο τέλος. Κάθε κρίκος έχει τρία μπλοκ: το payload ως κείμενο, το payload σε base64 και την υπογραφή σε base64. Αντίγραψε τα δύο μπλοκ base64 του κρίκου 0 σε αρχεία με ονόματα <code>link0-payload.b64</code> και <code>link0-sig.b64</code>, και μετά τρέξε:',
+        'p_steps': 'Στο PDF, πήγαινε στο παράρτημα υπογραφής στο τέλος. Κάθε κρίκος έχει τρία μπλοκ: το payload ως κείμενο, το payload σε base64 και την υπογραφή σε base64. Αντίγραψε τα δύο μπλοκ base64 του κρίκου 0 σε αρχεία με ονόματα <code>link0-payload.b64</code> και <code>link0-sig.b64</code>. Στα Windows, χρησιμοποίησε τις εντολές στην ενότητα "Στα Windows" παρακάτω. Στο macOS ή στο Linux, τρέξε:',
         'c_step_1': '1. Αποκωδικοποίησε το payload. Το base64 -d αγνοεί τις αλλαγές γραμμής του PDF.',
         'c_step_2': '2. Αποκωδικοποίησε την υπογραφή.',
         'c_step_3': '3. Κατέβασε το δημόσιο κλειδί του ParkProof.',
         'c_step_4': '4. Έλεγξε την υπογραφή. Αναμενόμενη έξοδος: "Verified OK".',
         'p_repeat': 'Κάνε τα βήματα 1, 2 και 4 για κάθε κρίκο, με τα δικά του ονόματα αρχείων (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> κ.ο.κ.). Μην αντιγράφεις το αναγνώσιμο κείμενο του payload αντί για το μπλοκ base64: το PDF αναδιπλώνει τις μεγάλες γραμμές, τα bytes αλλάζουν και ο έλεγχος αποτυγχάνει.',
         'h3_windows': 'Στα Windows',
-        'p_windows': 'Στο cmd ή στο PowerShell δεν υπάρχει <code>base64 -d</code>. Αποκωδικοποίησε με το <code>certutil</code>, που υπάρχει στα Windows, και στο PowerShell πληκτρολόγησε <code>curl.exe</code> αντί για <code>curl</code>. Μπορείς επίσης να τρέξεις όλες τις εντολές αυτής της σελίδας όπως είναι γραμμένες στο Git Bash.',
+        'c_win_1': '1. Αποκωδικοποίησε το payload.',
+        'p_windows_files': 'Αν αποθηκεύσεις τα δύο μπλοκ με το Σημειωματάριο, διάλεξε "Όλα τα αρχεία" (All files) ως τύπο αρχείου, αλλιώς το Σημειωματάριο προσθέτει .txt στα ονόματά τους. Μετά άνοιξε τον φάκελό τους στην Εξερεύνηση αρχείων, πληκτρολόγησε <code>powershell</code> στη γραμμή διευθύνσεων και πάτησε Enter. Το PowerShell ανοίγει σε αυτόν τον φάκελο.',
+        'p_windows': "Το PowerShell δεν έχει <code>base64 -d</code>, οπότε αποκωδικοποίησε με το <code>certutil</code>, που υπάρχει στα Windows, και πληκτρολόγησε <code>curl.exe</code> αντί για <code>curl</code>. Συνήθως το PowerShell δεν βρίσκει ούτε το <code>openssl</code>, γι' αυτό και το βήμα 4 ξεκινά δείχνοντάς του πού βρίσκεται το <code>openssl</code> στο Git for Windows. Αυτό ισχύει μέχρι να κλείσεις το παράθυρο: σε νέο παράθυρο, τρέξε ξανά το βήμα 4 πριν από οποιαδήποτε άλλη εντολή <code>openssl</code>.",
         'h2_chain': 'Έλεγξε ότι οι κρίκοι συνδέονται με τη σειρά',
         'p_chain': 'Κάθε κρίκος μετά τον κρίκο 0 περιέχει το <code>parent_payload_sha256</code>: το SHA-256 του payload του προηγούμενου κρίκου. Τύπωσε το SHA-256 κάθε αρχείου payload και σύγκρινέ το με την τιμή στον επόμενο κρίκο.',
         'c_chain_1': '5. Τύπωσε το SHA-256 του payload του κρίκου 0.',
@@ -573,12 +609,12 @@ STEPS = {
         'c_photo_2': '7. Τύπωσε το SHA-256 της.',
         'c_photo_3': '8. Δες ποιος κρίκος και ποιο πεδίο την υπογράφουν.',
         'p_photo_match': 'Η δεκαεξαδική τιμή πρέπει να είναι ίση με το <code>sha256</code> της φωτογραφίας μέσα στο υπογεγραμμένο payload κάθε κρίκου στο <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> ή <code>ambient_photo_sha256</code> στον κρίκο 0, ή ένα <code>sha256</code> κάτω από τα <code>photos</code>, <code>photo</code> ή <code>return_photos</code> σε επόμενο κρίκο. Σύγκρινέ την με το payload του οποίου την υπογραφή έλεγξες στο βήμα 4, όχι μόνο με το <code>sha256</code> δίπλα στη φωτογραφία στο αρχείο, το οποίο δεν είναι υπογεγραμμένο. Χρησιμοποίησε <code>.photos[1]</code> για τη δεύτερη φωτογραφία, κ.ο.κ.',
-        'p_photo_nojq': 'Χωρίς jq, άνοιξε το αρχείο σε έναν επεξεργαστή κειμένου, αντίγραψε την τιμή <code>bytes_base64</code> μιας φωτογραφίας σε ένα αρχείο με όνομα <code>photo1.b64</code>, και μετά τρέξε <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.',
+        'p_photo_nojq': 'Χωρίς jq, άνοιξε το αρχείο σε έναν επεξεργαστή κειμένου, αντίγραψε την τιμή <code>bytes_base64</code> μιας φωτογραφίας σε ένα αρχείο με όνομα <code>photo1.b64</code>, και μετά τρέξε <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.',
         'p_photo_windows': 'Στα Windows, το PowerShell μπορεί να διαβάσει το αρχείο μόνο του:',
         'callout_photo_label': 'Ο έλεγχος των φωτογραφιών είναι ξεχωριστό βήμα.',
         'callout_photo_body': 'Το <code>Verified OK</code> δείχνει ότι τα αποτυπώματα μέσα στο payload δεν έχουν αλλάξει. Μόνο ο εκ νέου υπολογισμός του hash της πρωτότυπης φωτογραφίας δείχνει ότι η φωτογραφία είναι αυτή που υπογράφηκε. Αν τα hash διαφέρουν, η φωτογραφία δεν είναι αυτή που υπέγραψε το ParkProof, ακόμη κι αν ο έλεγχος της υπογραφής πέτυχε. Αν το αρχείο δεν έχει τα bytes μιας φωτογραφίας (το <code>bytes</code> είναι <code>not_on_this_device</code>, ή <code>withheld_permit</code> για φωτογραφία άδειας που ο οδηγός επέλεξε να μην συμπεριλάβει), δεν μπορεί να χρησιμοποιηθεί για τον έλεγχο αυτής της φωτογραφίας.',
         'h2_file': 'Χρήση του αρχείου αποδεικτικών αντί για το PDF',
-        'p_file': 'Το αρχείο αποδεικτικών περιέχει επίσης το payload και την υπογραφή κάθε κρίκου σε base64, οπότε μπορείς να κάνεις τα βήματα 1 έως 5 χωρίς το PDF. Βγάλε τον κρίκο 0 από το αρχείο και μετά τρέξε τα βήματα 3 έως 5 όπως παραπάνω:',
+        'p_file': 'Το αρχείο αποδεικτικών περιέχει επίσης το payload και την υπογραφή κάθε κρίκου σε base64, οπότε μπορείς να κάνεις τα βήματα 1 έως 5 χωρίς το PDF. Βγάλε τον κρίκο 0 από το αρχείο και μετά τρέξε τα βήματα 3 έως 5 όπως παραπάνω (στα Windows, χρησιμοποίησε τα βήματα 3 και 4 από την ενότητα "Στα Windows"):',
         'p_file_windows': 'Στο PowerShell:',
         'pass_body': '<code>Verified OK</code>: το payload είναι ακριβώς αυτό που υπέγραψε το ParkProof. Τα στοιχεία και τα αποτυπώματα φωτογραφιών που περιέχει δεν έχουν αλλάξει από τότε που τα υπέγραψε το ParkProof, την ώρα <code>signed_at</code> που αναγράφεται μέσα του. Οι ίδιες οι φωτογραφίες ελέγχονται στα βήματα 6 έως 8.',
         'fail_body': '<code>Verification failure</code>: το payload ή η υπογραφή δεν είναι αυτό που υπέγραψε το ParkProof. Η εγγραφή μπορεί να έχει αλλάξει ή κάποιο μπλοκ μπορεί να έχει αντιγραφεί με λάθος. Αντίγραψε ξανά ολόκληρα τα μπλοκ base64 και δοκίμασε ξανά πριν βγάλεις συμπεράσματα.',
@@ -595,16 +631,18 @@ STEPS = {
         'p_verifying_1': 'ParkProof रिकॉर्ड पर हिस्सों में हस्ताक्षर होते हैं, जिन्हें कड़ियाँ कहते हैं। ParkProof को सहेजा गया रिकॉर्ड मिलने पर कड़ी 0 पर हस्ताक्षर होते हैं। बाद की हर कड़ी, जैसे पार्क करते समय का विवरण, कार की हालत की फ़ोटो, भुगतान के प्रमाण की फ़ोटो या प्रस्थान, ParkProof को मिलने पर हस्ताक्षरित होती है और उसमें पिछली कड़ी का SHA-256 होता है, इसलिए कड़ियाँ मिलकर एक शृंखला बनाती हैं। हर कड़ी में एक <strong>पेलोड</strong> (वह सटीक पाठ जिस पर हस्ताक्षर हुए, उसकी फ़ोटो के SHA-256 फिंगरप्रिंट सहित) और ParkProof की निजी कुंजी (ECDSA P-256) से बना एक <strong>हस्ताक्षर</strong> होता है, और यह कुंजी कभी AWS KMS से बाहर नहीं जाती। साक्ष्य PDF अपने हस्ताक्षर परिशिष्ट में हर कड़ी छापता है। रिकॉर्ड की <strong>साक्ष्य फ़ाइल</strong> (एक .json फ़ाइल, जिसे ऐप में रिकॉर्ड से डाउनलोड किया जा सकता है) में वही पेलोड और हस्ताक्षर होते हैं, और साथ में मूल फ़ोटो भी।',
         'p_verifying_2': 'हस्ताक्षर जाँचने के लिए ज़रूरी <strong>सार्वजनिक कुंजी</strong> ' + KEY_LINK + ' पर प्रकाशित है। यह पुष्टि करने के लिए कि यह लोड होती है, इसे ब्राउज़र में खोलें, फिर सहेजें।',
         'li_need_1': '<strong>साक्ष्य PDF या साक्ष्य फ़ाइल</strong>, जो रिकॉर्ड पेश करने वाले व्यक्ति से मिलेगी। फ़ोटो जाँचने के लिए साक्ष्य फ़ाइल ज़रूरी है।',
-        'li_need_2': '<strong><code>openssl</code></strong>। यह macOS और ज़्यादातर Linux सिस्टम में होता है। Windows पर यह Git for Windows (Git Bash) या WSL में होता है।',
+        'li_need_2': '<strong><code>openssl</code></strong>। यह macOS और ज़्यादातर Linux सिस्टम में होता है। Windows पर यह Git for Windows में होता है, और नीचे दिए चरण PowerShell को बताते हैं कि यह कहाँ है।',
         'li_need_3': '<strong>कुछ मिनट।</strong>',
-        'p_steps': 'PDF में पीछे दिए हस्ताक्षर परिशिष्ट पर जाएँ। हर कड़ी के तीन ब्लॉक होते हैं: पाठ के रूप में पेलोड, base64 में पेलोड और base64 में हस्ताक्षर। कड़ी 0 के दोनों base64 ब्लॉक <code>link0-payload.b64</code> और <code>link0-sig.b64</code> नाम की फ़ाइलों में कॉपी करें, फिर चलाएँ:',
+        'p_steps': 'PDF में पीछे दिए हस्ताक्षर परिशिष्ट पर जाएँ। हर कड़ी के तीन ब्लॉक होते हैं: पाठ के रूप में पेलोड, base64 में पेलोड और base64 में हस्ताक्षर। कड़ी 0 के दोनों base64 ब्लॉक <code>link0-payload.b64</code> और <code>link0-sig.b64</code> नाम की फ़ाइलों में कॉपी करें। Windows पर, नीचे "Windows पर" भाग में दिए कमांड का उपयोग करें। macOS या Linux पर, ये चलाएँ:',
         'c_step_1': '1. पेलोड डिकोड करें। base64 -d, PDF की लाइन रैपिंग को अनदेखा करता है।',
         'c_step_2': '2. हस्ताक्षर डिकोड करें।',
         'c_step_3': '3. ParkProof की सार्वजनिक कुंजी डाउनलोड करें।',
         'c_step_4': '4. हस्ताक्षर जाँचें। अपेक्षित आउटपुट: "Verified OK"।',
         'p_repeat': 'हर कड़ी के लिए उसके अपने फ़ाइल नामों (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> आदि) के साथ चरण 1, 2 और 4 दोहराएँ। base64 ब्लॉक की जगह पढ़ने योग्य पेलोड पाठ कॉपी न करें: PDF लंबी लाइनों को तोड़ देता है, जिससे बाइट्स बदल जाते हैं और जाँच विफल हो जाती है।',
         'h3_windows': 'Windows पर',
-        'p_windows': 'cmd या PowerShell में <code>base64 -d</code> उपलब्ध नहीं है। Windows के साथ आने वाले <code>certutil</code> से डिकोड करें, और PowerShell में <code>curl</code> की जगह <code>curl.exe</code> टाइप करें। आप इस पृष्ठ के सभी कमांड Git Bash में वैसे ही चला भी सकते हैं जैसे लिखे हैं।',
+        'c_win_1': '1. पेलोड डिकोड करें।',
+        'p_windows_files': 'अगर ये दोनों ब्लॉक Notepad से सहेजने हों, तो फ़ाइल का प्रकार "सभी फ़ाइलें" (All files) चुनें, नहीं तो Notepad फ़ाइल के नाम में .txt जोड़ देता है। फिर फ़ाइल एक्सप्लोरर (File Explorer) में इन फ़ाइलों वाला फ़ोल्डर खोलें, एड्रेस बार में <code>powershell</code> टाइप करें और Enter दबाएँ। PowerShell उसी फ़ोल्डर में खुलेगा।',
+        'p_windows': 'PowerShell में <code>base64 -d</code> नहीं होता, इसलिए Windows के साथ आने वाले <code>certutil</code> से डिकोड करें, और <code>curl</code> की जगह <code>curl.exe</code> टाइप करें। PowerShell को आम तौर पर <code>openssl</code> भी नहीं मिलता, इसलिए चरण 4 सबसे पहले उसे बताता है कि Git for Windows में <code>openssl</code> कहाँ है। इसका असर विंडो बंद होने तक ही रहता है: नई विंडो में, किसी और <code>openssl</code> कमांड से पहले चरण 4 फिर से चलाएँ।',
         'h2_chain': 'जाँचें कि कड़ियाँ क्रम से जुड़ी हैं',
         'p_chain': 'कड़ी 0 के बाद की हर कड़ी में <code>parent_payload_sha256</code> होता है, यानी उससे पहले की कड़ी के पेलोड का SHA-256। हर पेलोड फ़ाइल का SHA-256 दिखाएँ और उसकी तुलना अगली कड़ी के मान से करें।',
         'c_chain_1': '5. कड़ी 0 के पेलोड का SHA-256 दिखाएँ।',
@@ -617,12 +655,12 @@ STEPS = {
         'c_photo_2': '7. उसका SHA-256 दिखाएँ।',
         'c_photo_3': '8. देखें कि किस कड़ी और किस फ़ील्ड में उस पर हस्ताक्षर हैं।',
         'p_photo_match': 'यह हेक्स मान <code>signed_in</code> में दी हर कड़ी के हस्ताक्षरित पेलोड में उस फ़ोटो के <code>sha256</code> के बराबर होना चाहिए: कड़ी 0 में <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> या <code>ambient_photo_sha256</code>, या बाद की कड़ी में <code>photos</code>, <code>photo</code> या <code>return_photos</code> के नीचे कोई <code>sha256</code>। इसकी तुलना उस पेलोड से करें जिसका हस्ताक्षर आपने चरण 4 में जाँचा है, न कि सिर्फ़ फ़ाइल में फ़ोटो के पास लिखे <code>sha256</code> से, जिस पर हस्ताक्षर नहीं है। दूसरी फ़ोटो के लिए <code>.photos[1]</code> का उपयोग करें, और इसी तरह आगे।',
-        'p_photo_nojq': 'jq के बिना, फ़ाइल को टेक्स्ट एडिटर में खोलें, किसी फ़ोटो का <code>bytes_base64</code> मान <code>photo1.b64</code> नाम की फ़ाइल में कॉपी करें, फिर <code>base64 -d photo1.b64 &gt; photo1.jpg</code> चलाएँ।',
+        'p_photo_nojq': 'jq के बिना, फ़ाइल को टेक्स्ट एडिटर में खोलें, किसी फ़ोटो का <code>bytes_base64</code> मान <code>photo1.b64</code> नाम की फ़ाइल में कॉपी करें, फिर <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code> चलाएँ।',
         'p_photo_windows': 'Windows पर PowerShell फ़ाइल को खुद पढ़ सकता है:',
         'callout_photo_label': 'फ़ोटो की जाँच एक अलग चरण है।',
         'callout_photo_body': '<code>Verified OK</code> दिखाता है कि पेलोड में दिए फिंगरप्रिंट नहीं बदले हैं। सिर्फ़ मूल फ़ोटो का हैश फिर से निकालने से ही पता चलता है कि फ़ोटो वही है जिस पर हस्ताक्षर हुए थे। अगर हैश अलग हैं, तो वह फ़ोटो वह नहीं है जिस पर ParkProof ने हस्ताक्षर किए थे, भले ही हस्ताक्षर की जाँच सफल रही हो। अगर फ़ाइल में किसी फ़ोटो के बाइट्स नहीं हैं (<code>bytes</code> का मान <code>not_on_this_device</code> है, या परमिट की ऐसी फ़ोटो के लिए <code>withheld_permit</code> है जिसे चालक ने शामिल न करना चुना), तो उस फ़ोटो की जाँच इस फ़ाइल से नहीं हो सकती।',
         'h2_file': 'PDF की जगह साक्ष्य फ़ाइल का उपयोग',
-        'p_file': 'साक्ष्य फ़ाइल में हर कड़ी का पेलोड और हस्ताक्षर भी base64 में होते हैं, इसलिए आप PDF के बिना चरण 1 से 5 कर सकते हैं। फ़ाइल से कड़ी 0 निकालें, फिर ऊपर की तरह चरण 3 से 5 चलाएँ:',
+        'p_file': 'साक्ष्य फ़ाइल में हर कड़ी का पेलोड और हस्ताक्षर भी base64 में होते हैं, इसलिए आप PDF के बिना चरण 1 से 5 कर सकते हैं। फ़ाइल से कड़ी 0 निकालें, फिर ऊपर की तरह चरण 3 से 5 चलाएँ (Windows पर, "Windows पर" भाग के चरण 3 और 4 का उपयोग करें):',
         'p_file_windows': 'PowerShell में:',
         'pass_body': '<code>Verified OK</code>: पेलोड ठीक वही है जिस पर ParkProof ने हस्ताक्षर किए थे। इसमें दिए विवरण और फ़ोटो के फिंगरप्रिंट, पेलोड में दिए <code>signed_at</code> समय पर ParkProof के हस्ताक्षर करने के बाद से नहीं बदले हैं। फ़ोटो खुद चरण 6 से 8 में जाँची जाती हैं।',
         'fail_body': '<code>Verification failure</code>: पेलोड या हस्ताक्षर वह नहीं है जिस पर ParkProof ने हस्ताक्षर किए थे। हो सकता है रिकॉर्ड बदला गया हो, या कोई ब्लॉक गलत कॉपी हुआ हो। निष्कर्ष निकालने से पहले base64 ब्लॉक पूरे फिर से कॉपी करें और दोबारा कोशिश करें।',
@@ -639,16 +677,18 @@ STEPS = {
         'p_verifying_1': "ParkProof ਰਿਕਾਰਡ 'ਤੇ ਹਿੱਸਿਆਂ ਵਿੱਚ ਹਸਤਾਖਰ ਹੁੰਦੇ ਹਨ, ਜਿਨ੍ਹਾਂ ਨੂੰ ਕੜੀਆਂ ਕਹਿੰਦੇ ਹਨ। ParkProof ਨੂੰ ਸੰਭਾਲਿਆ ਰਿਕਾਰਡ ਮਿਲਣ 'ਤੇ ਕੜੀ 0 'ਤੇ ਹਸਤਾਖਰ ਹੁੰਦੇ ਹਨ। ਬਾਅਦ ਦੀ ਹਰ ਕੜੀ, ਜਿਵੇਂ ਪਾਰਕ ਕਰਦੇ ਸਮੇਂ ਦੇ ਵੇਰਵੇ, ਕਾਰ ਦੀ ਹਾਲਤ ਦੀਆਂ ਫੋਟੋਆਂ, ਭੁਗਤਾਨ ਦੇ ਸਬੂਤ ਦੀ ਫੋਟੋ ਜਾਂ ਰਵਾਨਗੀ, ParkProof ਨੂੰ ਮਿਲਣ 'ਤੇ ਹਸਤਾਖਰਿਤ ਹੁੰਦੀ ਹੈ ਅਤੇ ਉਸ ਵਿੱਚ ਪਿਛਲੀ ਕੜੀ ਦਾ SHA-256 ਹੁੰਦਾ ਹੈ, ਇਸ ਲਈ ਕੜੀਆਂ ਮਿਲ ਕੇ ਇੱਕ ਲੜੀ ਬਣਾਉਂਦੀਆਂ ਹਨ। ਹਰ ਕੜੀ ਵਿੱਚ ਇੱਕ <strong>ਪੇਲੋਡ</strong> (ਉਹ ਸਹੀ ਲਿਖਤ ਜਿਸ 'ਤੇ ਹਸਤਾਖਰ ਹੋਏ, ਉਸ ਦੀਆਂ ਫੋਟੋਆਂ ਦੇ SHA-256 ਫਿੰਗਰਪ੍ਰਿੰਟਾਂ ਸਮੇਤ) ਅਤੇ ParkProof ਦੀ ਨਿੱਜੀ ਕੁੰਜੀ (ECDSA P-256) ਨਾਲ ਬਣਿਆ ਇੱਕ <strong>ਹਸਤਾਖਰ</strong> ਹੁੰਦਾ ਹੈ, ਅਤੇ ਇਹ ਕੁੰਜੀ ਕਦੇ AWS KMS ਤੋਂ ਬਾਹਰ ਨਹੀਂ ਜਾਂਦੀ। ਸਬੂਤ PDF ਆਪਣੀ ਹਸਤਾਖਰ ਅੰਤਿਕਾ ਵਿੱਚ ਹਰ ਕੜੀ ਛਾਪਦੀ ਹੈ। ਰਿਕਾਰਡ ਦੀ <strong>ਸਬੂਤ ਫ਼ਾਈਲ</strong> (ਇੱਕ .json ਫ਼ਾਈਲ, ਜਿਸ ਨੂੰ ਐਪ ਵਿੱਚ ਰਿਕਾਰਡ ਤੋਂ ਡਾਊਨਲੋਡ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ) ਵਿੱਚ ਉਹੀ ਪੇਲੋਡ ਅਤੇ ਹਸਤਾਖਰ ਹੁੰਦੇ ਹਨ, ਨਾਲ ਹੀ ਅਸਲ ਫੋਟੋਆਂ ਵੀ।",
         'p_verifying_2': 'ਹਸਤਾਖਰਾਂ ਦੀ ਜਾਂਚ ਲਈ ਲੋੜੀਂਦੀ <strong>ਜਨਤਕ ਕੁੰਜੀ</strong> ' + KEY_LINK + " 'ਤੇ ਪ੍ਰਕਾਸ਼ਿਤ ਹੈ। ਇਹ ਪੁਸ਼ਟੀ ਕਰਨ ਲਈ ਕਿ ਇਹ ਲੋਡ ਹੁੰਦੀ ਹੈ, ਇਸ ਨੂੰ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਖੋਲ੍ਹੋ, ਫਿਰ ਸੰਭਾਲੋ।",
         'li_need_1': '<strong>ਸਬੂਤ PDF ਜਾਂ ਸਬੂਤ ਫ਼ਾਈਲ</strong>, ਜੋ ਰਿਕਾਰਡ ਪੇਸ਼ ਕਰਨ ਵਾਲੇ ਵਿਅਕਤੀ ਤੋਂ ਮਿਲੇਗੀ। ਫੋਟੋਆਂ ਦੀ ਜਾਂਚ ਲਈ ਸਬੂਤ ਫ਼ਾਈਲ ਲੋੜੀਂਦੀ ਹੈ।',
-        'li_need_2': "<strong><code>openssl</code></strong>। ਇਹ macOS ਅਤੇ ਜ਼ਿਆਦਾਤਰ Linux ਸਿਸਟਮਾਂ ਵਿੱਚ ਹੁੰਦਾ ਹੈ। Windows 'ਤੇ ਇਹ Git for Windows (Git Bash) ਜਾਂ WSL ਵਿੱਚ ਹੁੰਦਾ ਹੈ।",
+        'li_need_2': "<strong><code>openssl</code></strong>। ਇਹ macOS ਅਤੇ ਜ਼ਿਆਦਾਤਰ Linux ਸਿਸਟਮਾਂ ਵਿੱਚ ਹੁੰਦਾ ਹੈ। Windows 'ਤੇ ਇਹ Git for Windows ਵਿੱਚ ਹੁੰਦਾ ਹੈ, ਅਤੇ ਹੇਠਾਂ ਦਿੱਤੇ ਕਦਮ PowerShell ਨੂੰ ਦੱਸਦੇ ਹਨ ਕਿ ਇਹ ਕਿੱਥੇ ਹੈ।",
         'li_need_3': '<strong>ਕੁਝ ਮਿੰਟ।</strong>',
-        'p_steps': "PDF ਵਿੱਚ ਪਿੱਛੇ ਦਿੱਤੀ ਹਸਤਾਖਰ ਅੰਤਿਕਾ 'ਤੇ ਜਾਓ। ਹਰ ਕੜੀ ਦੇ ਤਿੰਨ ਬਲਾਕ ਹੁੰਦੇ ਹਨ: ਲਿਖਤ ਵਜੋਂ ਪੇਲੋਡ, base64 ਵਿੱਚ ਪੇਲੋਡ ਅਤੇ base64 ਵਿੱਚ ਹਸਤਾਖਰ। ਕੜੀ 0 ਦੇ ਦੋਵੇਂ base64 ਬਲਾਕ <code>link0-payload.b64</code> ਅਤੇ <code>link0-sig.b64</code> ਨਾਂ ਦੀਆਂ ਫ਼ਾਈਲਾਂ ਵਿੱਚ ਕਾਪੀ ਕਰੋ, ਫਿਰ ਚਲਾਓ:",
+        'p_steps': "PDF ਵਿੱਚ ਪਿੱਛੇ ਦਿੱਤੀ ਹਸਤਾਖਰ ਅੰਤਿਕਾ 'ਤੇ ਜਾਓ। ਹਰ ਕੜੀ ਦੇ ਤਿੰਨ ਬਲਾਕ ਹੁੰਦੇ ਹਨ: ਲਿਖਤ ਵਜੋਂ ਪੇਲੋਡ, base64 ਵਿੱਚ ਪੇਲੋਡ ਅਤੇ base64 ਵਿੱਚ ਹਸਤਾਖਰ। ਕੜੀ 0 ਦੇ ਦੋਵੇਂ base64 ਬਲਾਕ <code>link0-payload.b64</code> ਅਤੇ <code>link0-sig.b64</code> ਨਾਂ ਦੀਆਂ ਫ਼ਾਈਲਾਂ ਵਿੱਚ ਕਾਪੀ ਕਰੋ। Windows 'ਤੇ, ਹੇਠਾਂ \"Windows 'ਤੇ\" ਭਾਗ ਵਿੱਚ ਦਿੱਤੀਆਂ ਕਮਾਂਡਾਂ ਵਰਤੋ। macOS ਜਾਂ Linux 'ਤੇ, ਇਹ ਚਲਾਓ:",
         'c_step_1': '1. ਪੇਲੋਡ ਡੀਕੋਡ ਕਰੋ। base64 -d, PDF ਦੀ ਲਾਈਨ ਰੈਪਿੰਗ ਨੂੰ ਅਣਡਿੱਠ ਕਰਦਾ ਹੈ।',
         'c_step_2': '2. ਹਸਤਾਖਰ ਡੀਕੋਡ ਕਰੋ।',
         'c_step_3': '3. ParkProof ਦੀ ਜਨਤਕ ਕੁੰਜੀ ਡਾਊਨਲੋਡ ਕਰੋ।',
         'c_step_4': '4. ਹਸਤਾਖਰ ਦੀ ਜਾਂਚ ਕਰੋ। ਉਮੀਦ ਕੀਤਾ ਆਉਟਪੁੱਟ: "Verified OK"।',
         'p_repeat': 'ਹਰ ਕੜੀ ਲਈ ਉਸ ਦੇ ਆਪਣੇ ਫ਼ਾਈਲ ਨਾਵਾਂ (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> ਆਦਿ) ਨਾਲ ਕਦਮ 1, 2 ਅਤੇ 4 ਦੁਹਰਾਓ। base64 ਬਲਾਕ ਦੀ ਥਾਂ ਪੜ੍ਹਨਯੋਗ ਪੇਲੋਡ ਲਿਖਤ ਕਾਪੀ ਨਾ ਕਰੋ: PDF ਲੰਬੀਆਂ ਲਾਈਨਾਂ ਨੂੰ ਤੋੜ ਦਿੰਦੀ ਹੈ, ਜਿਸ ਨਾਲ ਬਾਈਟਾਂ ਬਦਲ ਜਾਂਦੀਆਂ ਹਨ ਅਤੇ ਜਾਂਚ ਅਸਫਲ ਹੋ ਜਾਂਦੀ ਹੈ।',
         'h3_windows': "Windows 'ਤੇ",
-        'p_windows': 'cmd ਜਾਂ PowerShell ਵਿੱਚ <code>base64 -d</code> ਉਪਲਬਧ ਨਹੀਂ ਹੈ। Windows ਨਾਲ ਆਉਣ ਵਾਲੇ <code>certutil</code> ਨਾਲ ਡੀਕੋਡ ਕਰੋ, ਅਤੇ PowerShell ਵਿੱਚ <code>curl</code> ਦੀ ਥਾਂ <code>curl.exe</code> ਟਾਈਪ ਕਰੋ। ਤੁਸੀਂ ਇਸ ਪੰਨੇ ਦੀਆਂ ਸਾਰੀਆਂ ਕਮਾਂਡਾਂ Git Bash ਵਿੱਚ ਉਵੇਂ ਹੀ ਚਲਾ ਵੀ ਸਕਦੇ ਹੋ ਜਿਵੇਂ ਲਿਖੀਆਂ ਹਨ।',
+        'c_win_1': '1. ਪੇਲੋਡ ਡੀਕੋਡ ਕਰੋ।',
+        'p_windows_files': 'ਜੇ ਇਹ ਦੋਵੇਂ ਬਲਾਕ Notepad ਨਾਲ ਸੰਭਾਲਣੇ ਹੋਣ, ਤਾਂ ਫ਼ਾਈਲ ਦੀ ਕਿਸਮ "ਸਾਰੀਆਂ ਫ਼ਾਈਲਾਂ" (All files) ਚੁਣੋ, ਨਹੀਂ ਤਾਂ Notepad ਫ਼ਾਈਲ ਦੇ ਨਾਂ ਵਿੱਚ .txt ਜੋੜ ਦਿੰਦਾ ਹੈ। ਫਿਰ ਫ਼ਾਈਲ ਐਕਸਪਲੋਰਰ (File Explorer) ਵਿੱਚ ਇਨ੍ਹਾਂ ਫ਼ਾਈਲਾਂ ਵਾਲਾ ਫੋਲਡਰ ਖੋਲ੍ਹੋ, ਐਡਰੈੱਸ ਬਾਰ ਵਿੱਚ <code>powershell</code> ਟਾਈਪ ਕਰੋ ਅਤੇ Enter ਦਬਾਓ। PowerShell ਉਸੇ ਫੋਲਡਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।',
+        'p_windows': "PowerShell ਵਿੱਚ <code>base64 -d</code> ਨਹੀਂ ਹੁੰਦਾ, ਇਸ ਲਈ Windows ਨਾਲ ਆਉਣ ਵਾਲੇ <code>certutil</code> ਨਾਲ ਡੀਕੋਡ ਕਰੋ, ਅਤੇ <code>curl</code> ਦੀ ਥਾਂ <code>curl.exe</code> ਟਾਈਪ ਕਰੋ। PowerShell ਨੂੰ ਆਮ ਤੌਰ 'ਤੇ <code>openssl</code> ਵੀ ਨਹੀਂ ਲੱਭਦਾ, ਇਸ ਲਈ ਕਦਮ 4 ਸਭ ਤੋਂ ਪਹਿਲਾਂ ਉਸ ਨੂੰ ਦੱਸਦਾ ਹੈ ਕਿ Git for Windows ਵਿੱਚ <code>openssl</code> ਕਿੱਥੇ ਹੈ। ਇਸ ਦਾ ਅਸਰ ਵਿੰਡੋ ਬੰਦ ਹੋਣ ਤੱਕ ਹੀ ਰਹਿੰਦਾ ਹੈ: ਨਵੀਂ ਵਿੰਡੋ ਵਿੱਚ, ਕਿਸੇ ਹੋਰ <code>openssl</code> ਕਮਾਂਡ ਤੋਂ ਪਹਿਲਾਂ ਕਦਮ 4 ਦੁਬਾਰਾ ਚਲਾਓ।",
         'h2_chain': 'ਜਾਂਚੋ ਕਿ ਕੜੀਆਂ ਤਰਤੀਬ ਨਾਲ ਜੁੜੀਆਂ ਹਨ',
         'p_chain': 'ਕੜੀ 0 ਤੋਂ ਬਾਅਦ ਹਰ ਕੜੀ ਵਿੱਚ <code>parent_payload_sha256</code> ਹੁੰਦਾ ਹੈ, ਯਾਨੀ ਉਸ ਤੋਂ ਪਹਿਲੀ ਕੜੀ ਦੇ ਪੇਲੋਡ ਦਾ SHA-256। ਹਰ ਪੇਲੋਡ ਫ਼ਾਈਲ ਦਾ SHA-256 ਦਿਖਾਓ ਅਤੇ ਅਗਲੀ ਕੜੀ ਦੇ ਮੁੱਲ ਨਾਲ ਤੁਲਨਾ ਕਰੋ।',
         'c_chain_1': '5. ਕੜੀ 0 ਦੇ ਪੇਲੋਡ ਦਾ SHA-256 ਦਿਖਾਓ।',
@@ -661,12 +701,12 @@ STEPS = {
         'c_photo_2': '7. ਉਸ ਦਾ SHA-256 ਦਿਖਾਓ।',
         'c_photo_3': "8. ਦੇਖੋ ਕਿ ਕਿਸ ਕੜੀ ਅਤੇ ਕਿਸ ਫੀਲਡ ਵਿੱਚ ਉਸ 'ਤੇ ਹਸਤਾਖਰ ਹਨ।",
         'p_photo_match': "ਇਹ ਹੈਕਸ ਮੁੱਲ <code>signed_in</code> ਵਿੱਚ ਦਿੱਤੀ ਹਰ ਕੜੀ ਦੇ ਹਸਤਾਖਰਿਤ ਪੇਲੋਡ ਵਿੱਚ ਉਸ ਫੋਟੋ ਦੇ <code>sha256</code> ਦੇ ਬਰਾਬਰ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ: ਕੜੀ 0 ਵਿੱਚ <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> ਜਾਂ <code>ambient_photo_sha256</code>, ਜਾਂ ਬਾਅਦ ਦੀ ਕੜੀ ਵਿੱਚ <code>photos</code>, <code>photo</code> ਜਾਂ <code>return_photos</code> ਹੇਠ ਕੋਈ <code>sha256</code>। ਇਸ ਦੀ ਤੁਲਨਾ ਉਸ ਪੇਲੋਡ ਨਾਲ ਕਰੋ ਜਿਸ ਦੇ ਹਸਤਾਖਰ ਦੀ ਤੁਸੀਂ ਕਦਮ 4 ਵਿੱਚ ਜਾਂਚ ਕੀਤੀ ਹੈ, ਨਾ ਕਿ ਸਿਰਫ਼ ਫ਼ਾਈਲ ਵਿੱਚ ਫੋਟੋ ਦੇ ਕੋਲ ਲਿਖੇ <code>sha256</code> ਨਾਲ, ਜਿਸ 'ਤੇ ਹਸਤਾਖਰ ਨਹੀਂ ਹਨ। ਦੂਜੀ ਫੋਟੋ ਲਈ <code>.photos[1]</code> ਵਰਤੋ, ਅਤੇ ਇਸੇ ਤਰ੍ਹਾਂ ਅੱਗੇ।",
-        'p_photo_nojq': 'jq ਤੋਂ ਬਿਨਾਂ, ਫ਼ਾਈਲ ਨੂੰ ਟੈਕਸਟ ਐਡੀਟਰ ਵਿੱਚ ਖੋਲ੍ਹੋ, ਕਿਸੇ ਫੋਟੋ ਦਾ <code>bytes_base64</code> ਮੁੱਲ <code>photo1.b64</code> ਨਾਂ ਦੀ ਫ਼ਾਈਲ ਵਿੱਚ ਕਾਪੀ ਕਰੋ, ਫਿਰ <code>base64 -d photo1.b64 &gt; photo1.jpg</code> ਚਲਾਓ।',
+        'p_photo_nojq': 'jq ਤੋਂ ਬਿਨਾਂ, ਫ਼ਾਈਲ ਨੂੰ ਟੈਕਸਟ ਐਡੀਟਰ ਵਿੱਚ ਖੋਲ੍ਹੋ, ਕਿਸੇ ਫੋਟੋ ਦਾ <code>bytes_base64</code> ਮੁੱਲ <code>photo1.b64</code> ਨਾਂ ਦੀ ਫ਼ਾਈਲ ਵਿੱਚ ਕਾਪੀ ਕਰੋ, ਫਿਰ <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code> ਚਲਾਓ।',
         'p_photo_windows': "Windows 'ਤੇ PowerShell ਫ਼ਾਈਲ ਨੂੰ ਖੁਦ ਪੜ੍ਹ ਸਕਦਾ ਹੈ:",
         'callout_photo_label': 'ਫੋਟੋਆਂ ਦੀ ਜਾਂਚ ਇੱਕ ਵੱਖਰਾ ਕਦਮ ਹੈ।',
         'callout_photo_body': "<code>Verified OK</code> ਦਿਖਾਉਂਦਾ ਹੈ ਕਿ ਪੇਲੋਡ ਵਿੱਚ ਦਿੱਤੇ ਫਿੰਗਰਪ੍ਰਿੰਟ ਨਹੀਂ ਬਦਲੇ। ਸਿਰਫ਼ ਅਸਲ ਫੋਟੋ ਦਾ ਹੈਸ਼ ਮੁੜ ਕੱਢਣ ਨਾਲ ਹੀ ਪਤਾ ਲੱਗਦਾ ਹੈ ਕਿ ਫੋਟੋ ਉਹੀ ਹੈ ਜਿਸ 'ਤੇ ਹਸਤਾਖਰ ਹੋਏ ਸਨ। ਜੇ ਹੈਸ਼ ਵੱਖਰੇ ਹਨ, ਤਾਂ ਉਹ ਫੋਟੋ ਉਹ ਨਹੀਂ ਹੈ ਜਿਸ 'ਤੇ ParkProof ਨੇ ਹਸਤਾਖਰ ਕੀਤੇ ਸਨ, ਭਾਵੇਂ ਹਸਤਾਖਰ ਦੀ ਜਾਂਚ ਸਫਲ ਰਹੀ ਹੋਵੇ। ਜੇ ਫ਼ਾਈਲ ਵਿੱਚ ਕਿਸੇ ਫੋਟੋ ਦੀਆਂ ਬਾਈਟਾਂ ਨਹੀਂ ਹਨ (<code>bytes</code> ਦਾ ਮੁੱਲ <code>not_on_this_device</code> ਹੈ, ਜਾਂ ਪਰਮਿਟ ਦੀ ਅਜਿਹੀ ਫੋਟੋ ਲਈ <code>withheld_permit</code> ਹੈ ਜਿਸ ਨੂੰ ਡਰਾਈਵਰ ਨੇ ਸ਼ਾਮਲ ਨਾ ਕਰਨਾ ਚੁਣਿਆ), ਤਾਂ ਉਸ ਫੋਟੋ ਦੀ ਜਾਂਚ ਇਸ ਫ਼ਾਈਲ ਨਾਲ ਨਹੀਂ ਹੋ ਸਕਦੀ।",
         'h2_file': 'PDF ਦੀ ਥਾਂ ਸਬੂਤ ਫ਼ਾਈਲ ਵਰਤਣਾ',
-        'p_file': 'ਸਬੂਤ ਫ਼ਾਈਲ ਵਿੱਚ ਹਰ ਕੜੀ ਦਾ ਪੇਲੋਡ ਅਤੇ ਹਸਤਾਖਰ ਵੀ base64 ਵਿੱਚ ਹੁੰਦੇ ਹਨ, ਇਸ ਲਈ ਤੁਸੀਂ PDF ਤੋਂ ਬਿਨਾਂ ਕਦਮ 1 ਤੋਂ 5 ਕਰ ਸਕਦੇ ਹੋ। ਫ਼ਾਈਲ ਵਿੱਚੋਂ ਕੜੀ 0 ਕੱਢੋ, ਫਿਰ ਉੱਪਰ ਵਾਂਗ ਕਦਮ 3 ਤੋਂ 5 ਚਲਾਓ:',
+        'p_file': 'ਸਬੂਤ ਫ਼ਾਈਲ ਵਿੱਚ ਹਰ ਕੜੀ ਦਾ ਪੇਲੋਡ ਅਤੇ ਹਸਤਾਖਰ ਵੀ base64 ਵਿੱਚ ਹੁੰਦੇ ਹਨ, ਇਸ ਲਈ ਤੁਸੀਂ PDF ਤੋਂ ਬਿਨਾਂ ਕਦਮ 1 ਤੋਂ 5 ਕਰ ਸਕਦੇ ਹੋ। ਫ਼ਾਈਲ ਵਿੱਚੋਂ ਕੜੀ 0 ਕੱਢੋ, ਫਿਰ ਉੱਪਰ ਵਾਂਗ ਕਦਮ 3 ਤੋਂ 5 ਚਲਾਓ (Windows \'ਤੇ, "Windows \'ਤੇ" ਭਾਗ ਦੇ ਕਦਮ 3 ਅਤੇ 4 ਵਰਤੋ):',
         'p_file_windows': 'PowerShell ਵਿੱਚ:',
         'pass_body': "<code>Verified OK</code>: ਪੇਲੋਡ ਬਿਲਕੁਲ ਉਹੀ ਹੈ ਜਿਸ 'ਤੇ ParkProof ਨੇ ਹਸਤਾਖਰ ਕੀਤੇ ਸਨ। ਇਸ ਵਿੱਚ ਦਿੱਤੇ ਵੇਰਵੇ ਅਤੇ ਫੋਟੋਆਂ ਦੇ ਫਿੰਗਰਪ੍ਰਿੰਟ, ਪੇਲੋਡ ਵਿੱਚ ਦਿੱਤੇ <code>signed_at</code> ਸਮੇਂ 'ਤੇ ParkProof ਦੇ ਹਸਤਾਖਰ ਕਰਨ ਤੋਂ ਬਾਅਦ ਨਹੀਂ ਬਦਲੇ। ਫੋਟੋਆਂ ਖੁਦ ਕਦਮ 6 ਤੋਂ 8 ਵਿੱਚ ਜਾਂਚੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।",
         'fail_body': "<code>Verification failure</code>: ਪੇਲੋਡ ਜਾਂ ਹਸਤਾਖਰ ਉਹ ਨਹੀਂ ਹੈ ਜਿਸ 'ਤੇ ParkProof ਨੇ ਹਸਤਾਖਰ ਕੀਤੇ ਸਨ। ਹੋ ਸਕਦਾ ਹੈ ਰਿਕਾਰਡ ਬਦਲਿਆ ਗਿਆ ਹੋਵੇ, ਜਾਂ ਕੋਈ ਬਲਾਕ ਗਲਤ ਕਾਪੀ ਹੋਇਆ ਹੋਵੇ। ਨਤੀਜਾ ਕੱਢਣ ਤੋਂ ਪਹਿਲਾਂ base64 ਬਲਾਕ ਪੂਰੇ ਮੁੜ ਕਾਪੀ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
@@ -1007,26 +1047,37 @@ TEMPLATE = '''<!doctype html>
   <p>{p_steps}</p>
 
   <pre><span class="comment"># {c_step_1}</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># {c_step_2}</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># {c_step_3}</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># {c_step_4}</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \\
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>{p_repeat}</p>
 
   <h3>{h3_windows}</h3>
+  <p>{p_windows_files}</p>
   <p>{p_windows}</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># {c_win_1}</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># {c_step_2}</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># {c_step_3}</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># {c_step_4}</span>
+$git = "C:\\Program Files\\Git"
+if (-not (Test-Path $git)) {{ $git = "$env:LOCALAPPDATA\\Programs\\Git" }}
+Set-Alias openssl "$git\\usr\\bin\\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>{h2_chain}</h2>
   <p>{p_chain}</p>
@@ -1056,8 +1107,9 @@ jq '.photos[0].signed_in' evidence.json</pre>
   <h3>{h3_windows}</h3>
   <p>{p_photo_windows}</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -1073,9 +1125,11 @@ jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pr
 
   <p>{p_file_windows}</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>{h2_result}</h2>
 

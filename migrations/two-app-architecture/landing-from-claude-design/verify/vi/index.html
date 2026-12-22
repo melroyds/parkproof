@@ -299,35 +299,46 @@
   <h2>Bạn cần</h2>
   <ul>
     <li><strong>PDF bằng chứng hoặc tệp bằng chứng</strong>, do người cung cấp bản ghi đưa cho bạn. Cần tệp bằng chứng để kiểm tra ảnh.</li>
-    <li><strong><code>openssl</code></strong>. Có sẵn trên macOS và hầu hết các hệ thống Linux. Trên Windows, có trong Git for Windows (Git Bash) hoặc WSL.</li>
+    <li><strong><code>openssl</code></strong>. Có sẵn trên macOS và hầu hết các hệ thống Linux. Trên Windows, có trong Git for Windows, và các bước bên dưới cho PowerShell biết nó nằm ở đâu.</li>
     <li><strong>Vài phút.</strong></li>
   </ul>
 
   <h2>Từng bước</h2>
 
-  <p>Trong PDF, mở phụ lục chữ ký ở cuối. Mỗi mắt xích có ba khối: payload dạng văn bản, payload dạng base64 và chữ ký dạng base64. Sao chép hai khối base64 của mắt xích 0 vào các tệp tên <code>link0-payload.b64</code> và <code>link0-sig.b64</code>, rồi chạy:</p>
+  <p>Trong PDF, mở phụ lục chữ ký ở cuối. Mỗi mắt xích có ba khối: payload dạng văn bản, payload dạng base64 và chữ ký dạng base64. Sao chép hai khối base64 của mắt xích 0 vào các tệp tên <code>link0-payload.b64</code> và <code>link0-sig.b64</code>. Trên Windows, hãy dùng các lệnh ở mục "Trên Windows" bên dưới. Trên macOS hoặc Linux, hãy chạy:</p>
 
   <pre><span class="comment"># 1. Giải mã payload. base64 -d bỏ qua việc xuống dòng trong PDF.</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># 2. Giải mã chữ ký.</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># 3. Tải khóa công khai của ParkProof.</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># 4. Kiểm tra chữ ký. Kết quả mong đợi: "Verified OK".</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>Làm các bước 1, 2 và 4 cho từng mắt xích, với tên tệp riêng của nó (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, v.v.). Đừng sao chép payload dạng văn bản thay cho khối base64: PDF ngắt các dòng dài, làm thay đổi các byte, và việc kiểm tra sẽ thất bại.</p>
 
   <h3>Trên Windows</h3>
-  <p>Trong cmd hoặc PowerShell không có <code>base64 -d</code>. Hãy giải mã bằng <code>certutil</code>, có sẵn trong Windows, và trong PowerShell hãy gõ <code>curl.exe</code> thay cho <code>curl</code>. Bạn cũng có thể chạy mọi lệnh trên trang này đúng như đã viết trong Git Bash.</p>
+  <p>Nếu lưu hai khối này bằng Notepad, hãy chọn loại tệp "Tất cả tệp" (All files), nếu không Notepad sẽ thêm .txt vào tên tệp. Sau đó mở thư mục chứa các tệp này trong File Explorer, gõ <code>powershell</code> vào thanh địa chỉ rồi nhấn Enter. PowerShell sẽ mở ngay trong thư mục đó.</p>
+  <p>PowerShell không có <code>base64 -d</code>, nên hãy giải mã bằng <code>certutil</code>, có sẵn trong Windows, và gõ <code>curl.exe</code> thay cho <code>curl</code>. PowerShell thường cũng không tìm thấy <code>openssl</code>, nên bước 4 bắt đầu bằng việc cho nó biết <code>openssl</code> nằm ở đâu trong Git for Windows. Thiết lập này chỉ có tác dụng cho đến khi bạn đóng cửa sổ: trong cửa sổ mới, hãy chạy lại bước 4 trước khi chạy bất kỳ lệnh <code>openssl</code> nào khác.</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># 1. Giải mã payload.</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># 2. Giải mã chữ ký.</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># 3. Tải khóa công khai của ParkProof.</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># 4. Kiểm tra chữ ký. Kết quả mong đợi: "Verified OK".</span>
+$git = "C:\Program Files\Git"
+if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\Programs\Git" }
+Set-Alias openssl "$git\usr\bin\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>Kiểm tra các mắt xích được nối đúng thứ tự</h2>
   <p>Mỗi mắt xích sau mắt xích 0 mang <code>parent_payload_sha256</code>: SHA-256 của payload của mắt xích trước nó. In SHA-256 của từng tệp payload và so sánh với giá trị trong mắt xích tiếp theo.</p>
@@ -352,13 +363,14 @@ openssl dgst -sha256 photo1.jpg
 jq '.photos[0].signed_in' evidence.json</pre>
 
   <p>Giá trị hex phải bằng <code>sha256</code> của ảnh trong payload đã ký của từng mắt xích trong <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> hoặc <code>ambient_photo_sha256</code> ở mắt xích 0, hoặc một <code>sha256</code> trong <code>photos</code>, <code>photo</code> hoặc <code>return_photos</code> ở mắt xích sau. Hãy đối chiếu với payload mà bạn đã kiểm tra chữ ký ở bước 4, chứ không chỉ với <code>sha256</code> đặt cạnh ảnh trong tệp, vốn không được ký. Dùng <code>.photos[1]</code> cho ảnh thứ hai, v.v.</p>
-  <p>Nếu không có jq, hãy mở tệp bằng trình soạn thảo văn bản, sao chép giá trị <code>bytes_base64</code> của một ảnh vào tệp tên <code>photo1.b64</code>, rồi chạy <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.</p>
+  <p>Nếu không có jq, hãy mở tệp bằng trình soạn thảo văn bản, sao chép giá trị <code>bytes_base64</code> của một ảnh vào tệp tên <code>photo1.b64</code>, rồi chạy <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.</p>
 
   <h3>Trên Windows</h3>
   <p>Trên Windows, PowerShell có thể tự đọc tệp:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -367,16 +379,18 @@ $e.photos[0].signed_in</pre>
   </div>
 
   <h2>Dùng tệp bằng chứng thay cho PDF</h2>
-  <p>Tệp bằng chứng cũng chứa payload và chữ ký của từng mắt xích dạng base64, nên bạn có thể làm các bước 1 đến 5 mà không cần PDF. Lấy mắt xích 0 ra khỏi tệp, rồi chạy các bước 3 đến 5 như trên:</p>
+  <p>Tệp bằng chứng cũng chứa payload và chữ ký của từng mắt xích dạng base64, nên bạn có thể làm các bước 1 đến 5 mà không cần PDF. Lấy mắt xích 0 ra khỏi tệp, rồi chạy các bước 3 đến 5 như trên (trên Windows, dùng bước 3 và 4 ở mục "Trên Windows"):</p>
 
   <pre>jq -r '.links[0].canonical_payload_base64' evidence.json | base64 -d > link0-payload.txt
 jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pre>
 
   <p>Trong PowerShell:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>Kết quả có nghĩa là gì</h2>
 

@@ -299,35 +299,46 @@
   <h2>आपको क्या चाहिए</h2>
   <ul>
     <li><strong>साक्ष्य PDF या साक्ष्य फ़ाइल</strong>, जो रिकॉर्ड पेश करने वाले व्यक्ति से मिलेगी। फ़ोटो जाँचने के लिए साक्ष्य फ़ाइल ज़रूरी है।</li>
-    <li><strong><code>openssl</code></strong>। यह macOS और ज़्यादातर Linux सिस्टम में होता है। Windows पर यह Git for Windows (Git Bash) या WSL में होता है।</li>
+    <li><strong><code>openssl</code></strong>। यह macOS और ज़्यादातर Linux सिस्टम में होता है। Windows पर यह Git for Windows में होता है, और नीचे दिए चरण PowerShell को बताते हैं कि यह कहाँ है।</li>
     <li><strong>कुछ मिनट।</strong></li>
   </ul>
 
   <h2>चरण-दर-चरण</h2>
 
-  <p>PDF में पीछे दिए हस्ताक्षर परिशिष्ट पर जाएँ। हर कड़ी के तीन ब्लॉक होते हैं: पाठ के रूप में पेलोड, base64 में पेलोड और base64 में हस्ताक्षर। कड़ी 0 के दोनों base64 ब्लॉक <code>link0-payload.b64</code> और <code>link0-sig.b64</code> नाम की फ़ाइलों में कॉपी करें, फिर चलाएँ:</p>
+  <p>PDF में पीछे दिए हस्ताक्षर परिशिष्ट पर जाएँ। हर कड़ी के तीन ब्लॉक होते हैं: पाठ के रूप में पेलोड, base64 में पेलोड और base64 में हस्ताक्षर। कड़ी 0 के दोनों base64 ब्लॉक <code>link0-payload.b64</code> और <code>link0-sig.b64</code> नाम की फ़ाइलों में कॉपी करें। Windows पर, नीचे "Windows पर" भाग में दिए कमांड का उपयोग करें। macOS या Linux पर, ये चलाएँ:</p>
 
   <pre><span class="comment"># 1. पेलोड डिकोड करें। base64 -d, PDF की लाइन रैपिंग को अनदेखा करता है।</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># 2. हस्ताक्षर डिकोड करें।</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># 3. ParkProof की सार्वजनिक कुंजी डाउनलोड करें।</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># 4. हस्ताक्षर जाँचें। अपेक्षित आउटपुट: "Verified OK"।</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>हर कड़ी के लिए उसके अपने फ़ाइल नामों (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> आदि) के साथ चरण 1, 2 और 4 दोहराएँ। base64 ब्लॉक की जगह पढ़ने योग्य पेलोड पाठ कॉपी न करें: PDF लंबी लाइनों को तोड़ देता है, जिससे बाइट्स बदल जाते हैं और जाँच विफल हो जाती है।</p>
 
   <h3>Windows पर</h3>
-  <p>cmd या PowerShell में <code>base64 -d</code> उपलब्ध नहीं है। Windows के साथ आने वाले <code>certutil</code> से डिकोड करें, और PowerShell में <code>curl</code> की जगह <code>curl.exe</code> टाइप करें। आप इस पृष्ठ के सभी कमांड Git Bash में वैसे ही चला भी सकते हैं जैसे लिखे हैं।</p>
+  <p>अगर ये दोनों ब्लॉक Notepad से सहेजने हों, तो फ़ाइल का प्रकार "सभी फ़ाइलें" (All files) चुनें, नहीं तो Notepad फ़ाइल के नाम में .txt जोड़ देता है। फिर फ़ाइल एक्सप्लोरर (File Explorer) में इन फ़ाइलों वाला फ़ोल्डर खोलें, एड्रेस बार में <code>powershell</code> टाइप करें और Enter दबाएँ। PowerShell उसी फ़ोल्डर में खुलेगा।</p>
+  <p>PowerShell में <code>base64 -d</code> नहीं होता, इसलिए Windows के साथ आने वाले <code>certutil</code> से डिकोड करें, और <code>curl</code> की जगह <code>curl.exe</code> टाइप करें। PowerShell को आम तौर पर <code>openssl</code> भी नहीं मिलता, इसलिए चरण 4 सबसे पहले उसे बताता है कि Git for Windows में <code>openssl</code> कहाँ है। इसका असर विंडो बंद होने तक ही रहता है: नई विंडो में, किसी और <code>openssl</code> कमांड से पहले चरण 4 फिर से चलाएँ।</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># 1. पेलोड डिकोड करें।</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># 2. हस्ताक्षर डिकोड करें।</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># 3. ParkProof की सार्वजनिक कुंजी डाउनलोड करें।</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># 4. हस्ताक्षर जाँचें। अपेक्षित आउटपुट: "Verified OK"।</span>
+$git = "C:\Program Files\Git"
+if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\Programs\Git" }
+Set-Alias openssl "$git\usr\bin\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>जाँचें कि कड़ियाँ क्रम से जुड़ी हैं</h2>
   <p>कड़ी 0 के बाद की हर कड़ी में <code>parent_payload_sha256</code> होता है, यानी उससे पहले की कड़ी के पेलोड का SHA-256। हर पेलोड फ़ाइल का SHA-256 दिखाएँ और उसकी तुलना अगली कड़ी के मान से करें।</p>
@@ -352,13 +363,14 @@ openssl dgst -sha256 photo1.jpg
 jq '.photos[0].signed_in' evidence.json</pre>
 
   <p>यह हेक्स मान <code>signed_in</code> में दी हर कड़ी के हस्ताक्षरित पेलोड में उस फ़ोटो के <code>sha256</code> के बराबर होना चाहिए: कड़ी 0 में <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> या <code>ambient_photo_sha256</code>, या बाद की कड़ी में <code>photos</code>, <code>photo</code> या <code>return_photos</code> के नीचे कोई <code>sha256</code>। इसकी तुलना उस पेलोड से करें जिसका हस्ताक्षर आपने चरण 4 में जाँचा है, न कि सिर्फ़ फ़ाइल में फ़ोटो के पास लिखे <code>sha256</code> से, जिस पर हस्ताक्षर नहीं है। दूसरी फ़ोटो के लिए <code>.photos[1]</code> का उपयोग करें, और इसी तरह आगे।</p>
-  <p>jq के बिना, फ़ाइल को टेक्स्ट एडिटर में खोलें, किसी फ़ोटो का <code>bytes_base64</code> मान <code>photo1.b64</code> नाम की फ़ाइल में कॉपी करें, फिर <code>base64 -d photo1.b64 &gt; photo1.jpg</code> चलाएँ।</p>
+  <p>jq के बिना, फ़ाइल को टेक्स्ट एडिटर में खोलें, किसी फ़ोटो का <code>bytes_base64</code> मान <code>photo1.b64</code> नाम की फ़ाइल में कॉपी करें, फिर <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code> चलाएँ।</p>
 
   <h3>Windows पर</h3>
   <p>Windows पर PowerShell फ़ाइल को खुद पढ़ सकता है:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -367,16 +379,18 @@ $e.photos[0].signed_in</pre>
   </div>
 
   <h2>PDF की जगह साक्ष्य फ़ाइल का उपयोग</h2>
-  <p>साक्ष्य फ़ाइल में हर कड़ी का पेलोड और हस्ताक्षर भी base64 में होते हैं, इसलिए आप PDF के बिना चरण 1 से 5 कर सकते हैं। फ़ाइल से कड़ी 0 निकालें, फिर ऊपर की तरह चरण 3 से 5 चलाएँ:</p>
+  <p>साक्ष्य फ़ाइल में हर कड़ी का पेलोड और हस्ताक्षर भी base64 में होते हैं, इसलिए आप PDF के बिना चरण 1 से 5 कर सकते हैं। फ़ाइल से कड़ी 0 निकालें, फिर ऊपर की तरह चरण 3 से 5 चलाएँ (Windows पर, "Windows पर" भाग के चरण 3 और 4 का उपयोग करें):</p>
 
   <pre>jq -r '.links[0].canonical_payload_base64' evidence.json | base64 -d > link0-payload.txt
 jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pre>
 
   <p>PowerShell में:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>परिणाम का क्या मतलब है</h2>
 

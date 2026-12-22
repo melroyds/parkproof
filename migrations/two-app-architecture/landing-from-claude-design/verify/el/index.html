@@ -299,35 +299,46 @@
   <h2>Τι θα χρειαστείς</h2>
   <ul>
     <li><strong>Το PDF αποδεικτικών ή το αρχείο αποδεικτικών</strong>, από το άτομο που προσκομίζει την εγγραφή. Για τον έλεγχο των φωτογραφιών χρειάζεται το αρχείο αποδεικτικών.</li>
-    <li><strong><code>openssl</code></strong>. Υπάρχει στο macOS και στα περισσότερα συστήματα Linux. Στα Windows, υπάρχει στο Git for Windows (Git Bash) ή στο WSL.</li>
+    <li><strong><code>openssl</code></strong>. Υπάρχει στο macOS και στα περισσότερα συστήματα Linux. Στα Windows, υπάρχει στο Git for Windows, και τα παρακάτω βήματα δείχνουν στο PowerShell πού να το βρει.</li>
     <li><strong>Λίγα λεπτά.</strong></li>
   </ul>
 
   <h2>Βήμα-βήμα</h2>
 
-  <p>Στο PDF, πήγαινε στο παράρτημα υπογραφής στο τέλος. Κάθε κρίκος έχει τρία μπλοκ: το payload ως κείμενο, το payload σε base64 και την υπογραφή σε base64. Αντίγραψε τα δύο μπλοκ base64 του κρίκου 0 σε αρχεία με ονόματα <code>link0-payload.b64</code> και <code>link0-sig.b64</code>, και μετά τρέξε:</p>
+  <p>Στο PDF, πήγαινε στο παράρτημα υπογραφής στο τέλος. Κάθε κρίκος έχει τρία μπλοκ: το payload ως κείμενο, το payload σε base64 και την υπογραφή σε base64. Αντίγραψε τα δύο μπλοκ base64 του κρίκου 0 σε αρχεία με ονόματα <code>link0-payload.b64</code> και <code>link0-sig.b64</code>. Στα Windows, χρησιμοποίησε τις εντολές στην ενότητα "Στα Windows" παρακάτω. Στο macOS ή στο Linux, τρέξε:</p>
 
   <pre><span class="comment"># 1. Αποκωδικοποίησε το payload. Το base64 -d αγνοεί τις αλλαγές γραμμής του PDF.</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># 2. Αποκωδικοποίησε την υπογραφή.</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># 3. Κατέβασε το δημόσιο κλειδί του ParkProof.</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># 4. Έλεγξε την υπογραφή. Αναμενόμενη έξοδος: "Verified OK".</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>Κάνε τα βήματα 1, 2 και 4 για κάθε κρίκο, με τα δικά του ονόματα αρχείων (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> κ.ο.κ.). Μην αντιγράφεις το αναγνώσιμο κείμενο του payload αντί για το μπλοκ base64: το PDF αναδιπλώνει τις μεγάλες γραμμές, τα bytes αλλάζουν και ο έλεγχος αποτυγχάνει.</p>
 
   <h3>Στα Windows</h3>
-  <p>Στο cmd ή στο PowerShell δεν υπάρχει <code>base64 -d</code>. Αποκωδικοποίησε με το <code>certutil</code>, που υπάρχει στα Windows, και στο PowerShell πληκτρολόγησε <code>curl.exe</code> αντί για <code>curl</code>. Μπορείς επίσης να τρέξεις όλες τις εντολές αυτής της σελίδας όπως είναι γραμμένες στο Git Bash.</p>
+  <p>Αν αποθηκεύσεις τα δύο μπλοκ με το Σημειωματάριο, διάλεξε "Όλα τα αρχεία" (All files) ως τύπο αρχείου, αλλιώς το Σημειωματάριο προσθέτει .txt στα ονόματά τους. Μετά άνοιξε τον φάκελό τους στην Εξερεύνηση αρχείων, πληκτρολόγησε <code>powershell</code> στη γραμμή διευθύνσεων και πάτησε Enter. Το PowerShell ανοίγει σε αυτόν τον φάκελο.</p>
+  <p>Το PowerShell δεν έχει <code>base64 -d</code>, οπότε αποκωδικοποίησε με το <code>certutil</code>, που υπάρχει στα Windows, και πληκτρολόγησε <code>curl.exe</code> αντί για <code>curl</code>. Συνήθως το PowerShell δεν βρίσκει ούτε το <code>openssl</code>, γι' αυτό και το βήμα 4 ξεκινά δείχνοντάς του πού βρίσκεται το <code>openssl</code> στο Git for Windows. Αυτό ισχύει μέχρι να κλείσεις το παράθυρο: σε νέο παράθυρο, τρέξε ξανά το βήμα 4 πριν από οποιαδήποτε άλλη εντολή <code>openssl</code>.</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># 1. Αποκωδικοποίησε το payload.</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># 2. Αποκωδικοποίησε την υπογραφή.</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># 3. Κατέβασε το δημόσιο κλειδί του ParkProof.</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># 4. Έλεγξε την υπογραφή. Αναμενόμενη έξοδος: "Verified OK".</span>
+$git = "C:\Program Files\Git"
+if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\Programs\Git" }
+Set-Alias openssl "$git\usr\bin\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>Έλεγξε ότι οι κρίκοι συνδέονται με τη σειρά</h2>
   <p>Κάθε κρίκος μετά τον κρίκο 0 περιέχει το <code>parent_payload_sha256</code>: το SHA-256 του payload του προηγούμενου κρίκου. Τύπωσε το SHA-256 κάθε αρχείου payload και σύγκρινέ το με την τιμή στον επόμενο κρίκο.</p>
@@ -352,13 +363,14 @@ openssl dgst -sha256 photo1.jpg
 jq '.photos[0].signed_in' evidence.json</pre>
 
   <p>Η δεκαεξαδική τιμή πρέπει να είναι ίση με το <code>sha256</code> της φωτογραφίας μέσα στο υπογεγραμμένο payload κάθε κρίκου στο <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code> ή <code>ambient_photo_sha256</code> στον κρίκο 0, ή ένα <code>sha256</code> κάτω από τα <code>photos</code>, <code>photo</code> ή <code>return_photos</code> σε επόμενο κρίκο. Σύγκρινέ την με το payload του οποίου την υπογραφή έλεγξες στο βήμα 4, όχι μόνο με το <code>sha256</code> δίπλα στη φωτογραφία στο αρχείο, το οποίο δεν είναι υπογεγραμμένο. Χρησιμοποίησε <code>.photos[1]</code> για τη δεύτερη φωτογραφία, κ.ο.κ.</p>
-  <p>Χωρίς jq, άνοιξε το αρχείο σε έναν επεξεργαστή κειμένου, αντίγραψε την τιμή <code>bytes_base64</code> μιας φωτογραφίας σε ένα αρχείο με όνομα <code>photo1.b64</code>, και μετά τρέξε <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.</p>
+  <p>Χωρίς jq, άνοιξε το αρχείο σε έναν επεξεργαστή κειμένου, αντίγραψε την τιμή <code>bytes_base64</code> μιας φωτογραφίας σε ένα αρχείο με όνομα <code>photo1.b64</code>, και μετά τρέξε <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.</p>
 
   <h3>Στα Windows</h3>
   <p>Στα Windows, το PowerShell μπορεί να διαβάσει το αρχείο μόνο του:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -367,16 +379,18 @@ $e.photos[0].signed_in</pre>
   </div>
 
   <h2>Χρήση του αρχείου αποδεικτικών αντί για το PDF</h2>
-  <p>Το αρχείο αποδεικτικών περιέχει επίσης το payload και την υπογραφή κάθε κρίκου σε base64, οπότε μπορείς να κάνεις τα βήματα 1 έως 5 χωρίς το PDF. Βγάλε τον κρίκο 0 από το αρχείο και μετά τρέξε τα βήματα 3 έως 5 όπως παραπάνω:</p>
+  <p>Το αρχείο αποδεικτικών περιέχει επίσης το payload και την υπογραφή κάθε κρίκου σε base64, οπότε μπορείς να κάνεις τα βήματα 1 έως 5 χωρίς το PDF. Βγάλε τον κρίκο 0 από το αρχείο και μετά τρέξε τα βήματα 3 έως 5 όπως παραπάνω (στα Windows, χρησιμοποίησε τα βήματα 3 και 4 από την ενότητα "Στα Windows"):</p>
 
   <pre>jq -r '.links[0].canonical_payload_base64' evidence.json | base64 -d > link0-payload.txt
 jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pre>
 
   <p>Στο PowerShell:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>Τι σημαίνει το αποτέλεσμα</h2>
 

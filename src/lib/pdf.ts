@@ -1670,7 +1670,8 @@ export function drawSignatureAppendix(
 
   // Verification instructions. The shell commands are left verbatim (they
   // must be typed exactly as shown) and drawn in courier; the steps around
-  // them are translated and drawn in the locale's font, wrapped.
+  // them are translated and drawn in the locale's font, wrapped. base64 gets
+  // its file through "<", because macOS's base64 stops at a file name.
   const zero = appendixFileNames(links[0].name)
   const step = (text: string) => {
     doc.setTextColor(40)
@@ -1684,15 +1685,15 @@ export function drawSignatureAppendix(
   doc.setTextColor(15, 23, 42)
   y = drawWrapped(doc, t('pdf.signature.verifyHeader'), y, { font, style: 'bold', size: 10, lineHeight: 14 })
   step(t('pdf.signature.verifyStep1'))
-  command(`   base64 -d ${zero.payloadB64} > ${zero.payloadTxt}`)
+  command(`   base64 -d < ${zero.payloadB64} > ${zero.payloadTxt}`)
   step(t('pdf.signature.verifyStep2'))
   step(t('pdf.signature.verifyStep3'))
   command('   curl -O https://www.parkproof.com.au/parkproof-public-key.pem')
   step(t('pdf.signature.verifyStep4'))
-  command(`   base64 -d ${zero.sigB64} > ${zero.sigBin}`)
+  command(`   base64 -d < ${zero.sigB64} > ${zero.sigBin}`)
   step(t('pdf.signature.verifyStep5'))
-  command('   openssl dgst -sha256 -verify parkproof-public-key.pem \\')
-  command(`     -signature ${zero.sigBin} ${zero.payloadTxt}`)
+  // One line, with room to spare on the page: PowerShell doesn't join a line ending in a backslash to the next.
+  command(`   openssl dgst -sha256 -verify parkproof-public-key.pem -signature ${zero.sigBin} ${zero.payloadTxt}`)
   step(t('pdf.signature.verifyStep6'))
   if (links.length > 1) step(t('pdf.signature.verifyRepeat'))
   // Step 7, the photo re-hash check: the openssl check alone does NOT show
@@ -1700,7 +1701,7 @@ export function drawSignatureAppendix(
   // record's evidence file (T2), one bytes_base64 value per photo.
   y += 2
   step(t('pdf.signature.verifyStep7'))
-  command(`   base64 -d ${PHOTO_FILES.b64} > ${PHOTO_FILES.jpg}`)
+  command(`   base64 -d < ${PHOTO_FILES.b64} > ${PHOTO_FILES.jpg}`)
   command(`   openssl dgst -sha256 ${PHOTO_FILES.jpg}`)
   step(t('pdf.signature.verifyPhotoMatch'))
 

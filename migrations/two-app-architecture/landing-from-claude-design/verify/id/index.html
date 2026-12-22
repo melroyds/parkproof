@@ -299,35 +299,46 @@
   <h2>Yang kamu butuhkan</h2>
   <ul>
     <li><strong>PDF bukti atau berkas bukti</strong>, dari orang yang menyerahkan catatan. Untuk mengecek foto, kamu perlu berkas bukti.</li>
-    <li><strong><code>openssl</code></strong>. Tersedia di macOS dan kebanyakan sistem Linux. Di Windows, tersedia di Git for Windows (Git Bash) atau WSL.</li>
+    <li><strong><code>openssl</code></strong>. Tersedia di macOS dan kebanyakan sistem Linux. Di Windows, tersedia di Git for Windows, dan langkah-langkah di bawah memberi tahu PowerShell di mana letaknya.</li>
     <li><strong>Beberapa menit.</strong></li>
   </ul>
 
   <h2>Langkah demi langkah</h2>
 
-  <p>Di PDF, buka lampiran tanda tangan di bagian belakang. Setiap mata rantai punya tiga blok: payload sebagai teks, payload dalam base64, dan tanda tangan dalam base64. Salin dua blok base64 dari mata rantai 0 ke berkas bernama <code>link0-payload.b64</code> dan <code>link0-sig.b64</code>, lalu jalankan:</p>
+  <p>Di PDF, buka lampiran tanda tangan di bagian belakang. Setiap mata rantai punya tiga blok: payload sebagai teks, payload dalam base64, dan tanda tangan dalam base64. Salin dua blok base64 dari mata rantai 0 ke berkas bernama <code>link0-payload.b64</code> dan <code>link0-sig.b64</code>. Di Windows, gunakan perintah di bagian "Di Windows" di bawah. Di macOS atau Linux, jalankan:</p>
 
   <pre><span class="comment"># 1. Dekode payload. base64 -d mengabaikan pembungkusan baris di PDF.</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># 2. Dekode tanda tangan.</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># 3. Unduh kunci publik ParkProof.</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># 4. Cek tanda tangan. Keluaran yang diharapkan: "Verified OK".</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>Lakukan langkah 1, 2, dan 4 untuk setiap mata rantai, dengan nama berkasnya sendiri (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, dan seterusnya). Jangan menyalin teks payload yang bisa dibaca sebagai ganti blok base64: PDF memotong baris yang panjang, sehingga byte-nya berubah dan pengecekan gagal.</p>
 
   <h3>Di Windows</h3>
-  <p>Di cmd atau PowerShell, <code>base64 -d</code> tidak tersedia. Dekode dengan <code>certutil</code>, yang sudah ada di Windows, dan di PowerShell ketik <code>curl.exe</code> sebagai ganti <code>curl</code>. Kamu juga bisa menjalankan semua perintah di halaman ini persis seperti tertulis di Git Bash.</p>
+  <p>Jika kamu menyimpan kedua blok itu dengan Notepad, pilih jenis berkas "Semua file" (All files). Kalau tidak, Notepad menambahkan .txt ke nama berkasnya. Lalu buka folder tempat berkas itu disimpan di File Explorer, ketik <code>powershell</code> di bilah alamat, dan tekan Enter. PowerShell akan terbuka di folder itu.</p>
+  <p>PowerShell tidak punya <code>base64 -d</code>, jadi dekode dengan <code>certutil</code>, yang sudah ada di Windows, dan ketik <code>curl.exe</code> sebagai ganti <code>curl</code>. PowerShell biasanya juga tidak bisa menemukan <code>openssl</code>, jadi langkah 4 diawali dengan memberi tahu PowerShell di mana Git for Windows menyimpan <code>openssl</code>. Ini berlaku sampai kamu menutup jendelanya: di jendela baru, jalankan lagi langkah 4 sebelum perintah <code>openssl</code> lainnya.</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># 1. Dekode payload.</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># 2. Dekode tanda tangan.</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># 3. Unduh kunci publik ParkProof.</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># 4. Cek tanda tangan. Keluaran yang diharapkan: "Verified OK".</span>
+$git = "C:\Program Files\Git"
+if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\Programs\Git" }
+Set-Alias openssl "$git\usr\bin\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>Cek bahwa mata rantai tersambung berurutan</h2>
   <p>Setiap mata rantai setelah mata rantai 0 memuat <code>parent_payload_sha256</code>: SHA-256 dari payload mata rantai sebelumnya. Cetak SHA-256 setiap berkas payload dan bandingkan dengan nilai di mata rantai berikutnya.</p>
@@ -352,13 +363,14 @@ openssl dgst -sha256 photo1.jpg
 jq '.photos[0].signed_in' evidence.json</pre>
 
   <p>Nilai hex itu harus sama dengan <code>sha256</code> foto tersebut di dalam payload yang ditandatangani dari setiap mata rantai di <code>signed_in</code>: <code>sign_photo_sha256</code>, <code>car_photo_sha256</code>, atau <code>ambient_photo_sha256</code> di mata rantai 0, atau sebuah <code>sha256</code> di bawah <code>photos</code>, <code>photo</code>, atau <code>return_photos</code> di mata rantai berikutnya. Cocokkan dengan payload yang tanda tangannya sudah kamu cek di langkah 4, bukan hanya dengan <code>sha256</code> di sebelah foto dalam berkas, yang tidak ditandatangani. Gunakan <code>.photos[1]</code> untuk foto kedua, dan seterusnya.</p>
-  <p>Tanpa jq, buka berkas di editor teks, salin nilai <code>bytes_base64</code> sebuah foto ke berkas bernama <code>photo1.b64</code>, lalu jalankan <code>base64 -d photo1.b64 &gt; photo1.jpg</code>.</p>
+  <p>Tanpa jq, buka berkas di editor teks, salin nilai <code>bytes_base64</code> sebuah foto ke berkas bernama <code>photo1.b64</code>, lalu jalankan <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>.</p>
 
   <h3>Di Windows</h3>
   <p>Di Windows, PowerShell bisa membaca berkas itu sendiri:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -367,16 +379,18 @@ $e.photos[0].signed_in</pre>
   </div>
 
   <h2>Memakai berkas bukti sebagai ganti PDF</h2>
-  <p>Berkas bukti juga memuat payload dan tanda tangan setiap mata rantai dalam base64, jadi kamu bisa melakukan langkah 1 sampai 5 tanpa PDF. Ambil mata rantai 0 dari berkas, lalu jalankan langkah 3 sampai 5 seperti di atas:</p>
+  <p>Berkas bukti juga memuat payload dan tanda tangan setiap mata rantai dalam base64, jadi kamu bisa melakukan langkah 1 sampai 5 tanpa PDF. Ambil mata rantai 0 dari berkas, lalu jalankan langkah 3 sampai 5 seperti di atas (di Windows, gunakan langkah 3 dan 4 di bagian "Di Windows"):</p>
 
   <pre>jq -r '.links[0].canonical_payload_base64' evidence.json | base64 -d > link0-payload.txt
 jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pre>
 
   <p>Di PowerShell:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>Apa arti hasilnya</h2>
 

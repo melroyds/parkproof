@@ -700,7 +700,7 @@ Built by `scripts/_build_verify_pages.py` from its `TRANSLATIONS` and `STEPS` in
 | `p_why_1` | "Why this exists" | Most parking apps that produce "evidence" produce a screenshot. A screenshot could have been edited at any point between when it was taken and when it was sent. The cryptographic signature is the difference between <em>"here's what I saw"</em> and <em>"here's what I saw, and anyone can check it hasn't changed since ParkProof signed it."</em> | Not reviewed |
 | `p_why_2` | Same section | The public key is published, so once you've saved it the check works offline, without our app. The signed time comes from ParkProof's server clock, so for that time you're trusting ParkProof. The check can be done years from now, even if ParkProof is no longer running, as long as you have a saved copy of the public key and <code>openssl</code>. | Not reviewed |
 
-The rest of each page is headings, labels and the steps themselves (`p_steps`, `c_step_1` to `c_step_4`, `p_repeat`, `p_windows`, `p_chain`, `c_chain_1` to `c_chain_3`, `c_photo_1` to `c_photo_3`, `p_photo_nojq`, `p_photo_windows`, `p_file`, `p_file_windows`). They say how to run the check, not what it shows. Read them for accuracy against the PDF's signature appendix, not for claims.
+The rest of each page is headings, labels and the steps themselves (`p_steps`, `c_step_1` to `c_step_4`, `p_repeat`, `p_windows_files`, `p_windows`, `c_win_1`, `p_chain`, `c_chain_1` to `c_chain_3`, `c_photo_1` to `c_photo_3`, `p_photo_nojq`, `p_photo_windows`, `p_file`, `p_file_windows`). They say how to run the check, not what it shows. Read them for accuracy against the PDF's signature appendix, not for claims.
 
 ### The landing page (English only)
 

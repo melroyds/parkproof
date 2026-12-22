@@ -22,9 +22,10 @@
 //   record made in this browser). D4, copying the file into an empty folder
 //   as evidence.json, is done here in Node, and asks nothing more.
 // - D5 and D9 in a real PowerShell window. Here the page's PowerShell lines
-//   are followed in Node, and openssl runs when the machine has it; the
-//   test notes the two snags the plan lists (openssl's path in Git for
-//   Windows, the "\" line break) when the page doesn't mention them.
+//   are followed in Node, and openssl runs when the machine has it. The plan's
+//   two snags (openssl's path in Git for Windows, the "\" line break) are
+//   checked on the page. scripts/verify-pages-commands.test.mjs runs the
+//   page's commands in a real PowerShell, on a record it makes itself.
 // - D12 in a real chat app. Here the page's preview tags and image are
 //   checked, and the image is attached to the report: the "SIGNED RECORD"
 //   card was read by eye once and its bytes pinned.
@@ -69,7 +70,7 @@ import {
   powershellPaths,
   readPdf,
   resolvePath,
-  runWriteAllBytes,
+  runPowershellDecodes,
   saveFromAnswer,
   sha256Hex,
   squash,
@@ -168,7 +169,7 @@ test('[D3][D4][D5][D6][D7][D8][D9] a record made here: every signature, the chai
     expect(resolvePath(evidence, expression), `the page reads ${expression} from the evidence file`).not.toBeNull()
   }
   // The page's lines, followed: link0-payload.txt and link0-sig.bin.
-  expect(runWriteAllBytes(fileBlock, evidence, work)).toEqual(['link0-payload.txt', 'link0-sig.bin'])
+  expect(runPowershellDecodes(fileBlock, evidence, work)).toEqual(['link0-payload.txt', 'link0-sig.bin'])
   const link0Payload = readFileSync(path.join(work, 'link0-payload.txt'))
   expect(link0Payload.toString('utf8')).toBe(evidence.links[0].canonical_payload)
   // curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem: the key as served, byte for byte.
@@ -179,27 +180,18 @@ test('[D3][D4][D5][D6][D7][D8][D9] a record made here: every signature, the chai
   const servedPem = await served.text()
   expect(servedPem, 'the published key is the repo key, byte for byte (no CR)').toBe(REPO_PUBLIC_KEY_PEM)
   writeFileSync(path.join(work, 'parkproof-public-key.pem'), servedPem)
-  // openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt, on one line.
-  const opensslLine = opensslBlock
-    .replace(/\\\r?\n\s*/g, ' ')
-    .split(/\r?\n/)
-    .find((l) => l.trim().startsWith('openssl dgst -sha256 -verify'))
-  expect(opensslLine?.trim().split(/\s+/)).toEqual([
-    'openssl', 'dgst', '-sha256', '-verify', 'parkproof-public-key.pem', '-signature', 'link0-sig.bin', 'link0-payload.txt',
-  ])
+  // The plan's two snags. Step 4 is one line, the same in every shell (PowerShell can't join a line that ends
+  // in "\" to the next), and "On Windows" points openssl at Git for Windows before it.
+  const opensslLine = 'openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt'
+  expect(opensslBlock.split(/\r?\n/)).toContain(opensslLine)
+  const windowsLines = block('Set-Alias openssl').split(/\r?\n/)
+  expect(windowsLines).toContain('$git = "C:\\Program Files\\Git"')
+  expect(windowsLines.slice(-2)).toEqual(['Set-Alias openssl "$git\\usr\\bin\\openssl.exe"', opensslLine])
   const link0Sig = readFileSync(path.join(work, 'link0-sig.bin'))
   expect(verifiesWith(servedPem, link0Payload, link0Sig), 'link 0 verifies in Node').toBe(true)
   if (openssl) {
     const result = opensslVerify(openssl, work, { pem: 'parkproof-public-key.pem', sig: 'link0-sig.bin', payload: 'link0-payload.txt' })
     expect(result.output).toBe('Verified OK')
-  }
-  // The plan's two snags: note whether the page prepares a PowerShell user for them.
-  const pageText = await web.locator('body').innerText()
-  if (!/Git\\usr\\bin|Git\/usr\/bin/i.test(pageText)) {
-    note("D5: the page doesn't say where Git for Windows keeps openssl (C:\\Program Files\\Git\\usr\\bin).")
-  }
-  if (opensslBlock.includes('\\\n') && !/one line/i.test(pageText)) {
-    note('D5: the page prints the openssl command split with "\\", which PowerShell doesn\'t understand, and doesn\'t say to type it on one line.')
   }
 
   // D6: the PDF route. Link 1's base64 blocks, as printed in the appendix, decoded with certutil and checked with openssl.
@@ -236,7 +228,7 @@ test('[D3][D4][D5][D6][D7][D8][D9] a record made here: every signature, the chai
   expect(link1.parent_payload_sha256).toBe(link0Hash)
 
   // D8: "Check the photos", "On Windows": photo1.jpg from the file, hashed, and where it's signed.
-  expect(runWriteAllBytes(photoBlock, evidence, work)).toEqual(['photo1.jpg'])
+  expect(runPowershellDecodes(photoBlock, evidence, work)).toEqual(['photo1.jpg'])
   const photoHash = hasCertutil ? certutilSha256(work, 'photo1.jpg') : sha256Hex(readFileSync(path.join(work, 'photo1.jpg')))
   expect(photoHash).toBe(evidence.photos[0].sha256)
   // Record M has no sign or car photo, so its first photo is a condition photo, signed once: link 1, data.photos.

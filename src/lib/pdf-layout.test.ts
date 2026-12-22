@@ -152,7 +152,7 @@ describe("the appendix's readable payload", () => {
     expect(payloadLine.font).toBe('courier')
     const b64 = base64Utf8(linkZero({ address: '12 King St' }).canonical_payload)
     expect(texts().find((c) => typeof c.value === 'string' && b64.startsWith(c.value) && c.value.length > 20)?.font).toBe('courier')
-    expect(texts().find((c) => typeof c.value === 'string' && c.value.includes('base64 -d link0-payload.b64'))?.font).toBe('courier')
+    expect(texts().find((c) => typeof c.value === 'string' && c.value.includes('base64 -d < link0-payload.b64'))?.font).toBe('courier')
   })
 
   it("a non-Latin address (zh-CN) is drawn in the locale's font, not as courier garbage", async () => {

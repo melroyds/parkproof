@@ -299,35 +299,46 @@
   <h2>필요한 것</h2>
   <ul>
     <li><strong>증거 PDF 또는 증거 파일</strong>. 기록을 제출하는 사람에게서 받습니다. 사진을 확인하려면 증거 파일이 필요합니다.</li>
-    <li><strong><code>openssl</code></strong>. macOS와 대부분의 Linux 시스템에 들어 있습니다. Windows에서는 Git for Windows(Git Bash)나 WSL에 들어 있습니다.</li>
+    <li><strong><code>openssl</code></strong>. macOS와 대부분의 Linux 시스템에 들어 있습니다. Windows에서는 Git for Windows에 들어 있으며, 아래 단계에서 PowerShell에 그 위치를 알려 줍니다.</li>
     <li><strong>몇 분.</strong></li>
   </ul>
 
   <h2>단계별</h2>
 
-  <p>PDF에서 맨 뒤의 서명 부록으로 가세요. 각 링크에는 텍스트로 된 페이로드, base64로 된 페이로드, base64로 된 서명의 세 블록이 있습니다. 링크 0의 base64 블록 두 개를 <code>link0-payload.b64</code>와 <code>link0-sig.b64</code>라는 파일에 복사한 다음 실행하세요:</p>
+  <p>PDF에서 맨 뒤의 서명 부록으로 가세요. 각 링크에는 텍스트로 된 페이로드, base64로 된 페이로드, base64로 된 서명의 세 블록이 있습니다. 링크 0의 base64 블록 두 개를 <code>link0-payload.b64</code>와 <code>link0-sig.b64</code>라는 파일에 복사하세요. Windows에서는 아래 "Windows에서" 부분의 명령을 사용하세요. macOS나 Linux에서는 다음을 실행하세요:</p>
 
   <pre><span class="comment"># 1. 페이로드를 디코딩합니다. base64 -d는 PDF의 줄바꿈을 무시합니다.</span>
-base64 -d link0-payload.b64 > link0-payload.txt
+base64 -d &lt; link0-payload.b64 > link0-payload.txt
 
 <span class="comment"># 2. 서명을 디코딩합니다.</span>
-base64 -d link0-sig.b64 > link0-sig.bin
+base64 -d &lt; link0-sig.b64 > link0-sig.bin
 
 <span class="comment"># 3. ParkProof의 공개 키를 다운로드합니다.</span>
 curl -O https://www.parkproof.com.au/parkproof-public-key.pem
 
 <span class="comment"># 4. 서명을 확인합니다. 예상 출력: "Verified OK".</span>
-openssl dgst -sha256 -verify parkproof-public-key.pem \
-  -signature link0-sig.bin link0-payload.txt</pre>
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <p>각 링크마다 해당 파일 이름(<code>link1-payload.b64</code>, <code>link1-sig.b64</code> 등)으로 1, 2, 4단계를 반복하세요. base64 블록 대신 읽을 수 있는 페이로드 텍스트를 복사하지 마세요. PDF는 긴 줄을 줄바꿈하므로 바이트가 바뀌어 확인에 실패합니다.</p>
 
   <h3>Windows에서</h3>
-  <p>cmd나 PowerShell에는 <code>base64 -d</code>가 없습니다. Windows에 들어 있는 <code>certutil</code>로 디코딩하고, PowerShell에서는 <code>curl</code> 대신 <code>curl.exe</code>를 입력하세요. Git Bash에서는 이 페이지의 모든 명령을 그대로 실행할 수도 있습니다.</p>
+  <p>두 블록을 메모장으로 저장할 때는 파일 형식으로 "모든 파일"(All files)을 선택하세요. 그러지 않으면 메모장이 파일 이름 뒤에 .txt를 붙입니다. 그런 다음 파일 탐색기에서 파일이 있는 폴더를 열고, 주소 표시줄에 <code>powershell</code>을 입력한 뒤 Enter 키를 누르세요. 그러면 PowerShell이 그 폴더에서 열립니다.</p>
+  <p>PowerShell에는 <code>base64 -d</code>가 없으므로 Windows에 들어 있는 <code>certutil</code>로 디코딩하고, <code>curl</code> 대신 <code>curl.exe</code>를 입력하세요. PowerShell은 보통 <code>openssl</code>도 찾지 못하므로, 4단계에서는 먼저 <code>openssl</code>이 Git for Windows의 어디에 있는지 PowerShell에 알려 줍니다. 이 설정은 창을 닫으면 사라집니다. 새 창에서는 다른 <code>openssl</code> 명령을 실행하기 전에 4단계를 다시 실행하세요.</p>
 
-  <pre>certutil -decode link0-payload.b64 link0-payload.txt
-certutil -decode link0-sig.b64 link0-sig.bin
-curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem</pre>
+  <pre><span class="comment"># 1. 페이로드를 디코딩합니다.</span>
+certutil -f -decode link0-payload.b64 link0-payload.txt
+
+<span class="comment"># 2. 서명을 디코딩합니다.</span>
+certutil -f -decode link0-sig.b64 link0-sig.bin
+
+<span class="comment"># 3. ParkProof의 공개 키를 다운로드합니다.</span>
+curl.exe -O https://www.parkproof.com.au/parkproof-public-key.pem
+
+<span class="comment"># 4. 서명을 확인합니다. 예상 출력: "Verified OK".</span>
+$git = "C:\Program Files\Git"
+if (-not (Test-Path $git)) { $git = "$env:LOCALAPPDATA\Programs\Git" }
+Set-Alias openssl "$git\usr\bin\openssl.exe"
+openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt</pre>
 
   <h2>링크가 순서대로 이어져 있는지 확인</h2>
   <p>링크 0 다음의 각 링크에는 <code>parent_payload_sha256</code>, 즉 바로 앞 링크 페이로드의 SHA-256이 들어 있습니다. 각 페이로드 파일의 SHA-256을 출력해 다음 링크의 값과 비교하세요.</p>
@@ -352,13 +363,14 @@ openssl dgst -sha256 photo1.jpg
 jq '.photos[0].signed_in' evidence.json</pre>
 
   <p>이 16진수 값은 <code>signed_in</code>에 있는 각 링크의 서명된 페이로드 안에 있는 해당 사진의 <code>sha256</code>과 같아야 합니다. 링크 0에서는 <code>sign_photo_sha256</code>, <code>car_photo_sha256</code>, <code>ambient_photo_sha256</code>이고, 이후 링크에서는 <code>photos</code>, <code>photo</code>, <code>return_photos</code> 아래의 <code>sha256</code>입니다. 파일에서 사진 옆에 있는 <code>sha256</code>은 서명되지 않았으므로, 그것만이 아니라 4단계에서 서명을 확인한 페이로드와 비교하세요. 두 번째 사진은 <code>.photos[1]</code>을 사용하는 식입니다.</p>
-  <p>jq가 없다면 텍스트 편집기로 파일을 열어 사진의 <code>bytes_base64</code> 값을 <code>photo1.b64</code>라는 파일에 복사한 다음 <code>base64 -d photo1.b64 &gt; photo1.jpg</code>를 실행하세요.</p>
+  <p>jq가 없다면 텍스트 편집기로 파일을 열어 사진의 <code>bytes_base64</code> 값을 <code>photo1.b64</code>라는 파일에 복사한 다음 <code>base64 -d &lt; photo1.b64 &gt; photo1.jpg</code>를 실행하세요.</p>
 
   <h3>Windows에서</h3>
   <p>Windows에서는 PowerShell이 파일을 직접 읽을 수 있습니다:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'photo1.jpg'), [Convert]::FromBase64String($e.photos[0].bytes_base64))
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.photos[0].bytes_base64 | Set-Content photo1.b64
+certutil -f -decode photo1.b64 photo1.jpg
 certutil -hashfile photo1.jpg SHA256
 $e.photos[0].signed_in</pre>
 
@@ -367,16 +379,18 @@ $e.photos[0].signed_in</pre>
   </div>
 
   <h2>PDF 대신 증거 파일 사용하기</h2>
-  <p>증거 파일에는 각 링크의 페이로드와 서명도 base64로 들어 있으므로 PDF 없이 1~5단계를 할 수 있습니다. 파일에서 링크 0을 꺼낸 다음 위와 같이 3~5단계를 실행하세요:</p>
+  <p>증거 파일에는 각 링크의 페이로드와 서명도 base64로 들어 있으므로 PDF 없이 1~5단계를 할 수 있습니다. 파일에서 링크 0을 꺼낸 다음 위와 같이 3~5단계를 실행하세요(Windows에서는 "Windows에서" 부분의 3단계와 4단계를 사용하세요):</p>
 
   <pre>jq -r '.links[0].canonical_payload_base64' evidence.json | base64 -d > link0-payload.txt
 jq -r '.links[0].signature_base64' evidence.json | base64 -d > link0-sig.bin</pre>
 
   <p>PowerShell에서:</p>
 
-  <pre>$e = Get-Content evidence.json -Raw | ConvertFrom-Json
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
-[IO.File]::WriteAllBytes((Join-Path $PWD 'link0-sig.bin'), [Convert]::FromBase64String($e.links[0].signature_base64))</pre>
+  <pre>$e = Get-Content evidence.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$e.links[0].canonical_payload_base64 | Set-Content link0-payload.b64
+$e.links[0].signature_base64 | Set-Content link0-sig.b64
+certutil -f -decode link0-payload.b64 link0-payload.txt
+certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>결과의 의미</h2>
 
