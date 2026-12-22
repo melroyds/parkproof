@@ -322,7 +322,7 @@ openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin l
   <p>Làm các bước 1, 2 và 4 cho từng mắt xích, với tên tệp riêng của nó (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, v.v.). Đừng sao chép payload dạng văn bản thay cho khối base64: PDF ngắt các dòng dài, làm thay đổi các byte, và việc kiểm tra sẽ thất bại.</p>
 
   <h3>Trên Windows</h3>
-  <p>Nếu lưu hai khối này bằng Notepad, hãy chọn loại tệp "Tất cả tệp" (All files), nếu không Notepad sẽ thêm .txt vào tên tệp. Sau đó mở thư mục chứa các tệp này trong File Explorer, gõ <code>powershell</code> vào thanh địa chỉ rồi nhấn Enter. PowerShell sẽ mở ngay trong thư mục đó.</p>
+  <p>Nếu lưu hai khối này bằng Notepad, hãy chọn loại tệp "Tất cả tệp" (All files), nếu không Notepad sẽ thêm .txt vào tên tệp. Sau đó mở thư mục chứa các tệp này trong File Explorer, gõ <code>powershell.exe</code> vào thanh địa chỉ rồi nhấn Enter. PowerShell sẽ mở ngay trong thư mục đó.</p>
   <p>PowerShell không có <code>base64 -d</code>, nên hãy giải mã bằng <code>certutil</code>, có sẵn trong Windows, và gõ <code>curl.exe</code> thay cho <code>curl</code>. PowerShell thường cũng không tìm thấy <code>openssl</code>, nên bước 4 bắt đầu bằng việc cho nó biết <code>openssl</code> nằm ở đâu trong Git for Windows. Thiết lập này chỉ có tác dụng cho đến khi bạn đóng cửa sổ: trong cửa sổ mới, hãy chạy lại bước 4 trước khi chạy bất kỳ lệnh <code>openssl</code> nào khác.</p>
 
   <pre><span class="comment"># 1. Giải mã payload.</span>

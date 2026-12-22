@@ -322,7 +322,7 @@ openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin l
   <p>对每个环节用它自己的文件名（<code>link1-payload.b64</code>、<code>link1-sig.b64</code> 等）重复第 1、2、4 步。不要复制可读的负载文本来代替 base64 块：PDF 会把长行折行，字节因此改变，核对就会失败。</p>
 
   <h3>在 Windows 上</h3>
-  <p>如果用记事本保存这两块内容，请把文件类型选为"所有文件"（All files），否则记事本会在文件名后面加上 .txt。然后在文件资源管理器中打开这些文件所在的文件夹，在地址栏中输入 <code>powershell</code> 并按 Enter 键，PowerShell 就会在这个文件夹中打开。</p>
+  <p>如果用记事本保存这两块内容，请把文件类型选为"所有文件"（All files），否则记事本会在文件名后面加上 .txt。然后在文件资源管理器中打开这些文件所在的文件夹，在地址栏中输入 <code>powershell.exe</code> 并按 Enter 键，PowerShell 就会在这个文件夹中打开。</p>
   <p>PowerShell 中没有 <code>base64 -d</code>，所以请用 Windows 自带的 <code>certutil</code> 解码，并输入 <code>curl.exe</code> 而不是 <code>curl</code>。PowerShell 通常也找不到 <code>openssl</code>，所以第 4 步会先告诉它 Git for Windows 把 <code>openssl</code> 放在哪里。关闭窗口后，这个设置就会失效：在新窗口中，请先重新运行第 4 步，再运行其他 <code>openssl</code> 命令。</p>
 
   <pre><span class="comment"># 1. 解码负载。</span>

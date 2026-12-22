@@ -322,7 +322,7 @@ openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin l
   <p>각 링크마다 해당 파일 이름(<code>link1-payload.b64</code>, <code>link1-sig.b64</code> 등)으로 1, 2, 4단계를 반복하세요. base64 블록 대신 읽을 수 있는 페이로드 텍스트를 복사하지 마세요. PDF는 긴 줄을 줄바꿈하므로 바이트가 바뀌어 확인에 실패합니다.</p>
 
   <h3>Windows에서</h3>
-  <p>두 블록을 메모장으로 저장할 때는 파일 형식으로 "모든 파일"(All files)을 선택하세요. 그러지 않으면 메모장이 파일 이름 뒤에 .txt를 붙입니다. 그런 다음 파일 탐색기에서 파일이 있는 폴더를 열고, 주소 표시줄에 <code>powershell</code>을 입력한 뒤 Enter 키를 누르세요. 그러면 PowerShell이 그 폴더에서 열립니다.</p>
+  <p>두 블록을 메모장으로 저장할 때는 파일 형식으로 "모든 파일"(All files)을 선택하세요. 그러지 않으면 메모장이 파일 이름 뒤에 .txt를 붙입니다. 그런 다음 파일 탐색기에서 파일이 있는 폴더를 열고, 주소 표시줄에 <code>powershell.exe</code>를 입력한 뒤 Enter 키를 누르세요. 그러면 PowerShell이 그 폴더에서 열립니다.</p>
   <p>PowerShell에는 <code>base64 -d</code>가 없으므로 Windows에 들어 있는 <code>certutil</code>로 디코딩하고, <code>curl</code> 대신 <code>curl.exe</code>를 입력하세요. PowerShell은 보통 <code>openssl</code>도 찾지 못하므로, 4단계에서는 먼저 <code>openssl</code>이 Git for Windows의 어디에 있는지 PowerShell에 알려 줍니다. 이 설정은 창을 닫으면 사라집니다. 새 창에서는 다른 <code>openssl</code> 명령을 실행하기 전에 4단계를 다시 실행하세요.</p>
 
   <pre><span class="comment"># 1. 페이로드를 디코딩합니다.</span>

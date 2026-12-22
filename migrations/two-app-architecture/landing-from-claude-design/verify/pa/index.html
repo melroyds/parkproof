@@ -322,7 +322,7 @@ openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin l
   <p>ਹਰ ਕੜੀ ਲਈ ਉਸ ਦੇ ਆਪਣੇ ਫ਼ਾਈਲ ਨਾਵਾਂ (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> ਆਦਿ) ਨਾਲ ਕਦਮ 1, 2 ਅਤੇ 4 ਦੁਹਰਾਓ। base64 ਬਲਾਕ ਦੀ ਥਾਂ ਪੜ੍ਹਨਯੋਗ ਪੇਲੋਡ ਲਿਖਤ ਕਾਪੀ ਨਾ ਕਰੋ: PDF ਲੰਬੀਆਂ ਲਾਈਨਾਂ ਨੂੰ ਤੋੜ ਦਿੰਦੀ ਹੈ, ਜਿਸ ਨਾਲ ਬਾਈਟਾਂ ਬਦਲ ਜਾਂਦੀਆਂ ਹਨ ਅਤੇ ਜਾਂਚ ਅਸਫਲ ਹੋ ਜਾਂਦੀ ਹੈ।</p>
 
   <h3>Windows 'ਤੇ</h3>
-  <p>ਜੇ ਇਹ ਦੋਵੇਂ ਬਲਾਕ Notepad ਨਾਲ ਸੰਭਾਲਣੇ ਹੋਣ, ਤਾਂ ਫ਼ਾਈਲ ਦੀ ਕਿਸਮ "ਸਾਰੀਆਂ ਫ਼ਾਈਲਾਂ" (All files) ਚੁਣੋ, ਨਹੀਂ ਤਾਂ Notepad ਫ਼ਾਈਲ ਦੇ ਨਾਂ ਵਿੱਚ .txt ਜੋੜ ਦਿੰਦਾ ਹੈ। ਫਿਰ ਫ਼ਾਈਲ ਐਕਸਪਲੋਰਰ (File Explorer) ਵਿੱਚ ਇਨ੍ਹਾਂ ਫ਼ਾਈਲਾਂ ਵਾਲਾ ਫੋਲਡਰ ਖੋਲ੍ਹੋ, ਐਡਰੈੱਸ ਬਾਰ ਵਿੱਚ <code>powershell</code> ਟਾਈਪ ਕਰੋ ਅਤੇ Enter ਦਬਾਓ। PowerShell ਉਸੇ ਫੋਲਡਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।</p>
+  <p>ਜੇ ਇਹ ਦੋਵੇਂ ਬਲਾਕ Notepad ਨਾਲ ਸੰਭਾਲਣੇ ਹੋਣ, ਤਾਂ ਫ਼ਾਈਲ ਦੀ ਕਿਸਮ "ਸਾਰੀਆਂ ਫ਼ਾਈਲਾਂ" (All files) ਚੁਣੋ, ਨਹੀਂ ਤਾਂ Notepad ਫ਼ਾਈਲ ਦੇ ਨਾਂ ਵਿੱਚ .txt ਜੋੜ ਦਿੰਦਾ ਹੈ। ਫਿਰ ਫ਼ਾਈਲ ਐਕਸਪਲੋਰਰ (File Explorer) ਵਿੱਚ ਇਨ੍ਹਾਂ ਫ਼ਾਈਲਾਂ ਵਾਲਾ ਫੋਲਡਰ ਖੋਲ੍ਹੋ, ਐਡਰੈੱਸ ਬਾਰ ਵਿੱਚ <code>powershell.exe</code> ਟਾਈਪ ਕਰੋ ਅਤੇ Enter ਦਬਾਓ। PowerShell ਉਸੇ ਫੋਲਡਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।</p>
   <p>PowerShell ਵਿੱਚ <code>base64 -d</code> ਨਹੀਂ ਹੁੰਦਾ, ਇਸ ਲਈ Windows ਨਾਲ ਆਉਣ ਵਾਲੇ <code>certutil</code> ਨਾਲ ਡੀਕੋਡ ਕਰੋ, ਅਤੇ <code>curl</code> ਦੀ ਥਾਂ <code>curl.exe</code> ਟਾਈਪ ਕਰੋ। PowerShell ਨੂੰ ਆਮ ਤੌਰ 'ਤੇ <code>openssl</code> ਵੀ ਨਹੀਂ ਲੱਭਦਾ, ਇਸ ਲਈ ਕਦਮ 4 ਸਭ ਤੋਂ ਪਹਿਲਾਂ ਉਸ ਨੂੰ ਦੱਸਦਾ ਹੈ ਕਿ Git for Windows ਵਿੱਚ <code>openssl</code> ਕਿੱਥੇ ਹੈ। ਇਸ ਦਾ ਅਸਰ ਵਿੰਡੋ ਬੰਦ ਹੋਣ ਤੱਕ ਹੀ ਰਹਿੰਦਾ ਹੈ: ਨਵੀਂ ਵਿੰਡੋ ਵਿੱਚ, ਕਿਸੇ ਹੋਰ <code>openssl</code> ਕਮਾਂਡ ਤੋਂ ਪਹਿਲਾਂ ਕਦਮ 4 ਦੁਬਾਰਾ ਚਲਾਓ।</p>
 
   <pre><span class="comment"># 1. ਪੇਲੋਡ ਡੀਕੋਡ ਕਰੋ।</span>

@@ -30,6 +30,9 @@ src/lib/pdf-t2-photos.test.ts fails when they differ.
   Files, or in the user's own folder when it was installed without
   administrator rights.
 - certutil -f, or it won't replace the file from an earlier try.
+- powershell.exe in the folder's address bar, not powershell: that opens the
+  Documents\\PowerShell folder where there is one, and PowerToys makes it
+  (https://github.com/microsoft/PowerToys/issues/42365).
 - -Encoding UTF8, or 5.1 reads the evidence file in the PC's own code page,
   and on a Chinese or Korean PC the JSON may not parse.
 - No .NET calls ([IO.File]::WriteAllBytes): they fail in a folder on a server
@@ -321,7 +324,7 @@ STEPS = {
         'p_repeat': "Do steps 1, 2 and 4 for each link, with its own file names (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> and so on). Don't copy the readable payload text instead of the base64 block: the PDF wraps long lines, which changes the bytes, and the check fails.",
         'h3_windows': 'On Windows',
         'c_win_1': '1. Decode the payload.',
-        'p_windows_files': 'If you save the two blocks with Notepad, choose "All files" as the file type, or it adds .txt to their names. Then open their folder in File Explorer, type <code>powershell</code> in the address bar and press Enter. That opens PowerShell in the same folder.',
+        'p_windows_files': 'If you save the two blocks with Notepad, choose "All files" as the file type, or it adds .txt to their names. Then open their folder in File Explorer, type <code>powershell.exe</code> in the address bar and press Enter. That opens PowerShell in the same folder.',
         'p_windows': "PowerShell has no <code>base64 -d</code>, so decode with <code>certutil</code>, which comes with Windows, and type <code>curl.exe</code> in place of <code>curl</code>. PowerShell usually can't find <code>openssl</code> either, so step 4 starts by telling it where Git for Windows keeps <code>openssl</code>. That lasts until you close the window: in a new one, run step 4 again before any other <code>openssl</code> command.",
         'h2_chain': 'Check the links are joined in order',
         'p_chain': "Each link after link 0 carries <code>parent_payload_sha256</code>: the SHA-256 of the payload of the link before it. Print the SHA-256 of each payload file and compare it with the next link's value.",
@@ -367,7 +370,7 @@ STEPS = {
         'p_repeat': '对每个环节用它自己的文件名（<code>link1-payload.b64</code>、<code>link1-sig.b64</code> 等）重复第 1、2、4 步。不要复制可读的负载文本来代替 base64 块：PDF 会把长行折行，字节因此改变，核对就会失败。',
         'h3_windows': '在 Windows 上',
         'c_win_1': '1. 解码负载。',
-        'p_windows_files': '如果用记事本保存这两块内容，请把文件类型选为"所有文件"（All files），否则记事本会在文件名后面加上 .txt。然后在文件资源管理器中打开这些文件所在的文件夹，在地址栏中输入 <code>powershell</code> 并按 Enter 键，PowerShell 就会在这个文件夹中打开。',
+        'p_windows_files': '如果用记事本保存这两块内容，请把文件类型选为"所有文件"（All files），否则记事本会在文件名后面加上 .txt。然后在文件资源管理器中打开这些文件所在的文件夹，在地址栏中输入 <code>powershell.exe</code> 并按 Enter 键，PowerShell 就会在这个文件夹中打开。',
         'p_windows': 'PowerShell 中没有 <code>base64 -d</code>，所以请用 Windows 自带的 <code>certutil</code> 解码，并输入 <code>curl.exe</code> 而不是 <code>curl</code>。PowerShell 通常也找不到 <code>openssl</code>，所以第 4 步会先告诉它 Git for Windows 把 <code>openssl</code> 放在哪里。关闭窗口后，这个设置就会失效：在新窗口中，请先重新运行第 4 步，再运行其他 <code>openssl</code> 命令。',
         'h2_chain': '核对各环节按顺序相连',
         'p_chain': '环节 0 之后的每个环节都带有 <code>parent_payload_sha256</code>，即前一个环节负载的 SHA-256。打印每个负载文件的 SHA-256，并与下一个环节中的值比较。',
@@ -413,7 +416,7 @@ STEPS = {
         'p_repeat': 'Làm các bước 1, 2 và 4 cho từng mắt xích, với tên tệp riêng của nó (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, v.v.). Đừng sao chép payload dạng văn bản thay cho khối base64: PDF ngắt các dòng dài, làm thay đổi các byte, và việc kiểm tra sẽ thất bại.',
         'h3_windows': 'Trên Windows',
         'c_win_1': '1. Giải mã payload.',
-        'p_windows_files': 'Nếu lưu hai khối này bằng Notepad, hãy chọn loại tệp "Tất cả tệp" (All files), nếu không Notepad sẽ thêm .txt vào tên tệp. Sau đó mở thư mục chứa các tệp này trong File Explorer, gõ <code>powershell</code> vào thanh địa chỉ rồi nhấn Enter. PowerShell sẽ mở ngay trong thư mục đó.',
+        'p_windows_files': 'Nếu lưu hai khối này bằng Notepad, hãy chọn loại tệp "Tất cả tệp" (All files), nếu không Notepad sẽ thêm .txt vào tên tệp. Sau đó mở thư mục chứa các tệp này trong File Explorer, gõ <code>powershell.exe</code> vào thanh địa chỉ rồi nhấn Enter. PowerShell sẽ mở ngay trong thư mục đó.',
         'p_windows': 'PowerShell không có <code>base64 -d</code>, nên hãy giải mã bằng <code>certutil</code>, có sẵn trong Windows, và gõ <code>curl.exe</code> thay cho <code>curl</code>. PowerShell thường cũng không tìm thấy <code>openssl</code>, nên bước 4 bắt đầu bằng việc cho nó biết <code>openssl</code> nằm ở đâu trong Git for Windows. Thiết lập này chỉ có tác dụng cho đến khi bạn đóng cửa sổ: trong cửa sổ mới, hãy chạy lại bước 4 trước khi chạy bất kỳ lệnh <code>openssl</code> nào khác.',
         'h2_chain': 'Kiểm tra các mắt xích được nối đúng thứ tự',
         'p_chain': 'Mỗi mắt xích sau mắt xích 0 mang <code>parent_payload_sha256</code>: SHA-256 của payload của mắt xích trước nó. In SHA-256 của từng tệp payload và so sánh với giá trị trong mắt xích tiếp theo.',
@@ -459,7 +462,7 @@ STEPS = {
         'p_repeat': 'Lakukan langkah 1, 2, dan 4 untuk setiap mata rantai, dengan nama berkasnya sendiri (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, dan seterusnya). Jangan menyalin teks payload yang bisa dibaca sebagai ganti blok base64: PDF memotong baris yang panjang, sehingga byte-nya berubah dan pengecekan gagal.',
         'h3_windows': 'Di Windows',
         'c_win_1': '1. Dekode payload.',
-        'p_windows_files': 'Jika kamu menyimpan kedua blok itu dengan Notepad, pilih jenis berkas "Semua file" (All files). Kalau tidak, Notepad menambahkan .txt ke nama berkasnya. Lalu buka folder tempat berkas itu disimpan di File Explorer, ketik <code>powershell</code> di bilah alamat, dan tekan Enter. PowerShell akan terbuka di folder itu.',
+        'p_windows_files': 'Jika kamu menyimpan kedua blok itu dengan Notepad, pilih jenis berkas "Semua file" (All files). Kalau tidak, Notepad menambahkan .txt ke nama berkasnya. Lalu buka folder tempat berkas itu disimpan di File Explorer, ketik <code>powershell.exe</code> di bilah alamat, dan tekan Enter. PowerShell akan terbuka di folder itu.',
         'p_windows': 'PowerShell tidak punya <code>base64 -d</code>, jadi dekode dengan <code>certutil</code>, yang sudah ada di Windows, dan ketik <code>curl.exe</code> sebagai ganti <code>curl</code>. PowerShell biasanya juga tidak bisa menemukan <code>openssl</code>, jadi langkah 4 diawali dengan memberi tahu PowerShell di mana Git for Windows menyimpan <code>openssl</code>. Ini berlaku sampai kamu menutup jendelanya: di jendela baru, jalankan lagi langkah 4 sebelum perintah <code>openssl</code> lainnya.',
         'h2_chain': 'Cek bahwa mata rantai tersambung berurutan',
         'p_chain': 'Setiap mata rantai setelah mata rantai 0 memuat <code>parent_payload_sha256</code>: SHA-256 dari payload mata rantai sebelumnya. Cetak SHA-256 setiap berkas payload dan bandingkan dengan nilai di mata rantai berikutnya.',
@@ -505,7 +508,7 @@ STEPS = {
         'p_repeat': '각 링크마다 해당 파일 이름(<code>link1-payload.b64</code>, <code>link1-sig.b64</code> 등)으로 1, 2, 4단계를 반복하세요. base64 블록 대신 읽을 수 있는 페이로드 텍스트를 복사하지 마세요. PDF는 긴 줄을 줄바꿈하므로 바이트가 바뀌어 확인에 실패합니다.',
         'h3_windows': 'Windows에서',
         'c_win_1': '1. 페이로드를 디코딩합니다.',
-        'p_windows_files': '두 블록을 메모장으로 저장할 때는 파일 형식으로 "모든 파일"(All files)을 선택하세요. 그러지 않으면 메모장이 파일 이름 뒤에 .txt를 붙입니다. 그런 다음 파일 탐색기에서 파일이 있는 폴더를 열고, 주소 표시줄에 <code>powershell</code>을 입력한 뒤 Enter 키를 누르세요. 그러면 PowerShell이 그 폴더에서 열립니다.',
+        'p_windows_files': '두 블록을 메모장으로 저장할 때는 파일 형식으로 "모든 파일"(All files)을 선택하세요. 그러지 않으면 메모장이 파일 이름 뒤에 .txt를 붙입니다. 그런 다음 파일 탐색기에서 파일이 있는 폴더를 열고, 주소 표시줄에 <code>powershell.exe</code>를 입력한 뒤 Enter 키를 누르세요. 그러면 PowerShell이 그 폴더에서 열립니다.',
         'p_windows': 'PowerShell에는 <code>base64 -d</code>가 없으므로 Windows에 들어 있는 <code>certutil</code>로 디코딩하고, <code>curl</code> 대신 <code>curl.exe</code>를 입력하세요. PowerShell은 보통 <code>openssl</code>도 찾지 못하므로, 4단계에서는 먼저 <code>openssl</code>이 Git for Windows의 어디에 있는지 PowerShell에 알려 줍니다. 이 설정은 창을 닫으면 사라집니다. 새 창에서는 다른 <code>openssl</code> 명령을 실행하기 전에 4단계를 다시 실행하세요.',
         'h2_chain': '링크가 순서대로 이어져 있는지 확인',
         'p_chain': '링크 0 다음의 각 링크에는 <code>parent_payload_sha256</code>, 즉 바로 앞 링크 페이로드의 SHA-256이 들어 있습니다. 각 페이로드 파일의 SHA-256을 출력해 다음 링크의 값과 비교하세요.',
@@ -551,7 +554,7 @@ STEPS = {
         'p_repeat': 'Ripeti i passaggi 1, 2 e 4 per ogni anello, con i relativi nomi di file (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> e così via). Non copiare il testo leggibile del payload al posto del blocco base64: il PDF manda a capo le righe lunghe, i byte cambiano e la verifica non riesce.',
         'h3_windows': 'Su Windows',
         'c_win_1': '1. Decodifica il payload.',
-        'p_windows_files': 'Se salvi i due blocchi con Blocco note, scegli "Tutti i file" (All files) come tipo di file, altrimenti Blocco note aggiunge .txt ai nomi. Poi apri la loro cartella in Esplora file, digita <code>powershell</code> nella barra degli indirizzi e premi Invio. PowerShell si apre in quella cartella.',
+        'p_windows_files': 'Se salvi i due blocchi con Blocco note, scegli "Tutti i file" (All files) come tipo di file, altrimenti Blocco note aggiunge .txt ai nomi. Poi apri la loro cartella in Esplora file, digita <code>powershell.exe</code> nella barra degli indirizzi e premi Invio. PowerShell si apre in quella cartella.',
         'p_windows': "PowerShell non ha <code>base64 -d</code>, quindi decodifica con <code>certutil</code>, incluso in Windows, e digita <code>curl.exe</code> al posto di <code>curl</code>. Di solito PowerShell non trova nemmeno <code>openssl</code>, quindi il passaggio 4 comincia indicandogli dove Git for Windows tiene <code>openssl</code>. L'indicazione vale finché non chiudi la finestra: in una finestra nuova, ripeti il passaggio 4 prima di qualsiasi altro comando <code>openssl</code>.",
         'h2_chain': 'Controlla che gli anelli siano collegati in ordine',
         'p_chain': "Ogni anello dopo l'anello 0 contiene <code>parent_payload_sha256</code>: lo SHA-256 del payload dell'anello precedente. Stampa lo SHA-256 di ogni file payload e confrontalo con il valore nell'anello successivo.",
@@ -597,7 +600,7 @@ STEPS = {
         'p_repeat': 'Κάνε τα βήματα 1, 2 και 4 για κάθε κρίκο, με τα δικά του ονόματα αρχείων (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> κ.ο.κ.). Μην αντιγράφεις το αναγνώσιμο κείμενο του payload αντί για το μπλοκ base64: το PDF αναδιπλώνει τις μεγάλες γραμμές, τα bytes αλλάζουν και ο έλεγχος αποτυγχάνει.',
         'h3_windows': 'Στα Windows',
         'c_win_1': '1. Αποκωδικοποίησε το payload.',
-        'p_windows_files': 'Αν αποθηκεύσεις τα δύο μπλοκ με το Σημειωματάριο, διάλεξε "Όλα τα αρχεία" (All files) ως τύπο αρχείου, αλλιώς το Σημειωματάριο προσθέτει .txt στα ονόματά τους. Μετά άνοιξε τον φάκελό τους στην Εξερεύνηση αρχείων, πληκτρολόγησε <code>powershell</code> στη γραμμή διευθύνσεων και πάτησε Enter. Το PowerShell ανοίγει σε αυτόν τον φάκελο.',
+        'p_windows_files': 'Αν αποθηκεύσεις τα δύο μπλοκ με το Σημειωματάριο, διάλεξε "Όλα τα αρχεία" (All files) ως τύπο αρχείου, αλλιώς το Σημειωματάριο προσθέτει .txt στα ονόματά τους. Μετά άνοιξε τον φάκελό τους στην Εξερεύνηση αρχείων, πληκτρολόγησε <code>powershell.exe</code> στη γραμμή διευθύνσεων και πάτησε Enter. Το PowerShell ανοίγει σε αυτόν τον φάκελο.',
         'p_windows': "Το PowerShell δεν έχει <code>base64 -d</code>, οπότε αποκωδικοποίησε με το <code>certutil</code>, που υπάρχει στα Windows, και πληκτρολόγησε <code>curl.exe</code> αντί για <code>curl</code>. Συνήθως το PowerShell δεν βρίσκει ούτε το <code>openssl</code>, γι' αυτό και το βήμα 4 ξεκινά δείχνοντάς του πού βρίσκεται το <code>openssl</code> στο Git for Windows. Αυτό ισχύει μέχρι να κλείσεις το παράθυρο: σε νέο παράθυρο, τρέξε ξανά το βήμα 4 πριν από οποιαδήποτε άλλη εντολή <code>openssl</code>.",
         'h2_chain': 'Έλεγξε ότι οι κρίκοι συνδέονται με τη σειρά',
         'p_chain': 'Κάθε κρίκος μετά τον κρίκο 0 περιέχει το <code>parent_payload_sha256</code>: το SHA-256 του payload του προηγούμενου κρίκου. Τύπωσε το SHA-256 κάθε αρχείου payload και σύγκρινέ το με την τιμή στον επόμενο κρίκο.',
@@ -643,7 +646,7 @@ STEPS = {
         'p_repeat': 'हर कड़ी के लिए उसके अपने फ़ाइल नामों (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> आदि) के साथ चरण 1, 2 और 4 दोहराएँ। base64 ब्लॉक की जगह पढ़ने योग्य पेलोड पाठ कॉपी न करें: PDF लंबी लाइनों को तोड़ देता है, जिससे बाइट्स बदल जाते हैं और जाँच विफल हो जाती है।',
         'h3_windows': 'Windows पर',
         'c_win_1': '1. पेलोड डिकोड करें।',
-        'p_windows_files': 'अगर ये दोनों ब्लॉक Notepad से सहेजने हों, तो फ़ाइल का प्रकार "सभी फ़ाइलें" (All files) चुनें, नहीं तो Notepad फ़ाइल के नाम में .txt जोड़ देता है। फिर फ़ाइल एक्सप्लोरर (File Explorer) में इन फ़ाइलों वाला फ़ोल्डर खोलें, एड्रेस बार में <code>powershell</code> टाइप करें और Enter दबाएँ। PowerShell उसी फ़ोल्डर में खुलेगा।',
+        'p_windows_files': 'अगर ये दोनों ब्लॉक Notepad से सहेजने हों, तो फ़ाइल का प्रकार "सभी फ़ाइलें" (All files) चुनें, नहीं तो Notepad फ़ाइल के नाम में .txt जोड़ देता है। फिर फ़ाइल एक्सप्लोरर (File Explorer) में इन फ़ाइलों वाला फ़ोल्डर खोलें, एड्रेस बार में <code>powershell.exe</code> टाइप करें और Enter दबाएँ। PowerShell उसी फ़ोल्डर में खुलेगा।',
         'p_windows': 'PowerShell में <code>base64 -d</code> नहीं होता, इसलिए Windows के साथ आने वाले <code>certutil</code> से डिकोड करें, और <code>curl</code> की जगह <code>curl.exe</code> टाइप करें। PowerShell को आम तौर पर <code>openssl</code> भी नहीं मिलता, इसलिए चरण 4 सबसे पहले उसे बताता है कि Git for Windows में <code>openssl</code> कहाँ है। इसका असर विंडो बंद होने तक ही रहता है: नई विंडो में, किसी और <code>openssl</code> कमांड से पहले चरण 4 फिर से चलाएँ।',
         'h2_chain': 'जाँचें कि कड़ियाँ क्रम से जुड़ी हैं',
         'p_chain': 'कड़ी 0 के बाद की हर कड़ी में <code>parent_payload_sha256</code> होता है, यानी उससे पहले की कड़ी के पेलोड का SHA-256। हर पेलोड फ़ाइल का SHA-256 दिखाएँ और उसकी तुलना अगली कड़ी के मान से करें।',
@@ -689,7 +692,7 @@ STEPS = {
         'p_repeat': 'ਹਰ ਕੜੀ ਲਈ ਉਸ ਦੇ ਆਪਣੇ ਫ਼ਾਈਲ ਨਾਵਾਂ (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> ਆਦਿ) ਨਾਲ ਕਦਮ 1, 2 ਅਤੇ 4 ਦੁਹਰਾਓ। base64 ਬਲਾਕ ਦੀ ਥਾਂ ਪੜ੍ਹਨਯੋਗ ਪੇਲੋਡ ਲਿਖਤ ਕਾਪੀ ਨਾ ਕਰੋ: PDF ਲੰਬੀਆਂ ਲਾਈਨਾਂ ਨੂੰ ਤੋੜ ਦਿੰਦੀ ਹੈ, ਜਿਸ ਨਾਲ ਬਾਈਟਾਂ ਬਦਲ ਜਾਂਦੀਆਂ ਹਨ ਅਤੇ ਜਾਂਚ ਅਸਫਲ ਹੋ ਜਾਂਦੀ ਹੈ।',
         'h3_windows': "Windows 'ਤੇ",
         'c_win_1': '1. ਪੇਲੋਡ ਡੀਕੋਡ ਕਰੋ।',
-        'p_windows_files': 'ਜੇ ਇਹ ਦੋਵੇਂ ਬਲਾਕ Notepad ਨਾਲ ਸੰਭਾਲਣੇ ਹੋਣ, ਤਾਂ ਫ਼ਾਈਲ ਦੀ ਕਿਸਮ "ਸਾਰੀਆਂ ਫ਼ਾਈਲਾਂ" (All files) ਚੁਣੋ, ਨਹੀਂ ਤਾਂ Notepad ਫ਼ਾਈਲ ਦੇ ਨਾਂ ਵਿੱਚ .txt ਜੋੜ ਦਿੰਦਾ ਹੈ। ਫਿਰ ਫ਼ਾਈਲ ਐਕਸਪਲੋਰਰ (File Explorer) ਵਿੱਚ ਇਨ੍ਹਾਂ ਫ਼ਾਈਲਾਂ ਵਾਲਾ ਫੋਲਡਰ ਖੋਲ੍ਹੋ, ਐਡਰੈੱਸ ਬਾਰ ਵਿੱਚ <code>powershell</code> ਟਾਈਪ ਕਰੋ ਅਤੇ Enter ਦਬਾਓ। PowerShell ਉਸੇ ਫੋਲਡਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।',
+        'p_windows_files': 'ਜੇ ਇਹ ਦੋਵੇਂ ਬਲਾਕ Notepad ਨਾਲ ਸੰਭਾਲਣੇ ਹੋਣ, ਤਾਂ ਫ਼ਾਈਲ ਦੀ ਕਿਸਮ "ਸਾਰੀਆਂ ਫ਼ਾਈਲਾਂ" (All files) ਚੁਣੋ, ਨਹੀਂ ਤਾਂ Notepad ਫ਼ਾਈਲ ਦੇ ਨਾਂ ਵਿੱਚ .txt ਜੋੜ ਦਿੰਦਾ ਹੈ। ਫਿਰ ਫ਼ਾਈਲ ਐਕਸਪਲੋਰਰ (File Explorer) ਵਿੱਚ ਇਨ੍ਹਾਂ ਫ਼ਾਈਲਾਂ ਵਾਲਾ ਫੋਲਡਰ ਖੋਲ੍ਹੋ, ਐਡਰੈੱਸ ਬਾਰ ਵਿੱਚ <code>powershell.exe</code> ਟਾਈਪ ਕਰੋ ਅਤੇ Enter ਦਬਾਓ। PowerShell ਉਸੇ ਫੋਲਡਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।',
         'p_windows': "PowerShell ਵਿੱਚ <code>base64 -d</code> ਨਹੀਂ ਹੁੰਦਾ, ਇਸ ਲਈ Windows ਨਾਲ ਆਉਣ ਵਾਲੇ <code>certutil</code> ਨਾਲ ਡੀਕੋਡ ਕਰੋ, ਅਤੇ <code>curl</code> ਦੀ ਥਾਂ <code>curl.exe</code> ਟਾਈਪ ਕਰੋ। PowerShell ਨੂੰ ਆਮ ਤੌਰ 'ਤੇ <code>openssl</code> ਵੀ ਨਹੀਂ ਲੱਭਦਾ, ਇਸ ਲਈ ਕਦਮ 4 ਸਭ ਤੋਂ ਪਹਿਲਾਂ ਉਸ ਨੂੰ ਦੱਸਦਾ ਹੈ ਕਿ Git for Windows ਵਿੱਚ <code>openssl</code> ਕਿੱਥੇ ਹੈ। ਇਸ ਦਾ ਅਸਰ ਵਿੰਡੋ ਬੰਦ ਹੋਣ ਤੱਕ ਹੀ ਰਹਿੰਦਾ ਹੈ: ਨਵੀਂ ਵਿੰਡੋ ਵਿੱਚ, ਕਿਸੇ ਹੋਰ <code>openssl</code> ਕਮਾਂਡ ਤੋਂ ਪਹਿਲਾਂ ਕਦਮ 4 ਦੁਬਾਰਾ ਚਲਾਓ।",
         'h2_chain': 'ਜਾਂਚੋ ਕਿ ਕੜੀਆਂ ਤਰਤੀਬ ਨਾਲ ਜੁੜੀਆਂ ਹਨ',
         'p_chain': 'ਕੜੀ 0 ਤੋਂ ਬਾਅਦ ਹਰ ਕੜੀ ਵਿੱਚ <code>parent_payload_sha256</code> ਹੁੰਦਾ ਹੈ, ਯਾਨੀ ਉਸ ਤੋਂ ਪਹਿਲੀ ਕੜੀ ਦੇ ਪੇਲੋਡ ਦਾ SHA-256। ਹਰ ਪੇਲੋਡ ਫ਼ਾਈਲ ਦਾ SHA-256 ਦਿਖਾਓ ਅਤੇ ਅਗਲੀ ਕੜੀ ਦੇ ਮੁੱਲ ਨਾਲ ਤੁਲਨਾ ਕਰੋ।',

@@ -322,7 +322,7 @@ openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin l
   <p>Lakukan langkah 1, 2, dan 4 untuk setiap mata rantai, dengan nama berkasnya sendiri (<code>link1-payload.b64</code>, <code>link1-sig.b64</code>, dan seterusnya). Jangan menyalin teks payload yang bisa dibaca sebagai ganti blok base64: PDF memotong baris yang panjang, sehingga byte-nya berubah dan pengecekan gagal.</p>
 
   <h3>Di Windows</h3>
-  <p>Jika kamu menyimpan kedua blok itu dengan Notepad, pilih jenis berkas "Semua file" (All files). Kalau tidak, Notepad menambahkan .txt ke nama berkasnya. Lalu buka folder tempat berkas itu disimpan di File Explorer, ketik <code>powershell</code> di bilah alamat, dan tekan Enter. PowerShell akan terbuka di folder itu.</p>
+  <p>Jika kamu menyimpan kedua blok itu dengan Notepad, pilih jenis berkas "Semua file" (All files). Kalau tidak, Notepad menambahkan .txt ke nama berkasnya. Lalu buka folder tempat berkas itu disimpan di File Explorer, ketik <code>powershell.exe</code> di bilah alamat, dan tekan Enter. PowerShell akan terbuka di folder itu.</p>
   <p>PowerShell tidak punya <code>base64 -d</code>, jadi dekode dengan <code>certutil</code>, yang sudah ada di Windows, dan ketik <code>curl.exe</code> sebagai ganti <code>curl</code>. PowerShell biasanya juga tidak bisa menemukan <code>openssl</code>, jadi langkah 4 diawali dengan memberi tahu PowerShell di mana Git for Windows menyimpan <code>openssl</code>. Ini berlaku sampai kamu menutup jendelanya: di jendela baru, jalankan lagi langkah 4 sebelum perintah <code>openssl</code> lainnya.</p>
 
   <pre><span class="comment"># 1. Dekode payload.</span>

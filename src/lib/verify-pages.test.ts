@@ -95,6 +95,10 @@ describe('the generated /verify pages', () => {
         CHECK_SIGNATURE,
       ])
       expect([...block.matchAll(/^# (\d)\. /gm)].map((m) => m[1])).toEqual(['1', '2', '3', '4'])
+      // What to type in the folder's address bar to get that window. powershell
+      // alone opens Documents\PowerShell where there is one (PowerToys makes it).
+      expect(windows).toContain('<code>powershell.exe</code>')
+      expect(html).not.toContain('<code>powershell</code>')
       // The paragraph above the macOS and Linux commands, and the one in the
       // evidence file's section, both name this section by its heading.
       const lastParagraph = (part: string) => part.slice(part.lastIndexOf('<p>'))

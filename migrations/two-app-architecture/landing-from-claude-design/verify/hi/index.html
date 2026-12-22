@@ -322,7 +322,7 @@ openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin l
   <p>हर कड़ी के लिए उसके अपने फ़ाइल नामों (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> आदि) के साथ चरण 1, 2 और 4 दोहराएँ। base64 ब्लॉक की जगह पढ़ने योग्य पेलोड पाठ कॉपी न करें: PDF लंबी लाइनों को तोड़ देता है, जिससे बाइट्स बदल जाते हैं और जाँच विफल हो जाती है।</p>
 
   <h3>Windows पर</h3>
-  <p>अगर ये दोनों ब्लॉक Notepad से सहेजने हों, तो फ़ाइल का प्रकार "सभी फ़ाइलें" (All files) चुनें, नहीं तो Notepad फ़ाइल के नाम में .txt जोड़ देता है। फिर फ़ाइल एक्सप्लोरर (File Explorer) में इन फ़ाइलों वाला फ़ोल्डर खोलें, एड्रेस बार में <code>powershell</code> टाइप करें और Enter दबाएँ। PowerShell उसी फ़ोल्डर में खुलेगा।</p>
+  <p>अगर ये दोनों ब्लॉक Notepad से सहेजने हों, तो फ़ाइल का प्रकार "सभी फ़ाइलें" (All files) चुनें, नहीं तो Notepad फ़ाइल के नाम में .txt जोड़ देता है। फिर फ़ाइल एक्सप्लोरर (File Explorer) में इन फ़ाइलों वाला फ़ोल्डर खोलें, एड्रेस बार में <code>powershell.exe</code> टाइप करें और Enter दबाएँ। PowerShell उसी फ़ोल्डर में खुलेगा।</p>
   <p>PowerShell में <code>base64 -d</code> नहीं होता, इसलिए Windows के साथ आने वाले <code>certutil</code> से डिकोड करें, और <code>curl</code> की जगह <code>curl.exe</code> टाइप करें। PowerShell को आम तौर पर <code>openssl</code> भी नहीं मिलता, इसलिए चरण 4 सबसे पहले उसे बताता है कि Git for Windows में <code>openssl</code> कहाँ है। इसका असर विंडो बंद होने तक ही रहता है: नई विंडो में, किसी और <code>openssl</code> कमांड से पहले चरण 4 फिर से चलाएँ।</p>
 
   <pre><span class="comment"># 1. पेलोड डिकोड करें।</span>

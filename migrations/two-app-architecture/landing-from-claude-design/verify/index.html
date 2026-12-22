@@ -322,7 +322,7 @@ openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin l
   <p>Do steps 1, 2 and 4 for each link, with its own file names (<code>link1-payload.b64</code>, <code>link1-sig.b64</code> and so on). Don't copy the readable payload text instead of the base64 block: the PDF wraps long lines, which changes the bytes, and the check fails.</p>
 
   <h3>On Windows</h3>
-  <p>If you save the two blocks with Notepad, choose "All files" as the file type, or it adds .txt to their names. Then open their folder in File Explorer, type <code>powershell</code> in the address bar and press Enter. That opens PowerShell in the same folder.</p>
+  <p>If you save the two blocks with Notepad, choose "All files" as the file type, or it adds .txt to their names. Then open their folder in File Explorer, type <code>powershell.exe</code> in the address bar and press Enter. That opens PowerShell in the same folder.</p>
   <p>PowerShell has no <code>base64 -d</code>, so decode with <code>certutil</code>, which comes with Windows, and type <code>curl.exe</code> in place of <code>curl</code>. PowerShell usually can't find <code>openssl</code> either, so step 4 starts by telling it where Git for Windows keeps <code>openssl</code>. That lasts until you close the window: in a new one, run step 4 again before any other <code>openssl</code> command.</p>
 
   <pre><span class="comment"># 1. Decode the payload.</span>
