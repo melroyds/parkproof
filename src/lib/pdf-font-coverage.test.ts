@@ -14,6 +14,10 @@
 // LOCALE_OVERWRITES shows how) or the fonts are re-subset from the full
 // Noto files (scripts/_subset_pdf_fonts.py).
 //
+// Having every character isn't enough for Hindi and Punjabi: their letters
+// also join into shapes that have no character of their own, and those must
+// be in the font as well. pdf-shaping.test.ts checks the spelling itself.
+//
 // KNOWN_GAPS would allowlist a gap by key AND character, so a gap in one
 // string never hides the same character in another. It is empty: keep it so.
 import { describe, expect, it } from 'vitest'
@@ -27,6 +31,7 @@ import el from '../locales/el.json'
 import hi from '../locales/hi.json'
 import pa from '../locales/pa.json'
 import { formatInZone } from './time-format'
+import { harfbuzzShaper } from './test-support/pdf-text'
 
 /** locale -> key path -> the characters allowed to be missing in that one string. */
 const KNOWN_GAPS: Record<string, Record<string, string>> = {}
@@ -160,6 +165,39 @@ describe('PDF strings are covered by the PDF fonts', () => {
         }
       }
       expect(gaps).toEqual([])
+    })
+  }
+
+  // Drivers type notes, names and addresses in these two, so the fonts keep
+  // the whole alphabet (WHOLE_SCRIPT in scripts/_subset_pdf_fonts.py), not
+  // only the letters the PDF strings use.
+  for (const [locale, font, block] of [
+    ['hi', 'NotoSansDevanagari.ttf', 0x0900],
+    ['pa', 'NotoSansGurmukhi.ttf', 0x0a00],
+  ] as const) {
+    it(`${locale}: every letter, digit and sign a driver can type is in ${font}`, async () => {
+      const points = cmapCodePoints(await readFont(font))
+      const alphabet = Array.from({ length: 0x80 }, (_, i) => String.fromCodePoint(block + i)).filter((ch) => /\p{Assigned}/u.test(ch))
+      const missing = [...alphabet, '।', '॥', '₹', '\u200c', '\u200d'].filter((ch) => !points.has(ch.codePointAt(0)!))
+      expect(missing).toEqual([])
+      expect(alphabet.length).toBeGreaterThanOrEqual(80)
+    })
+  }
+
+  // A pair with no joined shape in the font is drawn with the joining sign
+  // showing. In both fonts these pairs join whatever the letter is.
+  for (const [locale, font, script, sign, first, last, pairs] of [
+    ['hi', 'NotoSansDevanagari.ttf', 'Deva', '\u094d', 'क', 'ह', (letter: string) => [`${letter}्र`, `र्${letter}`]],
+    ['pa', 'NotoSansGurmukhi.ttf', 'Guru', '\u0a4d', 'ਕ', 'ਹ', (letter: string) => [`${letter}੍ਰ`, `${letter}੍ਹ`]],
+  ] as const) {
+    it(`${locale}: the joined shapes of its letters are in ${font}`, async () => {
+      const shape = await harfbuzzShaper(font, script, locale)
+      const signGlyph = shape(`\u25cc${sign}`).at(-1)!.id
+      const codes = Array.from({ length: last.charCodeAt(0) - first.charCodeAt(0) + 1 }, (_, i) => first.charCodeAt(0) + i)
+      const letters = codes.map((code) => String.fromCharCode(code)).filter((ch) => /\p{Assigned}/u.test(ch))
+      const apart = letters.flatMap(pairs).filter((pair) => shape(pair).some((g) => g.id === 0 || g.id === signGlyph))
+      expect(apart).toEqual([])
+      expect(letters.length).toBeGreaterThan(30)
     })
   }
 

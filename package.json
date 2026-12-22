@@ -26,6 +26,7 @@
     "amazon-cognito-identity-js": "^6.3.16",
     "country-flag-icons": "^1.6.17",
     "dotenv": "^17.4.2",
+    "harfbuzzjs": "^1.6.4",
     "i18next": "^26.2.0",
     "i18next-browser-languagedetector": "^8.2.1",
     "ics": "^3.12.0",
