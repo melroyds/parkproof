@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { backupPromptShown, markBackupPromptShown, shouldOfferBackup } from '../lib/backup-prompt'
 import { isAndroid, isAndroidWebView, isIos, isSamsungInternet, isStandalone } from '../lib/platform'
 import { useOpenWhenBackCanClose } from '../lib/use-back-nav'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { useModalFocus } from '../lib/use-modal-focus'
 import { useLiveRecords } from '../lib/use-records-version'
 import Icon from './Icon'
@@ -15,6 +17,12 @@ interface Props {
   /** Sign-in is set up on this build: offer "Sign in to back up". */
   canSignIn: boolean
   onSignIn: () => void
+  /**
+   * Where focus goes when the prompt closes and focus would otherwise be on
+   * the page: whatever had focus as it opened has gone (a record that ended
+   * in another tab took its I've left with it), or nothing had it.
+   */
+  returnFocus?: () => HTMLElement | null
 }
 
 /**
@@ -39,13 +47,24 @@ const BACKDROP_GRACE_MS = 1000
  * screen. It counts as shown only once the driver closed it or acted on
  * it: a prompt that was never seen comes back.
  */
-export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn }: Props) {
+export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn, returnFocus }: Props) {
   const sessions = useLiveRecords()
   const [shownBefore] = useState(backupPromptShown)
   const [standalone] = useState(isStandalone)
   const [closed, setClosed] = useState(false)
   const due = enabled && !closed && shouldOfferBackup({ sessions, signedIn, standalone, shown: shownBefore })
   const open = useOpenWhenBackCanClose(due)
+  // The prompt usually opens just after a change of screen (Done, a Back),
+  // with focus on the new screen's title (useScreenTitleFocus), and closing
+  // it gives focus back there (useModalFocus). After a tap that focused
+  // nothing, focus is on the page as it opens, and closing it gives focus
+  // back to the page. Focus then goes to returnFocus(): on Home, the scan
+  // button. Only when it is on the page, never from a control the close gave
+  // it back to: the dialog's own cleanup has run by now (React runs a
+  // commit's effect cleanups before its effects). "Sign in to back up" opens
+  // the sign-in screen, and the prompt leaves with the screen it was on, so
+  // nothing here moves focus then.
+  useFocusAfterChange(open, (wasOpen) => (wasOpen ? returnFocus?.() : null))
 
   if (!open) return null
   const close = (seen: boolean) => {
@@ -60,6 +79,7 @@ export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn }:
         close(true)
         onSignIn()
       }}
+      returnFocus={returnFocus}
     />
   )
 }
@@ -85,17 +105,19 @@ function BackupDialog({
   canSignIn,
   onClose,
   onSignIn,
+  returnFocus,
 }: {
   canSignIn: boolean
   /** `seen`: the driver closed it on purpose, so it is never shown again. */
   onClose: (seen: boolean) => void
   onSignIn: () => void
+  returnFocus?: () => HTMLElement | null
 }) {
   const { t } = useTranslation()
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   // Not now, Escape and system back (its back step is onEscape) count as seen.
-  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: () => onClose(true) })
+  useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: () => onClose(true), returnFocus })
   const openedAt = useRef(0)
   useEffect(() => {
     openedAt.current = Date.now()
@@ -105,7 +127,7 @@ function BackupDialog({
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
+        if (takeBackdropPress(e)) onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
       }}
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

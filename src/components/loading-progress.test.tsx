@@ -71,6 +71,19 @@ describe('LoadingProgress', () => {
     expect(counter()).toBe('Step 3 of 3')
   })
 
+  it('the title keeps focus as its words change', () => {
+    render(<LoadingProgress />)
+    // The screen's title has focus once it opens (lib/use-focus-after-change.ts).
+    const title = document.querySelector('h2')!
+    title.tabIndex = -1
+    title.focus()
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(heading()).toBe('Identifying parking rules…')
+    expect(document.activeElement).toBe(document.querySelector('h2'))
+  })
+
   it('the scan\'s long-wait stages go through t() like every other stage', async () => {
     await act(async () => {
       await i18n.changeLanguage('it')

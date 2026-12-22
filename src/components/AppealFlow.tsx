@@ -4,6 +4,7 @@ import type { AppealDraft, ParkingSession } from '../types'
 import type { CapturedNotice } from '../lib/notice-read'
 import { draftAppeal, type NoticeWhen } from '../lib/claude'
 import { resizeImageFile } from '../lib/image'
+import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import Icon from './Icon'
 import BrandMark from './BrandMark'
 import BackButton from './ui/BackButton'
@@ -63,6 +64,7 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
   // With a notice photo already in hand there is nothing to capture: the
   // first paint is the drafting screen.
   const [stage, setStage] = useState<Stage>(() => (initialNotice ? { name: 'drafting' } : { name: 'capture' }))
+  useScreenTitleFocus(stage.name)
   const [editedLetter, setEditedLetter] = useState<string>('')
   const [copied, setCopied] = useState(false)
   const cameraInputRef = useRef<HTMLInputElement>(null)

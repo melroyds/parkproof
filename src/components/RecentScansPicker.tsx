@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
 import { formatRelativeLocalized } from '../lib/time-format'
@@ -8,12 +8,15 @@ import { RecordThumbnail } from './RecordPhoto'
 const SIGN_ONLY = ['sign'] as const
 
 interface Props {
+  /** Where the scanner puts focus when the list takes another card's place. */
+  headingRef?: RefObject<HTMLHeadingElement | null>
   sessions: ParkingSession[]
   onPick: (session: ParkingSession) => void
+  /** Also called when none of the sessions turns out to be usable. */
   onDismiss: () => void
 }
 
-export default function RecentScansPicker({ sessions, onPick, onDismiss }: Props) {
+export default function RecentScansPicker({ headingRef, sessions, onPick, onDismiss }: Props) {
   const { t } = useTranslation()
   // Pre-compute ages at mount so the render-pass stays pure. The labels are
   // "5 minutes ago" coarse — fine to freeze them while the picker is open.
@@ -44,13 +47,23 @@ export default function RecentScansPicker({ sessions, onPick, onDismiss }: Props
     }
   }, [sessions])
   const usable = sessions.filter((s) => !unusable.has(s.id))
+  // With nothing to pick the list goes, as if dismissed: the scanner then
+  // moves focus on from its heading.
+  const empty = usable.length === 0
+  useEffect(() => {
+    if (empty) onDismiss()
+  }, [empty, onDismiss])
 
-  if (usable.length === 0) return null
+  if (empty) return null
 
   return (
     <section className="mb-6">
       <div className="flex items-baseline justify-between mb-2">
-        <h3 className="font-display font-bold text-paper-50 text-sm uppercase tracking-widest">
+        <h3
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-display font-bold text-paper-50 text-sm uppercase tracking-widest"
+        >
           {t('reuse.pickerHeader')}
         </h3>
         {/* A 44 px box whose negative margins leave the row and the text

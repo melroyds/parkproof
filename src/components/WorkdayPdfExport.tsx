@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession, WorkdayState } from '../types'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { isWorkdayEnabled } from '../lib/features'
 import { formatInZone } from '../lib/time-format'
 import { sessionTimezone } from '../lib/timezone'
@@ -127,7 +128,7 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (takeBackdropPress(e)) close()
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

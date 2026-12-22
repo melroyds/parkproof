@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ParkingSession, PhotoRef } from '../types'
 import type { DepartureFixRequest } from '../lib/departure'
 import { formatAccuracy } from '../lib/accuracy'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { canTakeReturnPhotos, gridRoles } from '../lib/evidence-photos'
 import { discardUnreferencedPhotos } from '../lib/record-photos'
 import { endConfirmText } from '../lib/record-status'
@@ -118,7 +119,7 @@ export default function DepartureSheet({ session, fix, confirmKey, onConfirm, on
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) cancel()
+        if (takeBackdropPress(e)) cancel()
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

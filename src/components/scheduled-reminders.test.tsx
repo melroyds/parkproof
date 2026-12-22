@@ -21,7 +21,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import { AuthContext, type AuthContextValue } from '../lib/auth-context-shape'
-import { getSession, saveSession } from '../lib/storage'
+import { getSession, saveSession, updateSession } from '../lib/storage'
 import { cancelInTabReminders, scheduleAbsoluteReminders } from '../lib/notifications'
 import type { PushCancelResult, PushScheduleResult } from '../lib/push'
 import type { ParkingSession } from '../types'
@@ -378,5 +378,264 @@ describe('In-tab reminders follow the list', () => {
     expect(armedCount()).toBe(1)
     // Booked: the picker closes.
     expect(screen.queryByRole('button', { name: i18n.t('reminders.remindMe.cta') })).toBeNull()
+  })
+})
+
+// Focus (accessibility): a change here can take away the control that had
+// focus (a removed reminder's x, Add another while the picker is open, Cancel
+// all once the list is empty), and disables the control that started it
+// while it runs. Focus then goes to a set place that is still there (a
+// control, the picker's question, the line that says why, or the section's
+// heading), never to the page, never scrolling the page, and never from
+// somewhere else the driver has moved on to.
+describe('Focus stays with the reminders', () => {
+  const MIN = 60_000
+  const at = (minutesBeforeExpiry: number) => new Date(EXPIRES.getTime() - minutesBeforeExpiry * MIN).toISOString()
+  const xs = () => screen.queryAllByRole('button', { name: i18n.t('scheduledReminders.cancelOne') })
+  /** A reminder's x, found by its time: every x has the same name. */
+  const xFor = (fireAt: string) => xs().find((x) => x.getAttribute('data-reminder-remove') === fireAt)
+  const addAnother = () => screen.getByRole('button', { name: i18n.t('scheduledReminders.addAnother') })
+  const remindMe = () => screen.queryByRole('button', { name: i18n.t('reminders.remindMe.cta') })
+  const heading = () => screen.getByRole('heading', { name: i18n.t('scheduledReminders.header') })
+  const withReminders = (...fireAts: string[]) => makeSession({ push_reminders: fireAts.map((fire_at) => ({ fire_at })) })
+  const created = (...fireAts: string[]) =>
+    scheduleResult({ ok: true, created: fireAts.map((fire_at, i) => ({ name: `parkproof-push-rec-1-${i}`, fire_at })), skipped: 0 })
+  /** A tap, focusing the button first as Chrome on Android does. */
+  const tap = (el: HTMLElement) => {
+    el.focus()
+    fireEvent.click(el)
+  }
+  /**
+   * The tapped control is disabled while the change runs, and Chrome takes
+   * focus off a control once it is disabled, to the page. happy-dom won't
+   * blur a disabled control, so focus goes to a stand-in that then leaves
+   * the page.
+   */
+  const dropFocusWhileBusy = () => {
+    expect((document.activeElement as HTMLButtonElement).disabled).toBe(true)
+    const standIn = document.createElement('button')
+    document.body.appendChild(standIn)
+    standIn.focus()
+    standIn.remove()
+    expect(document.activeElement).toBe(document.body)
+  }
+  /** Add another, the 15 min chip, then Remind me. */
+  const addFifteenMinutes = () => {
+    tap(addAnother())
+    tap(screen.getByText(i18n.t('reminders.chipMin', { count: 15 })))
+    tap(remindMe()!)
+  }
+  /** Focus is on an element that isn't a control, which only a tabindex lets a browser focus. */
+  const expectFocusOn = (el: HTMLElement) => {
+    expect(document.activeElement).toBe(el)
+    expect(el.getAttribute('tabindex')).toBe('-1')
+  }
+
+  it('removing the middle of three: focus goes to the x of the one now in its place, whose description says which reminder it removes, without scrolling the page', async () => {
+    created(at(30), at(10))
+    renderSection(withReminders(at(30), at(15), at(10)))
+    tap(xFor(at(15))!)
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    await settle()
+    expect(getSession('rec-1')?.push_reminders).toEqual([{ fire_at: at(30) }, { fire_at: at(10) }])
+    expect(document.activeElement).toBe(xFor(at(10)))
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+    focus.mockRestore()
+    const described = document.getElementById(document.activeElement!.getAttribute('aria-describedby')!)
+    expect(described?.textContent).toContain('10 min before expiry')
+  })
+
+  it('removing the last of three: focus goes to the x of the one before it', async () => {
+    created(at(30), at(15))
+    renderSection(withReminders(at(30), at(15), at(10)))
+    tap(xFor(at(10))!)
+    await settle()
+    expect(document.activeElement).toBe(xFor(at(15)))
+  })
+
+  it('an earlier reminder that fired meanwhile drops out of the list: focus still goes to the one after the removed one', async () => {
+    // The server books only what is still to come: the 45 min one has gone.
+    created(at(15), at(10))
+    renderSection(withReminders(at(45), at(30), at(15), at(10)))
+    tap(xFor(at(30))!)
+    await settle()
+    expect(xs()).toHaveLength(2)
+    expect(document.activeElement).toBe(xFor(at(15)))
+  })
+
+  it('removing the only reminder: focus goes to Add another', async () => {
+    cancelResult({ ok: true, deleted: 1 })
+    renderSection(makeSession())
+    tap(xs()[0])
+    await settle()
+    expect(xs()).toHaveLength(0)
+    expect(document.activeElement).toBe(addAnother())
+  })
+
+  it("a remove that fails: focus goes back to that reminder's x", async () => {
+    scheduleResult({ ok: false, reason: 'network' })
+    renderSection(withReminders(at(30), at(10)))
+    tap(xFor(at(10))!)
+    dropFocusWhileBusy()
+    await settle()
+    expect(screen.getByText(i18n.t('scheduledReminders.errorRetry'))).toBeTruthy()
+    expect(xs()).toHaveLength(2)
+    expect(document.activeElement).toBe(xFor(at(10)))
+  })
+
+  it('Cancel all: focus goes to Add another', async () => {
+    cancelResult({ ok: true, deleted: 2 })
+    renderSection(withReminders(at(30), at(10)))
+    tap(cancelAllButton()!)
+    await settle()
+    expect(cancelAllButton()).toBeNull()
+    expect(document.activeElement).toBe(addAnother())
+  })
+
+  it('a Cancel all that fails: focus goes back to Cancel all', async () => {
+    cancelResult({ ok: false, reason: 'network' })
+    renderSection(withReminders(at(30), at(10)))
+    tap(cancelAllButton()!)
+    dropFocusWhileBusy()
+    await settle()
+    expect(screen.getByText(i18n.t('scheduledReminders.errorRetry'))).toBeTruthy()
+    expect(document.activeElement).toBe(cancelAllButton())
+  })
+
+  it('another device owns them: the change controls go, and focus goes to the line that says so', async () => {
+    cancelResult({ ok: false, reason: 'not_owner' })
+    renderSection(makeSession())
+    tap(cancelAllButton()!)
+    await settle()
+    expect(cancelAllButton()).toBeNull()
+    expect(xs()).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: i18n.t('scheduledReminders.addAnother') })).toBeNull()
+    expectFocusOn(screen.getByText(otherDevice()))
+  })
+
+  it("Add another opens the picker with focus on its question, a chip keeps the focus it's given, and Cancel closes the picker with focus on Add another", () => {
+    renderSection(makeSession())
+    tap(addAnother())
+    expectFocusOn(screen.getByText(i18n.t('scheduledReminders.pickHeader')))
+    const chip = screen.getByText(i18n.t('reminders.chipMin', { count: 15 }))
+    tap(chip)
+    expect(document.activeElement).toBe(chip)
+    tap(screen.getByRole('button', { name: i18n.t('scheduledReminders.pickCancel') }))
+    expect(document.activeElement).toBe(addAnother())
+  })
+
+  it('Remind me books the time and closes the picker: focus goes to Add another', async () => {
+    created(at(15), FIRE_AT)
+    renderSection(makeSession())
+    addFifteenMinutes()
+    await settle()
+    expect(remindMe()).toBeNull()
+    expect(document.activeElement).toBe(addAnother())
+  })
+
+  it('Remind me books the last time left: Add another stays but is disabled, so focus goes to the heading', async () => {
+    const expiry = new Date(Date.now() + 90_000).toISOString()
+    created(expiry)
+    renderSection(makeSession({ expires_at: expiry, push_reminders: [] }))
+    tap(addAnother())
+    tap(screen.getByText(i18n.t('reminders.chipAtExpiry')))
+    tap(remindMe()!)
+    await settle()
+    expect(remindMe()).toBeNull()
+    expect((addAnother() as HTMLButtonElement).disabled).toBe(true)
+    expectFocusOn(heading())
+  })
+
+  it('Remind me leaves the picker open for a retry: focus goes back to Remind me', async () => {
+    scheduleResult({ ok: false, reason: 'network' })
+    renderSection(makeSession({ push_reminders: [] }))
+    addFifteenMinutes()
+    dropFocusWhileBusy()
+    await settle()
+    expect(screen.getByRole('status').textContent ?? '').toContain(i18n.t('reminders.remindMe.stepRetry'))
+    expect(document.activeElement).toBe(remindMe())
+  })
+
+  it("the record ends in another tab while the picker is open: the picker goes, and focus goes to the section's heading", () => {
+    renderSection(makeSession())
+    tap(addAnother())
+    tap(screen.getByText(i18n.t('reminders.chipMin', { count: 15 })))
+    act(() => {
+      const key = 'parkproof.sessions.v1'
+      const records = (JSON.parse(localStorage.getItem(key) ?? '[]') as ParkingSession[]).map((s) => ({
+        ...s,
+        ended_at: new Date().toISOString(),
+      }))
+      localStorage.setItem(key, JSON.stringify(records))
+      window.dispatchEvent(new StorageEvent('storage', { key }))
+    })
+    expect(screen.queryByText(i18n.t('scheduledReminders.pickHeader'))).toBeNull()
+    expectFocusOn(heading())
+  })
+
+  it('a tap that gives no focus, as in Safari: focus still lands on the x now in its place', async () => {
+    created(at(10))
+    renderSection(withReminders(at(30), at(10)))
+    fireEvent.click(xFor(at(30))!)
+    await settle()
+    expect(document.activeElement).toBe(xFor(at(10)))
+  })
+
+  it('nothing moves focus on its own: after mount and a re-render, focus stays on the page', () => {
+    renderSection(withReminders(at(30), at(10)))
+    expect(document.activeElement).toBe(document.body)
+    act(() => {
+      updateSession('rec-1', { note: 'A note' })
+    })
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('a finished change moves focus once: a later re-render leaves it where the driver puts it next', async () => {
+    created(at(10))
+    renderSection(withReminders(at(30), at(10)))
+    tap(xFor(at(30))!)
+    await settle()
+    expect(document.activeElement).toBe(xFor(at(10)))
+    // The driver moves on, to Cancel all, without pressing it.
+    cancelAllButton()!.focus()
+    act(() => {
+      updateSession('rec-1', { note: 'A note' })
+    })
+    expect(document.activeElement).toBe(cancelAllButton())
+  })
+
+  it('never takes focus from elsewhere: a remove that finishes after the driver has moved on leaves focus there', async () => {
+    let finish: (result: PushScheduleResult) => void = () => {}
+    mocks.schedulePushReminders.mockReturnValue(new Promise<PushScheduleResult>((resolve) => (finish = resolve)))
+    const elsewhere = document.createElement('button')
+    document.body.appendChild(elsewhere)
+    renderSection(withReminders(at(30), at(10)))
+    tap(xFor(at(30))!)
+    elsewhere.focus()
+    await act(async () => finish({ ok: true, created: [{ name: 'parkproof-push-rec-1-0', fire_at: at(10) }], skipped: 0 }))
+    await settle()
+    expect(xs()).toHaveLength(1)
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+
+  it("never takes focus from the Android tips under the reminders: a remove that finishes while they're open leaves focus there", async () => {
+    const android = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')
+    try {
+      let finish: (result: PushScheduleResult) => void = () => {}
+      mocks.schedulePushReminders.mockReturnValue(new Promise<PushScheduleResult>((resolve) => (finish = resolve)))
+      renderSection(withReminders(at(30), at(10)))
+      tap(xFor(at(30))!)
+      const tips = screen.getByText(i18n.t('reminders.androidTips.summary'))
+      tap(tips)
+      await act(async () => finish({ ok: true, created: [{ name: 'parkproof-push-rec-1-0', fire_at: at(10) }], skipped: 0 }))
+      await settle()
+      expect(xs()).toHaveLength(1)
+      expect(document.activeElement).toBe(tips)
+    } finally {
+      android.mockRestore()
+    }
   })
 })

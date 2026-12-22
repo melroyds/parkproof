@@ -10,7 +10,7 @@
 // the phone's location), a car that hasn't moved never gets a new arrival
 // time, every move is a fresh photo of a readable sign, a stop elsewhere is
 // saved as a normal record, and backing out never changes the workday.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from './lib/i18n'
 import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
@@ -588,6 +588,59 @@ describe('workday mode with VITE_FEATURE_WORKDAY on', () => {
     click(t('departure.confirm'))
     expect(getSession('l0')?.ended_at).toEqual(expect.any(String))
     expect(loadWorkdays().find((w) => w.id === id)).toMatchObject({ status: 'ended' })
+  })
+
+  describe('focus when End workday or Share goes (accessibility)', () => {
+    const SESSIONS_KEY = 'parkproof.sessions.v1'
+    /** A tap, focusing the button first as Chrome on Android does. */
+    const tap = (el: HTMLElement) => {
+      el.focus()
+      fireEvent.click(el)
+    }
+    const openWorkdayView = () => fireEvent.click(screen.getByRole('button', { name: /^Open this workday/ }))
+
+    it("End workday at a stop, on the workday view: Confirm I've left sends focus to the view's status, which says when it ended", () => {
+      parkedOn(record('l0'))
+      renderApp()
+      openWorkdayView()
+      tap(screen.getByRole('button', { name: t('workday.card.end') }))
+      click(t('departure.confirm'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.queryByRole('button', { name: t('workday.card.end') })).toBeNull()
+      expect(document.activeElement?.id).toBe('workday-status')
+      expect(document.activeElement?.getAttribute('tabindex')).toBe('-1')
+      expect(document.activeElement?.textContent).toMatch(/Ended .+ \(phone clock\)/)
+    })
+
+    it("End workday between moves, on the workday view: ending sends focus to the view's status", () => {
+      startedBetweenMoves()
+      renderApp()
+      openWorkdayView()
+      tap(screen.getByRole('button', { name: t('workday.card.end') }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('workday.card.end') }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(getActiveWorkday()).toBeNull()
+      expect(document.activeElement?.id).toBe('workday-status')
+      expect(document.activeElement?.getAttribute('tabindex')).toBe('-1')
+    })
+
+    it("Share on the workday card, then the stop ends in another tab: Cancel sends focus to the card's scan button", () => {
+      parkedOn(record('l0'))
+      renderApp()
+      tap(within(screen.getByTestId('workday-card')).getByRole('button', { name: t('share.action') }))
+      const sheet = screen.getByRole('dialog', { name: t('share.action') })
+      act(() => {
+        const records = (JSON.parse(localStorage.getItem(SESSIONS_KEY) ?? '[]') as ParkingSession[]).map((s) =>
+          s.id === 'l0' ? { ...s, ended_at: new Date().toISOString() } : s,
+        )
+        localStorage.setItem(SESSIONS_KEY, JSON.stringify(records))
+        window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }))
+      })
+      expect(within(screen.getByTestId('workday-card')).queryByRole('button', { name: t('share.action') })).toBeNull()
+      fireEvent.click(within(sheet).getByRole('button', { name: t('common.cancel') }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement?.id).toBe('workday-scan')
+    })
   })
 
   it('History: one row per workday, opening the workday view of its stops', () => {

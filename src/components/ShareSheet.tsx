@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
+import { takeBackdropPress } from '../lib/backdrop-press'
 import { makeShareToken } from '../lib/share-link'
 import { shareLink } from '../lib/deep-link'
 import { shareOrCopy, type ShareNavigator } from '../lib/share-out'
@@ -71,7 +72,7 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && step.kind !== 'busy') onClose()
+        if (takeBackdropPress(e) && step.kind !== 'busy') onClose()
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
