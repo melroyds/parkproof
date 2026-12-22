@@ -6,13 +6,15 @@
 // the reliability line is always there; the Android tips show on Android
 // only. A tap books push and in-tab reminders and confirms with the times,
 // or says plainly that the reminder only works while ParkProof is open.
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+// When the last reminder time passes with the screen open, what the driver
+// is doing on it carries on.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import { AuthContext, type AuthContextValue } from '../lib/auth-context-shape'
 import { getSession, saveSession } from '../lib/storage'
 import { cancelInTabReminders } from '../lib/notifications'
-import type { ParkingSession } from '../types'
+import type { ParkingSession, RecurringRestriction } from '../types'
 import ReminderOptions from './ReminderOptions'
 
 const mocks = vi.hoisted(() => ({
@@ -92,6 +94,7 @@ afterEach(() => {
   cleanup()
   cancelInTabReminders('rec-r')
   cancelInTabReminders('rec-n')
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -186,5 +189,95 @@ describe('ReminderOptions', () => {
     expect(fire).toBeGreaterThanOrEqual(before + 60 * 60_000)
     expect(fire).toBeLessThanOrEqual(Date.now() + 60 * 60_000)
     expect(statusText()).toContain('1 reminder set for')
+  })
+})
+
+describe('ReminderOptions, when the last reminder time passes with the screen open', () => {
+  // Parked at 3:56 pm on a Monday, at a sign that says "No stopping 4-6pm Mon-Fri".
+  const PARKED = '2026-12-21T15:56:00+11:00'
+  const LIMIT = '2026-12-21T16:00:00+11:00'
+  const NO_STOPPING: RecurringRestriction = {
+    kind: 'no_stopping',
+    days: ['MO', 'TU', 'WE', 'TH', 'FR'],
+    start: '16:00',
+    end: '18:00',
+    week_of_month: [],
+    exceptions_text: '',
+    label: '',
+  }
+
+  function renderJustParked() {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date(PARKED))
+    renderScreen(makeSession({ arrived_at: PARKED, expires_at: LIMIT, recurring_restrictions: [NO_STOPPING] }))
+  }
+
+  function openWeeklySheet() {
+    const opener = screen.getByRole('button', { name: i18n.t('recurring.offer.cta') })
+    opener.focus()
+    fireEvent.click(opener)
+    return { opener, sheet: screen.getByRole('dialog', { name: i18n.t('recurring.sheet.title') }) }
+  }
+
+  /** The last chip can still fire at the 3:59:30 tick, so the 4:00:00 one switches to the expired layout. */
+  function passTheLastChip() {
+    act(() => {
+      vi.advanceTimersByTime(3.5 * 60_000)
+    })
+    expect(remindMeButton()).toBeTruthy()
+    act(() => {
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(screen.queryByRole('button', { name: i18n.t('reminders.remindMe.cta') })).toBeNull()
+    expect(screen.getByText(/^Parking expired at/)).toBeTruthy()
+  }
+
+  it("keeps the weekly reminder sheet open, with the driver's changes and focus in it", () => {
+    renderJustParked()
+    const { opener, sheet } = openWeeklySheet()
+    const starts = within(sheet).getByLabelText(i18n.t('recurring.field.start')) as HTMLInputElement
+    fireEvent.change(starts, { target: { value: '15:30' } })
+    const saturday = within(sheet).getByRole('checkbox', { name: 'Saturday' }) as HTMLInputElement
+    expect(saturday.checked).toBe(false)
+    saturday.focus()
+    fireEvent.click(saturday)
+
+    passTheLastChip()
+
+    expect(screen.queryByRole('dialog', { name: i18n.t('recurring.sheet.title') })).toBe(sheet)
+    expect(starts.value).toBe('15:30')
+    expect(saturday.checked).toBe(true)
+    expect(document.activeElement).toBe(saturday)
+
+    // Closing it still gives focus back to the button that opened it.
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it("still says a weekly reminder was saved, and doesn't offer it again, when its days aren't the sign's", async () => {
+    renderJustParked()
+    const { sheet } = openWeeklySheet()
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: 'Saturday' }))
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole('button', { name: i18n.t('common.save') }))
+    })
+    const savedLine = document.activeElement
+    expect(savedLine?.textContent).toContain(i18n.t('recurring.saved'))
+
+    passTheLastChip()
+
+    expect(document.activeElement).toBe(savedLine)
+    expect(screen.queryByRole('button', { name: i18n.t('recurring.offer.cta') })).toBeNull()
+  })
+
+  it('keeps focus on Done', () => {
+    renderJustParked()
+    const done = screen.getByRole('button', { name: i18n.t('common.done') })
+    done.focus()
+
+    passTheLastChip()
+
+    expect(document.activeElement).toBe(done)
   })
 })

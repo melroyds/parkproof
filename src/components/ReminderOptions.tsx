@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
 import {
@@ -147,6 +147,29 @@ function DoneButton({ onDone }: { onDone: () => void }) {
     <Button variant="outline" size="lg" onClick={onDone} className="mt-auto w-full">
       {t('common.done')}
     </Button>
+  )
+}
+
+/**
+ * The frame both layouts of ReminderOptions share: whatever the layout
+ * shows, then the weekly offer and Done.
+ *
+ * Those two are rendered here, once, because the screen switches to its
+ * expired layout with the driver on it, when the last chip passes, and
+ * React keeps a component only while it stays at the same place in the
+ * tree. With a copy in each layout, the switch closed an open weekly
+ * reminder sheet along with the driver's changes, forgot that they had
+ * just saved one, and took focus off Done.
+ */
+function ReminderFrame({ session, onDone, children }: Props & { children: ReactNode }) {
+  return (
+    <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
+      {children}
+      {/* "Remind me every week" when the sign has a weekly restriction (T5a).
+          It still deserves its reminder after this park expired. */}
+      <RecurringOffer session={session} className="mb-6" />
+      <DoneButton onDone={onDone} />
+    </div>
   )
 }
 
@@ -338,7 +361,7 @@ export default function ReminderOptions({ session, onDone }: Props) {
 
   if (!anyFireable) {
     return (
-      <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
+      <ReminderFrame session={session} onDone={onDone}>
         <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-2">{t('reminders.header')}</h2>
         <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
           {/* <Trans> renders the <strong> placeholder inside the JSON as a
@@ -349,16 +372,13 @@ export default function ReminderOptions({ session, onDone }: Props) {
             components={{ strong: <span className="font-display font-bold text-paper-50" /> }}
           />
         </p>
-        {/* A weekly restriction on the sign still deserves its reminder after this park expired (T5a). */}
-        <RecurringOffer session={session} className="mb-6" />
-        <DoneButton onDone={onDone} />
-      </div>
+      </ReminderFrame>
     )
   }
 
   // === Main flow ===
   return (
-    <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
+    <ReminderFrame session={session} onDone={onDone}>
       <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('reminders.header')}</h2>
       <p className={`text-sm ${standardEnd ? 'mb-2' : 'mb-6'} leading-relaxed`} style={{ color: '#A9CFBE' }}>
         <Trans
@@ -445,12 +465,7 @@ export default function ReminderOptions({ session, onDone }: Props) {
         count={reminderCount}
         onDownload={handleIcs}
       />
-
-      {/* "Remind me every week" when the sign has a weekly restriction (T5a). */}
-      <RecurringOffer session={session} className="mb-6" />
-
-      <DoneButton onDone={onDone} />
-    </div>
+    </ReminderFrame>
   )
 }
 
