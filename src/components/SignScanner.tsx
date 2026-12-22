@@ -160,6 +160,21 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
     setAmbientMeta(null)
     setNoSignStage('idle')
   })
+  // The panel and the scan choices take each other's place, and the button
+  // tapped to open or close it leaves with them. So focus goes to the
+  // panel's heading as it opens (and on Retake, which comes back to it) and
+  // to "No sign here" as it closes, by its Back or a back press. Never on
+  // the first render: opening the scanner isn't closing the panel.
+  // preventScroll: a change inside a screen never moves the page.
+  const noSignHeadingRef = useRef<HTMLHeadingElement>(null)
+  const noSignButtonRef = useRef<HTMLButtonElement>(null)
+  const shownNoSignStage = useRef(noSignStage)
+  useEffect(() => {
+    if (shownNoSignStage.current === noSignStage) return
+    shownNoSignStage.current = noSignStage
+    if (noSignStage === 'choosing') noSignHeadingRef.current?.focus({ preventScroll: true })
+    else if (noSignStage === 'idle') noSignButtonRef.current?.focus({ preventScroll: true })
+  }, [noSignStage])
 
   useEffect(() => {
     // Recent-sessions list is initialised lazily via useState above — no need
@@ -474,6 +489,7 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
           {/* Workday stops need a readable sign (T6b item 7). */}
           {!workdayLeg && (
             <button
+              ref={noSignButtonRef}
               onClick={handleNoSignStart}
               className="mt-3 min-h-[44px] inline-flex items-center p-3 -mx-3 text-sm underline self-center transition-colors hover:opacity-80"
               style={{ color: '#7BE3A4' }}
@@ -488,7 +504,11 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
         // about evidence weight, not whether the session gets saved.
         <div className="flex flex-col gap-3">
           <div className="gf-card bg-brand-50 p-5">
-            <h3 className="font-display font-bold text-ink-900 mb-1">
+            <h3
+              ref={noSignHeadingRef}
+              tabIndex={-1}
+              className="font-display font-bold text-ink-900 mb-1 outline-none"
+            >
               {t('scanner.noSignChooseHeader')}
             </h3>
             <p className="text-sm text-ink-700 leading-relaxed">

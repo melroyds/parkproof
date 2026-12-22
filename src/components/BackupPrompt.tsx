@@ -16,9 +16,10 @@ interface Props {
   canSignIn: boolean
   onSignIn: () => void
   /**
-   * Where focus goes when the prompt closes and whatever had focus when it
-   * opened has gone meanwhile (a record that ended in another tab took its
-   * I've left with it).
+   * Where focus goes when the prompt closes and focus would otherwise be on
+   * the page: whatever had focus as it opened has gone (a record that ended
+   * in another tab took its I've left with it), or nothing had it (Done or
+   * a Back took its button away with its screen, just before it opened).
    */
   returnFocus?: () => HTMLElement | null
 }
@@ -52,6 +53,31 @@ export default function BackupPrompt({ enabled, signedIn, canSignIn, onSignIn, r
   const [closed, setClosed] = useState(false)
   const due = enabled && !closed && shouldOfferBackup({ sessions, signedIn, standalone, shown: shownBefore })
   const open = useOpenWhenBackCanClose(due)
+  // The prompt usually opens just after a tap on Done or a Back, whose
+  // button left with its screen, so focus was on the page as it opened, and
+  // closing it gives focus back to the page (useModalFocus). Focus then goes
+  // to returnFocus(): on Home, the scan button. Only when it is on the page,
+  // never from a control the close gave it back to: the dialog's own cleanup
+  // has run by now (React runs a commit's effect cleanups before its
+  // effects). "Sign in to back up" opens the sign-in screen, and the prompt
+  // leaves with the screen it was on, so nothing moves focus there.
+  // preventScroll: closing the prompt never moves the page.
+  const latestReturnFocus = useRef(returnFocus)
+  useEffect(() => {
+    latestReturnFocus.current = returnFocus
+  })
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true
+      return
+    }
+    if (!wasOpen.current) return
+    wasOpen.current = false
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    latestReturnFocus.current?.()?.focus({ preventScroll: true })
+  }, [open])
 
   if (!open) return null
   const close = (seen: boolean) => {
@@ -114,7 +140,11 @@ function BackupDialog({
     <div
       ref={dialogRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
+        if (e.target !== e.currentTarget) return
+        // Else the browser moves focus once this handler is done: to the
+        // page, from where closing the prompt has just put it.
+        e.preventDefault()
+        onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
       }}
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"

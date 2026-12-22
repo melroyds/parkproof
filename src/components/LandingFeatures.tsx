@@ -1,4 +1,5 @@
 import { Trans, useTranslation } from 'react-i18next'
+import { LANDING_SCAN_ID } from '../lib/focus-targets'
 import Icon from './Icon'
 import VerifiedSeal from './VerifiedSeal'
 import HeroAnswer from './HeroAnswer'
@@ -123,6 +124,7 @@ export default function LandingFeatures({ onScanCta, onSignInCta }: Props) {
           home-screen scan button to anchor the page; the camera icon
           and the bigger padding read as "this is the thing you do". */}
       <button
+        id={LANDING_SCAN_ID}
         type="button"
         onClick={onScanCta}
         className="w-full inline-flex items-center justify-center gap-3 mb-3 bg-paper-50 hover:bg-white active:bg-paper-100 text-brand-800 text-lg font-semibold py-4 rounded-xl gf-btn transition-colors"

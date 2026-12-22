@@ -97,7 +97,14 @@ import {
   type ReadingView,
 } from './lib/sign-result'
 import { completeDeparture, requestDepartureFix, settleReturnPhotos, type DepartureFixRequest } from './lib/departure'
-import { HOME_SCAN_ID, RECORD_STATUS_ID, WORKDAY_SCAN_ID, WORKDAY_STATUS_ID, firstFocusTarget } from './lib/focus-targets'
+import {
+  HOME_SCAN_ID,
+  LANDING_SCAN_ID,
+  RECORD_STATUS_ID,
+  WORKDAY_SCAN_ID,
+  WORKDAY_STATUS_ID,
+  firstFocusTarget,
+} from './lib/focus-targets'
 import { useAuth } from './lib/use-auth'
 import { authConfigured } from './lib/auth'
 import {
@@ -1305,9 +1312,10 @@ function App() {
   // Where the departure sheet and the backup prompt give focus back when what
   // had focus as they opened has gone: the record screen's status ("Ended"
   // once its record has ended), the workday view's status, the workday
-  // card's scan button between moves, or Home's scan button. At most one
-  // of them is on the page at a time.
-  const sheetReturnFocus = () => firstFocusTarget(RECORD_STATUS_ID, WORKDAY_STATUS_ID, WORKDAY_SCAN_ID, HOME_SCAN_ID)
+  // card's scan button between moves, or Home's scan button (the landing's
+  // on a first visit). At most one of them is on the page at a time.
+  const sheetReturnFocus = () =>
+    firstFocusTarget(RECORD_STATUS_ID, WORKDAY_STATUS_ID, WORKDAY_SCAN_ID, HOME_SCAN_ID, LANDING_SCAN_ID)
 
   // The one-time backup prompt after the first signed photo (T2 item 12),
   // on the calm screens only (home, history, a record), never mid-flow.
@@ -1454,9 +1462,10 @@ function App() {
       }}
       onCancel={() => setWorkdayEndId(null)}
       // Ending removes End workday: focus goes to the workday view's status
-      // ("Ended ...") or, from the card on Home, Home's scan button when Home
-      // shows one.
-      returnFocus={() => firstFocusTarget(WORKDAY_STATUS_ID, HOME_SCAN_ID)}
+      // ("Ended ...") or, from the card on Home, Home's scan button, or the
+      // landing's when no record is saved (a workday ended before its first
+      // stop).
+      returnFocus={() => firstFocusTarget(WORKDAY_STATUS_ID, HOME_SCAN_ID, LANDING_SCAN_ID)}
     />
   ) : null
 
@@ -2310,8 +2319,9 @@ function App() {
           onClose={() => setShareSheet(null)}
           // During a workday, Home has no scan button of its own: when the
           // stop ends meanwhile, the card's Share goes and its scan button
-          // comes.
-          returnFocus={() => firstFocusTarget(WORKDAY_SCAN_ID, HOME_SCAN_ID)}
+          // comes. When the only record is deleted meanwhile (in another
+          // tab), Home shows the landing, with a scan button of its own.
+          returnFocus={() => firstFocusTarget(WORKDAY_SCAN_ID, HOME_SCAN_ID, LANDING_SCAN_ID)}
         />
       )}
       {!departureSheet && !feedbackOpen && !shareSheet && !workdayEndId && backupPrompt}
