@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf'
 import type { Script } from './harfbuzz'
-import { installPdfText, isWinAnsiText, type PdfFont } from './pdf-text'
+import { installPdfText, isSymbolText, isWinAnsiText, type PdfFont } from './pdf-text'
 
 /**
  * The fonts the PDFs are drawn with.
@@ -16,6 +16,10 @@ import { installPdfText, isWinAnsiText, type PdfFont } from './pdf-text'
  *    someone else's server. scripts/_subset_pdf_fonts.py cuts the files.
  *    They aren't in the service worker's precache: a font is downloaded for
  *    the first PDF that needs it, and kept until the app reloads.
+ *  - **Chinese and Korean come in pieces.** Their whole fonts are 10 MB and
+ *    6 MB. The file their pages use has our own strings' characters, and a
+ *    PDF downloads the few small files with the others it needs
+ *    (`loadPieces`).
  *  - **Synchronous registration** at PDF-generation time. Callers MUST
  *    `await prefetchPdfFont(locale, record)` before invoking the synchronous
  *    `downloadPdf` family. Safari's user-gesture rules forbid awaiting
@@ -39,19 +43,23 @@ type FontSource = {
   covers: RegExp
   /** Set when HarfBuzz has to spell its script (pdf-shaping.ts). */
   script?: Script
+  /** Set when its file has our own strings' characters only, and the whole font is in pieces. */
+  inPieces?: true
 }
 
 /** Latin, Greek and Cyrillic, with accents, punctuation, currency signs and fractions: WHOLE_SCRIPT in the font script. */
 const LATIN: FontSource = {
   family: 'NotoSans',
-  covers: /[\u00A1-\u052F\u1E00-\u1FFF\u2010-\u2027\u2030-\u205E\u2070-\u218F\u2212\uFB00-\uFB06]/,
+  covers: /[\u00A1-\u052F\u1E00-\u1FFF\u2010-\u2027\u2030-\u205E\u2070-\u20CF\u2100-\u215F\u2180-\u218F\u2212\uFB00-\uFB06]/,
 }
 const DEVANAGARI: FontSource = { family: 'NotoSansDevanagari', covers: /[\u0900-\u097F]/, script: 'Deva' }
 const GURMUKHI: FontSource = { family: 'NotoSansGurmukhi', covers: /[\u0A00-\u0A7F]/, script: 'Guru' }
-const KOREAN: FontSource = { family: 'NotoSansKR', covers: /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/ }
+const KOREAN: FontSource = { family: 'NotoSansKR', covers: /[\u3131-\u318E\uAC00-\uD7A3]/, inPieces: true }
+/** Every Chinese character, Japanese too, and symbols the others lack: ①, ♥, ☎, Ⅷ. */
 const CHINESE: FontSource = {
   family: 'NotoSansSC',
-  covers: /[\u2E80-\u312F\u31A0-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF\u{20000}-\u{3FFFF}]/u,
+  covers: /[\u20D0-\u20FF\u2160-\u217F\u2190-\u2BFF\u2E80-\u312F\u3190-\u9FFF\uF900-\uFAFF\uFE10-\uFE6F\uFF01-\uFFEF\u{1F100}-\u{1F2FF}\u{20000}-\u{3FFFF}]/u,
+  inPieces: true,
 }
 
 /** In the order they are tried, for a word the page's own font can't draw. */
@@ -70,9 +78,15 @@ const PAGE_FONTS: Record<string, FontSource | null> = {
   pa: GURMUKHI,
 }
 
-/** The downloaded fonts, and the downloads under way, by family. */
+/** The downloaded fonts by family, and the downloaded pieces. */
 const loaded = new Map<string, PdfFont>()
-const loading = new Map<string, Promise<void>>()
+const pieces = new Map<string, PdfFont>()
+
+/** What each piece of a font has, by family (`loadPieces`). */
+const pieceLists = new Map<string, RegExp[]>()
+
+/** Every download, done or under way. */
+const downloads = new Map<string, Promise<void>>()
 
 /** pdf-shaping.ts, once it and HarfBuzz are loaded. */
 let shaping: typeof import('./pdf-shaping') | null = null
@@ -114,7 +128,11 @@ function arrayBufferToBase64(buf: ArrayBuffer): string {
   return btoa(binary)
 }
 
-/** The glyph a TrueType font has for each character, from the format 4 part of its cmap table (characters up to U+FFFF). */
+/**
+ * The glyph a TrueType font has for each character, from its cmap table. A
+ * font with characters above U+FFFF has them all in a format 12 part. The
+ * others only have a format 4 part.
+ */
 export function characterGlyphs(file: ArrayBuffer): Map<number, number> {
   const view = new DataView(file)
   const u16 = (at: number) => view.getUint16(at)
@@ -122,11 +140,20 @@ export function characterGlyphs(file: ArrayBuffer): Map<number, number> {
   const tables = Array.from({ length: u16(4) }, (_, i) => 12 + 16 * i)
   const cmap = u32(tables.find((at) => u32(at) === 0x636d6170 /* cmap */)! + 8)
   const parts = Array.from({ length: u16(cmap + 2) }, (_, i) => cmap + u32(cmap + 8 + 8 * i))
+  const glyphs = new Map<number, number>()
+  const wide = parts.find((at) => u16(at) === 12)
+  if (wide) {
+    // Three numbers per run of characters: first, last, and the first one's glyph.
+    for (let run = wide + 16; run < wide + 16 + 12 * u32(wide + 12); run += 12) {
+      const first = u32(run)
+      for (let code = first; code <= u32(run + 4); code++) glyphs.set(code, u32(run + 8) + code - first)
+    }
+    return glyphs
+  }
   const part = parts.find((at) => u16(at) === 4)!
   // Four lists, one number each per run of characters: last, first, what to add for the glyph, and where to look it up instead.
   const size = u16(part + 6)
   const [lasts, firsts, adds, lookups] = [14, 16 + size, 16 + 2 * size, 16 + 3 * size].map((at) => part + at)
-  const glyphs = new Map<number, number>()
   for (let run = 0; run < size; run += 2) {
     const first = u16(firsts + run)
     const lookup = u16(lookups + run)
@@ -156,12 +183,40 @@ export async function prefetchPdfFont(locale: string | undefined, ...typed: unkn
   const draws = own ? loaded.get(own.family)?.codes : undefined
   // Every font has the ASCII characters.
   const characters = new Set(JSON.stringify(typed).normalize('NFC').match(/[^\0-\x7f]/gu))
-  const missing = [...characters].filter((ch) => (own ? !draws?.has(ch.codePointAt(0)!) : !isWinAnsiText(ch)))
-  await Promise.all(FONTS.filter((font) => missing.some((ch) => font.covers.test(ch))).map(load))
+  const missing = [...characters].filter((ch) => !isSymbolText(ch) && !(own ? draws?.has(ch.codePointAt(0)!) : isWinAnsiText(ch)))
+  await Promise.all(
+    FONTS.map((font) => {
+      const wanted = missing.filter((ch) => font.covers.test(ch))
+      return wanted.length > 0 && (font.inPieces ? loadPieces(font, wanted) : load(font))
+    }),
+  )
 }
 
-function load(source: FontSource): Promise<unknown> {
-  return Promise.all([loadFont(source), source.script && loadShaping()])
+function load({ family, script }: FontSource): Promise<unknown> {
+  return Promise.all([loadFont(family, `${family}.ttf`, loaded), script && loadShaping()])
+}
+
+/**
+ * Load the pieces of a font that have these characters.
+ *
+ * public/fonts/<family>/pieces.txt says what each piece has. Line 12 is for
+ * 12.ttf, written the way a regular expression takes it in [...], and a
+ * character is in the first line that has it. scripts/_subset_pdf_fonts.py
+ * cuts the files.
+ */
+async function loadPieces({ family }: FontSource, characters: string[]): Promise<void> {
+  const list = `${family}/pieces.txt`
+  await once(list, async () => {
+    const lines = (await (await fetchFile(list)).text()).trim().split('\n')
+    pieceLists.set(family, lines.map((line) => new RegExp(`[${line}]`, 'gu')))
+  })
+  let left = characters.join('')
+  const needed = (pieceLists.get(family) ?? []).flatMap((has, i) => {
+    const before = left
+    left = before.replace(has, '')
+    return left === before ? [] : [i + 1]
+  })
+  await Promise.all(needed.map((n) => loadFont(`${family}-${n}`, `${family}/${n}.ttf`, pieces)))
 }
 
 /**
@@ -179,22 +234,36 @@ async function loadShaping(): Promise<void> {
   }
 }
 
-function loadFont({ family }: FontSource): Promise<void> {
-  const started = loading.get(family)
+function loadFont(family: string, path: string, into: Map<string, PdfFont>): Promise<void> {
+  return once(path, async () => {
+    const file = await (await fetchFile(path)).arrayBuffer()
+    into.set(family, { family, base64: arrayBufferToBase64(file), codes: characterGlyphs(file) })
+  })
+}
+
+/** Do a download once. One that fails is tried again the next time. */
+function once(path: string, download: () => Promise<void>): Promise<void> {
+  const started = downloads.get(path)
   if (started) return started
-  const download = (async () => {
-    try {
-      const res = await fetch(`${import.meta.env.BASE_URL}fonts/${family}.ttf`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const file = await res.arrayBuffer()
-      loaded.set(family, { family, base64: arrayBufferToBase64(file), codes: characterGlyphs(file) })
-    } catch (err) {
-      console.warn(`[pdf-fonts] could not load ${family}:`, err)
-      loading.delete(family)
-    }
-  })()
-  loading.set(family, download)
-  return download
+  const running = download().catch((err) => {
+    console.warn(`[pdf-fonts] could not load ${path}:`, err)
+    downloads.delete(path)
+  })
+  downloads.set(path, running)
+  return running
+}
+
+/**
+ * A file from public/fonts. It keeps its address when a deploy changes it,
+ * so the browser asks the server whether the copy it has is still good.
+ * Without a connection, any copy will do.
+ */
+async function fetchFile(path: string): Promise<Response> {
+  const url = `${import.meta.env.BASE_URL}fonts/${path}`
+  const res = await fetch(url, { cache: 'no-cache' }).catch(() => fetch(url, { cache: 'force-cache' }))
+  // For a file that isn't there, the live site sends the app's own page, with a 200.
+  if (!res.ok || res.headers.get('Content-Type')?.startsWith('text/html')) throw new Error(`HTTP ${res.status}, not a font file`)
+  return res
 }
 
 /**
@@ -224,12 +293,13 @@ export function registerPdfFonts(doc: jsPDF, locale: string | undefined): string
     doc.addFont(filename, own.family, 'bold')
     doc.addFont(filename, own.family, 'italic')
   }
-  installPdfText(
-    doc,
-    FONTS.flatMap(({ family, script }) => {
-      const font = loaded.get(family)
-      return font ? [script && shaping ? { ...font, spell: shaping.speller(font, script) } : font] : []
-    }),
-  )
+  const fonts = FONTS.flatMap(({ family, script, inPieces }) => {
+    const font = loaded.get(family)
+    // One with our own strings' characters only is for its own language's pages.
+    // It can be left from a PDF made before this one.
+    if (!font || (inPieces && font !== own)) return []
+    return [script && shaping ? { ...font, spell: shaping.speller(font, script) } : font]
+  })
+  installPdfText(doc, [...fonts, ...pieces.values()])
   return own ? own.family : 'helvetica'
 }

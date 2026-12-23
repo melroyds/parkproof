@@ -49,7 +49,7 @@ type TextEvent = {
 }
 
 /** Part of a line, in one font. */
-type Piece = { font: PdfFont; text: string }
+type Run = { font: PdfFont; text: string }
 
 /** `marked` when the glyphs don't read back as the text, so the PDF has to say what it is. */
 type Word = { text: string; glyphs: PdfGlyph[]; marked: boolean }
@@ -75,20 +75,27 @@ const SYMBOLS: PdfFont = {
 /** The box, for anything no font has. */
 const BOX: PdfFont = { ...SYMBOLS }
 
-const has = (font: PdfFont, text: string): boolean => Array.from(text).every((ch) => font.codes.has(ch.codePointAt(0)!))
+function has(font: PdfFont, text: string): boolean {
+  // A PDF can have a hundred fonts, and most lack the first letter. So it stops there.
+  for (const ch of text) if (!font.codes.has(ch.codePointAt(0)!)) return false
+  return true
+}
 
 /** Can jsPDF's built-in fonts draw every character of `text`? */
 export const isWinAnsiText = (text: string): boolean => has(BUILT_IN, text)
+
+/** Can the symbol font, which every PDF has? */
+export const isSymbolText = (text: string): boolean => has(SYMBOLS, text)
 
 /** Hindi and Punjabi letters, which join. */
 const JOINS = /[\u0900-\u097F\u0A00-\u0A7F]/
 
 /**
- * What a reader sees as one character: a letter with its marks, letters
- * joined by U+094D or U+0A4D (U+200C and U+200D steer how), a flag, or an
- * emoji made of several.
+ * What a reader sees as one character: a letter with its marks, a Korean
+ * syllable in its parts, letters joined by U+094D or U+0A4D (U+200C and
+ * U+200D steer how), a flag, or an emoji made of several.
  */
-const CHARACTER = String.raw`(?:\p{RI}{2}|.)(?:[\u094D\u0A4D][\u200C\u200D]?\p{L}|\u200D\p{ExtPict}|[\p{M}\p{EMod}\u{E0020}-\u{E007F}\u200C\u200D])*`
+const CHARACTER = String.raw`(?:\p{RI}{2}|[\u1100-\u115F][\u1160-\u11A7][\u11A8-\u11FF]?|.)(?:[\u094D\u0A4D][\u200C\u200D]?\p{L}|\u200D\p{ExtPict}|[\p{M}\p{EMod}\u{E0020}-\u{E007F}\u200C\u200D])*`
 const CHARACTERS = new RegExp(CHARACTER, 'gsu')
 
 /** Letters and digits that stand together, or one other character, each with the spaces after it. */
@@ -114,13 +121,13 @@ export function installPdfText(doc: jsPDF, fonts: PdfFont[]): void {
   const isPlain = (line: string, page: PdfFont): boolean =>
     !page.spell && has(page, page === BUILT_IN ? line.replace(/[\t\r\n]/g, ' ') : line) && line.normalize('NFC') === line
 
-  const cut = (line: string, page: PdfFont): Piece[] => {
+  const cut = (line: string, page: PdfFont): Run[] => {
     const inOrder = [page, SYMBOLS, ...fonts.filter((font) => font !== page)]
-    const pieces: Piece[] = []
+    const runs: Run[] = []
     const add = (font: PdfFont, text: string) => {
-      const last = pieces.at(-1)
+      const last = runs.at(-1)
       if (last?.font === font && font !== BOX) last.text += text
-      else if (text) pieces.push({ font, text })
+      else if (text) runs.push({ font, text })
     }
     for (const word of line.replace(/[^\S \uFEFF]/g, ' ').match(WORDS) ?? []) {
       const whole = tidied(word)
@@ -134,19 +141,26 @@ export function installPdfText(doc: jsPDF, fonts: PdfFont[]): void {
         }
       }
     }
-    return pieces
+    return runs
   }
 
   const getFont = doc.getFont.bind(doc) as (family: string, style: string) => Font
 
+  /** The fonts below that this document has. jsPDF makes its own list again each time it is asked, which is slow. */
+  const added = new Map<string, Font>()
+
   /** A font as this document knows it. jsPDF puts every font it is given in the file, so it is given one when a line first needs it. */
-  const inDocument = (font: PdfFont): Font => {
-    const { family, base64 } = font
-    if (!(family in doc.getFontList())) {
-      doc.addFileToVFS(`${family}.ttf`, base64)
-      doc.addFont(`${family}.ttf`, family, 'normal')
+  const inDocument = ({ family, base64 }: PdfFont): Font => {
+    let font = added.get(family)
+    if (!font) {
+      if (!(family in doc.getFontList())) {
+        doc.addFileToVFS(`${family}.ttf`, base64)
+        doc.addFont(`${family}.ttf`, family, 'normal')
+      }
+      font = getFont(family, 'normal')
+      added.set(family, font)
     }
-    return getFont(family, 'normal')
+    return font
   }
 
   const unitWidth = doc.getStringUnitWidth.bind(doc) as (text: string, options?: object) => number
@@ -154,10 +168,10 @@ export function installPdfText(doc: jsPDF, fonts: PdfFont[]): void {
   /** A line's width in 1/1000 of the font size. */
   const widthOf = (line: string, page: PdfFont, active: Font): number =>
     cut(line, page)
-      .map((piece) => {
+      .map((run) => {
         // jsPDF kerns the built-in fonts when it measures, but not when it draws.
-        if (piece.font === BUILT_IN) return unitWidth(piece.text, { font: active, doKerning: false }) * 1000
-        const words = read(piece, (piece.font === page ? active : inDocument(piece.font)).metadata)
+        if (run.font === BUILT_IN) return unitWidth(run.text, { font: active, doKerning: false }) * 1000
+        const words = read(run, (run.font === page ? active : inDocument(run.font)).metadata)
         return words.flatMap(({ glyphs }) => glyphs).reduce((sum, glyph) => sum + glyph.advance, 0)
       })
       .reduce((sum, width) => sum + width, 0)
@@ -173,12 +187,12 @@ export function installPdfText(doc: jsPDF, fonts: PdfFont[]): void {
       current = font
       return `> Tj\n/${font.id} ${size} Tf\n<`
     }
-    const pieces = cut(line, page)
-    const drawn = pieces.map((piece, i) => {
-      const font = piece.font === page ? active : inDocument(piece.font)
-      if (piece.font === BUILT_IN) return switchTo(font) + Array.from(piece.text, (ch) => hex(BUILT_IN.codes.get(ch.charCodeAt(0))!, 2)).join('')
-      const words = read(piece, font.metadata)
-      return switchTo(font) + words.map((word) => write(word, font.metadata, size, i < pieces.length - 1)).join('')
+    const runs = cut(line, page)
+    const drawn = runs.map((run, i) => {
+      const font = run.font === page ? active : inDocument(run.font)
+      if (run.font === BUILT_IN) return switchTo(font) + Array.from(run.text, (ch) => hex(BUILT_IN.codes.get(ch.charCodeAt(0))!, 2)).join('')
+      const words = read(run, font.metadata)
+      return switchTo(font) + words.map((word) => write(word, font.metadata, size, i < runs.length - 1)).join('')
     })
     return drawn.join('') + switchTo(active)
   }
@@ -219,17 +233,22 @@ export function installPdfText(doc: jsPDF, fonts: PdfFont[]): void {
   }
 }
 
-/** A piece's glyphs, word by word in Hindi and Punjabi. */
-function read({ font, text }: Piece, data: FontData): Word[] {
+/** A run's glyphs, word by word in Hindi and Punjabi. */
+function read({ font, text }: Run, data: FontData): Word[] {
   const plain = (code: number): PdfGlyph => {
     const id = font.codes.get(code)!
-    return { id, advance: pdfWidth(id, data), x: 0, y: 0, reads: code }
+    // jsPDF can't write down that a glyph reads as a character above U+FFFF.
+    return { id, advance: pdfWidth(id, data), x: 0, y: 0, reads: code > 0xffff ? undefined : code }
   }
   if (font === BOX) return [{ text, glyphs: [plain(0x25a1)], marked: true }]
   const { spell } = font
-  const words = spell ? (text.match(/^ +|[^ ]+ */g) ?? []) : [text]
+  // A character above U+FFFF is a word by itself, so that it can be marked.
+  const words = text.match(spell ? /^ +|[^ ]+ */g : /[^\0-\uFFFF]|[\0-\uFFFF]+/gu) ?? []
   return words.map((word) => {
-    if (!spell || !JOINS.test(word)) return { text: word, glyphs: Array.from(word, (ch) => plain(ch.charCodeAt(0))), marked: false }
+    if (!spell || !JOINS.test(word)) {
+      const glyphs = Array.from(word, (ch) => plain(ch.codePointAt(0)!))
+      return { text: word, glyphs, marked: glyphs.some((glyph) => !glyph.reads) }
+    }
     // It ends in no-break spaces, or in one that takes no room: see `write`.
     const letters = word.trimEnd()
     const blank = plain(NO_BREAK_SPACE)
@@ -243,7 +262,7 @@ function read({ font, text }: Piece, data: FontData): Word[] {
  *
  * Joined letters don't read back as the word, and a box reads as a box. So
  * those carry their own text (ActualText) for search and copy. A word's
- * spaces go in there with it, because Chrome's reader drops a piece of text
+ * spaces go in there with it, because Chrome's reader drops a run of text
  * that is only a space. The no-break space at the end prints nothing: MuPDF
  * (SumatraPDF) reads the last letters twice when the last glyph reads the
  * same as the end of the ActualText.

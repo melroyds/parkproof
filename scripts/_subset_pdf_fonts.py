@@ -8,7 +8,7 @@ Why this exists:
   serve over CloudFront on a Reddit launch — a Chinese-speaking user
   clicking Export PDF on mobile data would wait ages for the font. Subset
   versions cover ONLY the characters that appear in our localized strings
-  + ASCII + Latin-1, dropping CJK font sizes by ~95%.
+  + ASCII + Latin-1, dropping CJK font sizes by ~98%.
 
 How it works:
   1. Read all 9 locale JSON files under src/locales/*.json
@@ -16,16 +16,33 @@ How it works:
      value in the JSON
   3. For each font: union the relevant locale charsets + a universal ASCII
      + Latin-1 baseline + common punctuation/digits
-  4. Run pyftsubset to produce a TTF with only those glyphs
+  4. Produce a TTF with only those glyphs, at the one weight the PDFs draw
 
 Whole alphabets (WHOLE_SCRIPT):
   Drivers type names, notes and letters, so a font can be asked for any
   letter of its alphabet, not only the ones our strings use. Every font but
   the Chinese and Korean ones keeps the lot. Hindi and Punjabi letters also
   join into shapes that have no character of their own, and pyftsubset
-  follows the font's joining rules to keep those as well. These fonts are
-  pinned to the one weight the PDFs draw, which more than makes up for the
-  extra letters.
+  follows the font's joining rules to keep those as well.
+
+Chinese and Korean in pieces (IN_PIECES):
+  Those two are too big to keep whole in one file. So public/fonts/NotoSansSC/
+  and public/fonts/NotoSansKR/ hold them in small files, for what drivers
+  type, and src/lib/pdf-fonts.ts downloads only the ones a PDF needs.
+
+  pieces.txt there says what each file has, to this script and to the app.
+  Line 12 is for 12.ttf. A run of characters is written as a-b, and a
+  character is in the first line that has it.
+
+  The fewer files a name or a note needs, the smaller the download. So the
+  likely characters come first, 24 to a file, with the ones that are used
+  together side by side: names, the car, the street, daily life, letters.
+  The first of those lines (35 in Chinese, 24 in Korean) have the characters
+  our own strings also use. Chinese and Korean PDFs don't need them, the
+  others do. In Chinese the rest of the 3,755 common characters of GB 2312
+  follow. Everything else is in order of its number, 64 to a file.
+
+  These files don't change with our strings, so only `--pieces` cuts them.
 
 Output:
   Writes the subsetted TTFs to public/fonts/, and src/lib/pdf-symbols.ttf:
@@ -44,13 +61,16 @@ Source fonts:
 Re-run after locale JSON edits.
 
 Run:
-  python scripts/_subset_pdf_fonts.py                 # every font
+  python scripts/_subset_pdf_fonts.py                 # every font, but not the pieces
+  python scripts/_subset_pdf_fonts.py --pieces        # the Chinese and Korean pieces as well
   python scripts/_subset_pdf_fonts.py --fetch         # download missing full sources first
   python scripts/_subset_pdf_fonts.py --only NotoSansSC.ttf,NotoSansKR.ttf
 """
 import json
+import re
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,6 +88,9 @@ FULL_FONT_URLS = {
     "NotoSansDevanagari.ttf": "https://github.com/google/fonts/raw/main/ofl/notosansdevanagari/NotoSansDevanagari%5Bwdth,wght%5D.ttf",
     "NotoSansGurmukhi.ttf": "https://github.com/google/fonts/raw/main/ofl/notosansgurmukhi/NotoSansGurmukhi%5Bwdth,wght%5D.ttf",
 }
+
+# The weight every PDF is drawn in.
+REGULAR = 400
 
 # Map of font filename → locale codes whose strings should be included.
 # Vietnamese + Greek share NotoSans.ttf (the file covers both scripts).
@@ -106,6 +129,10 @@ WHOLE_SCRIPT = {
 # Fonts whose letters src/lib/pdf-shaping.ts joins, by the rules in their
 # layout tables. jsPDF never reads those tables.
 JOINED = {"NotoSansDevanagari.ttf", "NotoSansGurmukhi.ttf"}
+
+# Fonts whose file has our own strings' characters only, with the whole font
+# beside it in pieces.
+IN_PIECES = {"NotoSansSC.ttf", "NotoSansKR.ttf"}
 
 # What SYMBOL_FONT has: symbols phone keyboards offer and parking signs show,
 # which neither Helvetica nor NotoSans.ttf can draw. And a space to follow them.
@@ -162,7 +189,9 @@ def fetch_full_fonts() -> None:
 
 
 def pin_weight(source: Path, dest: Path, mark_overlaps: bool) -> None:
-    """Save `source` at its default weight and width, the only one jsPDF draws.
+    """Save `source` at regular weight and its default width. jsPDF draws one weight.
+
+    The Chinese and Korean fonts open at their thinnest, 100.
 
     `mark_overlaps` flags outlines that may cross themselves, which makes some
     readers smooth their edges a little differently.
@@ -174,21 +203,78 @@ def pin_weight(source: Path, dest: Path, mark_overlaps: bool) -> None:
     font = TTFont(source, recalcTimestamp=False)
     if "fvar" in font:
         axes = {axis.axisTag: axis.defaultValue for axis in font["fvar"].axes}
+        # A font that changes weight changes its name with it.
+        rename = axes["wght"] != REGULAR
+        axes["wght"] = REGULAR
         overlap = instancer.OverlapMode.KEEP_AND_SET_FLAGS if mark_overlaps else instancer.OverlapMode.KEEP_AND_DONT_SET_FLAGS
-        instancer.instantiateVariableFont(font, axes, inplace=True, overlap=overlap)
+        instancer.instantiateVariableFont(font, axes, inplace=True, overlap=overlap, updateFontNames=rename)
     font.save(dest)
 
 
-def subset_font(source: Path, font_path: Path, chars: set[str]) -> tuple[int, int]:
+def cut(job: tuple[Path, Path, str]) -> None:
+    """Write some characters of a one-weight font as a font with only what jsPDF reads."""
+    from fontTools import subset
+
+    source, dest, chars = job
+    options = subset.Options()
+    options.hinting = False
+    options.layout_features = []
+    # Only the characters asked for. It would add the other half of a bracket.
+    options.bidi_closure = False
+    options.drop_tables += ["BASE", "GDEF", "GPOS", "GSUB", "STAT", "gasp", "vhea", "vmtx"]
+    # The font licence travels with every file.
+    options.name_IDs = [0, 1, 2, 4, 6, 13, 14]
+    # No date in it: every run gives the same file.
+    options.recalc_timestamp = False
+    font = subset.load_font(source, options)
+    subsetter = subset.Subsetter(options)
+    # The space keeps jsPDF happy with a file that has no character up to U+FFFF.
+    subsetter.populate(text=f" {chars}")
+    subsetter.subset(font)
+    subset.save_font(font, dest, options)
+    # Windows can't delete a file that is open.
+    font.close()
+
+
+def read_pieces(path: Path) -> list[str]:
+    """The characters of each piece, from its line in pieces.txt."""
+    taken: set[str] = set()
+    pieces = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        spelt_out = re.sub("(.)-(.)", lambda run: "".join(map(chr, range(ord(run[1]), ord(run[2]) + 1))), line)
+        pieces.append("".join(ch for ch in spelt_out if ch not in taken))
+        taken.update(spelt_out)
+    return pieces
+
+
+def cut_pieces(pinned: Path, folder: Path) -> None:
+    """Cut the whole font into the files that pieces.txt in `folder` asks for."""
+    for old in folder.glob("*.ttf"):
+        old.unlink()
+    jobs = [(pinned, folder / f"{line}.ttf", chars) for line, chars in enumerate(read_pieces(folder / "pieces.txt"), 1)]
+    with ProcessPoolExecutor() as pool:
+        list(pool.map(cut, jobs, chunksize=8))
+    size = sum(dest.stat().st_size for _, dest, _ in jobs)
+    print(f"  ✓ {folder.name}/: {sum(len(chars) for *_, chars in jobs)} characters in {len(jobs)} pieces, {size/1024/1024:.1f} MB")
+
+
+def subset_font(source: Path, font_path: Path, chars: set[str], pieces: bool) -> tuple[int, int]:
     """Subset `source` into `font_path`. Returns (source_size, new_size)."""
-    pinned = font_path.name in WHOLE_SCRIPT
     joined = font_path.name in JOINED
     orig_size = source.stat().st_size
     pinned_path = font_path.with_suffix(".pinned.ttf")
-    if pinned:
-        # NotoSans.ttf goes without the flags: Vietnamese and Greek pages then
-        # look exactly as they did when the PDFs drew the variable font.
-        pin_weight(source, pinned_path, mark_overlaps=joined)
+    # Only the joined ones have the flags. Vietnamese and Greek pages then look
+    # exactly as they did when the PDFs drew the variable font.
+    pin_weight(source, pinned_path, mark_overlaps=joined)
+    if font_path.name in IN_PIECES:
+        print(f"  → subsetting {font_path.name} from {source.parent.name}/ ({len(chars)} glyphs)...")
+        try:
+            cut((pinned_path, font_path, "".join(chars)))
+            if pieces:
+                cut_pieces(pinned_path, font_path.with_suffix(""))
+        finally:
+            pinned_path.unlink(missing_ok=True)
+        return orig_size, font_path.stat().st_size
     # pyftsubset takes a `--unicodes` arg as comma-separated hex codes.
     unicodes = ",".join(f"{ord(c):04X}" for c in sorted(chars))
     out_path = font_path.with_suffix(".subset.ttf")
@@ -198,7 +284,7 @@ def subset_font(source: Path, font_path: Path, chars: set[str]) -> tuple[int, in
     # rendered to a printer the hinting is irrelevant.
     cmd = [
         sys.executable, "-m", "fontTools.subset",
-        str(pinned_path if pinned else source),
+        str(pinned_path),
         f"--unicodes={unicodes}",
         f"--output-file={out_path}",
         "--no-hinting",
@@ -208,7 +294,7 @@ def subset_font(source: Path, font_path: Path, chars: set[str]) -> tuple[int, in
         "--name-languages=*",
         "--retain-gids",
         "--no-recalc-bounds",
-        "--drop-tables+=DSIG" + (",GSUB,GPOS,GDEF" if pinned and not joined else ""),
+        "--drop-tables+=DSIG" + ("" if joined else ",GSUB,GPOS,GDEF"),
     ]
     print(f"  → subsetting {font_path.name} from {source.parent.name}/ ({len(chars)} glyphs)...")
     try:
@@ -272,6 +358,7 @@ def main() -> None:
         only = set(args[args.index("--only") + 1].split(","))
     if "--fetch" in args:
         fetch_full_fonts()
+    pieces = "--pieces" in args
 
     if not LOCALES_DIR.is_dir():
         print(f"ERROR: locales dir not found: {LOCALES_DIR}", file=sys.stderr)
@@ -302,6 +389,8 @@ def main() -> None:
             if not font_path.is_file():
                 print(f"  ! skip {font_name} (not present)")
                 continue
+            if pieces and font_name in IN_PIECES:
+                sys.exit(f"ERROR: the pieces of {font_name} are cut from the full font. Run with --fetch.")
             print(f"  ! {font_name}: no full source in fonts-src/, re-subsetting in place (can only drop glyphs)")
             source = font_path
         union_chars = set(base)
@@ -309,7 +398,7 @@ def main() -> None:
             if loc in locale_chars:
                 union_chars |= locale_chars[loc]
         union_chars.update(chr(c) for c in WHOLE_SCRIPT.get(font_name, []))
-        orig, new = subset_font(source, font_path, union_chars)
+        orig, new = subset_font(source, font_path, union_chars, pieces)
         total_before += orig
         total_after += new
         pct = (1 - new / orig) * 100 if orig else 0

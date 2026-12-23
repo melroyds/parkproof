@@ -212,7 +212,7 @@ One Lambda handler ([`lambda/index.js`](lambda/index.js)) is also the **local de
 | Geocoding | OpenStreetMap Nominatim | Free, no key |
 | Timezone | [`tz-lookup`](https://www.npmjs.com/package/tz-lookup) | lat/lng → IANA zone, offline |
 | Calendar | [`ics`](https://www.npmjs.com/package/ics) | Multi-alarm events and weekly repeat rules; lazy-loaded |
-| PDF | [`jsPDF`](https://www.npmjs.com/package/jspdf) + [`jspdf-autotable`](https://www.npmjs.com/package/jspdf-autotable) + [`harfbuzzjs`](https://www.npmjs.com/package/harfbuzzjs) | Evidence and appeal PDFs in Noto fonts, downloaded only for the scripts a PDF has in it; HarfBuzz spells Hindi and Punjabi, which jsPDF can't; lazy-loaded |
+| PDF | [`jsPDF`](https://www.npmjs.com/package/jspdf) + [`jspdf-autotable`](https://www.npmjs.com/package/jspdf-autotable) + [`harfbuzzjs`](https://www.npmjs.com/package/harfbuzzjs) | Evidence and appeal PDFs in Noto fonts, downloaded only for the scripts a PDF has in it, Chinese and Korean in small pieces; HarfBuzz spells Hindi and Punjabi, which jsPDF can't; lazy-loaded |
 | PWA | [`vite-plugin-pwa`](https://www.npmjs.com/package/vite-plugin-pwa) (injectManifest) | Custom service worker for push |
 | i18n | [`react-i18next`](https://react.i18next.com/) | 9 locales, bundled inline (so switching is instant) |
 | Auth (optional) | Cognito + [`amazon-cognito-identity-js`](https://www.npmjs.com/package/amazon-cognito-identity-js) | Email, Google and Apple; no Amplify |

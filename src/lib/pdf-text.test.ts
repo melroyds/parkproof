@@ -37,11 +37,12 @@ import vi_ from '../locales/vi.json'
 import el from '../locales/el.json'
 import i18n from './i18n'
 import { base64Utf8 } from './pdf'
-import { prefetchPdfFont, registerPdfFonts } from './pdf-fonts'
+import * as pdfFonts from './pdf-fonts'
 import { makePdf, PDF_KINDS, record, type Typed } from './test-support/pdf-records'
 import {
   drawnText,
   embeddedFont,
+  fontPieces,
   HINDI_OR_PUNJABI,
   isBox,
   outlinedGlyphs,
@@ -68,25 +69,31 @@ const LOCALES = Object.keys(TYPED)
 const everyName = Object.values(TYPED).map(({ name }) => name).join(', ')
 
 /** What printed as an empty box. */
-const boxes = (pieces: DrawnText[]) => pieces.filter(isBox).map((piece) => piece.text)
-const read = (pieces: DrawnText[]) => pieces.map((piece) => piece.text).join('')
-/** The Chinese and Korean files still have the letters of the app's own words only. Any other prints as a box. */
-const CHINESE_OR_KOREAN = /^[\p{Script=Han}\p{Script=Hangul}]$/u
+const boxes = (runs: DrawnText[]) => runs.filter(isBox).map((run) => run.text)
+const read = (runs: DrawnText[]) => runs.map((run) => run.text).join('')
+/** The font that drew a run, whichever piece of it: NotoSansSC-12 is part of NotoSansSC. */
+const fontOf = (run: DrawnText) => run.font.replace(/-\d+$/, '')
 
 /** A PDF page set up the way the PDF code does it, for a record with this text in it. */
-async function page(locale: string, ...typed: unknown[]): Promise<jsPDF> {
-  await prefetchPdfFont(locale, typed)
+async function page(locale: string, typed: unknown, fonts = pdfFonts): Promise<jsPDF> {
+  await fonts.prefetchPdfFont(locale, typed)
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-  doc.setFont(registerPdfFonts(doc, locale), 'normal')
+  doc.setFont(fonts.registerPdfFonts(doc, locale), 'normal')
   doc.setFontSize(10)
   return doc
 }
 
 /** One line of text, as it is drawn. */
-async function drawn(locale: string, text: string): Promise<DrawnText[]> {
-  const doc = await page(locale, text)
+async function drawn(locale: string, text: string, fonts = pdfFonts): Promise<DrawnText[]> {
+  const doc = await page(locale, text, fonts)
   doc.text(text, 40, 40)
   return drawnText(doc)
+}
+
+/** The font code as the app starts it, with nothing downloaded. */
+async function freshStart(): Promise<typeof pdfFonts> {
+  vi.resetModules()
+  return import('./pdf-fonts')
 }
 
 // jsPDF swallows an error in a drawing hook, says so on the console, and draws the text its own way.
@@ -113,40 +120,40 @@ describe('whole PDFs, with every language typed into each', () => {
       }
       await makePdf(kind, locale, typed)
       const doc = docs[0] as jsPDF
-      const pieces = drawnText(doc)
+      const runs = drawnText(doc)
 
       // The typed text reads back whole and in order, and so does each signed payload that isn't plain English.
-      const text = read(pieces).replace(/[\s\u00a0]/g, '')
+      const text = read(runs).replace(/[\s\u00a0]/g, '')
       const { signature, addenda } = record(typed)
       const signed = [signature!, ...addenda!.map((link) => link.bundle!)]
       const expected = [typed.name, typed.address, typed.note, ...(kind === 'appeal letter' ? [typed.letter] : []), ...signed.map((s) => s.canonical_payload)]
       for (const words of expected) expect(text).toContain(words.replace(/\s/g, ''))
 
-      // In the glyphs those letters have, all of them in the file. Nothing is a box but the Chinese and Korean letters we have no glyph for.
-      expect(await wronglyDrawn(pieces)).toEqual([])
-      expect(boxes(pieces).filter((letter) => !CHINESE_OR_KOREAN.test(letter))).toEqual([])
+      // In the glyphs those letters have, all of them in the file. Nothing is a box.
+      expect(await wronglyDrawn(runs)).toEqual([])
+      expect(boxes(runs)).toEqual([])
       const file = doc.output()
-      const ours = pieces.filter((piece) => piece.font.startsWith('Noto') || piece.font === SYMBOLS)
-      for (const fontId of new Set(ours.map((piece) => piece.fontId))) {
-        const mine = ours.filter((piece) => piece.fontId === fontId)
+      const ours = runs.filter((run) => run.font.startsWith('Noto') || run.font === SYMBOLS)
+      for (const fontId of new Set(ours.map((run) => run.fontId))) {
+        const mine = ours.filter((run) => run.fontId === fontId)
         const outlined = outlinedGlyphs(await readPdfFont(mine[0].font))
         const embedded = outlinedGlyphs(embeddedFont(file, fontId))
-        expect(mine.flatMap((piece) => piece.glyphs.map((g) => g.id)).filter((glyph) => outlined.has(glyph) && !embedded.has(glyph))).toEqual([])
+        expect(mine.flatMap((run) => run.glyphs.map((g) => g.id)).filter((glyph) => outlined.has(glyph) && !embedded.has(glyph))).toEqual([])
       }
 
       // Nothing runs into what follows it, or into the margin. (A Hindi or Punjabi word can close with a blank.
       // jsPDF measures its own Helvetica lines with the letters set a little closer than it draws them.)
       const right = doc.internal.pageSize.getWidth() - 40
-      const inOrder = pieces.toSorted((a, b) => a.page - b.page || b.y - a.y || a.x - b.x)
-      inOrder.forEach((piece, i) => {
+      const inOrder = runs.toSorted((a, b) => a.page - b.page || b.y - a.y || a.x - b.x)
+      inOrder.forEach((run, i) => {
         const next = inOrder[i + 1]
-        const blanks = piece.text.length - piece.text.trimEnd().length || Number(HINDI_OR_PUNJABI.test(piece.text))
-        const limit = next?.page === piece.page && next.y === piece.y ? next.x : right
-        expect(piece.end - blanks * 0.28 * piece.size, piece.text).toBeLessThanOrEqual(limit + (piece.font === 'helvetica' ? 2 : 0.1))
+        const blanks = run.text.length - run.text.trimEnd().length || Number(HINDI_OR_PUNJABI.test(run.text))
+        const limit = next?.page === run.page && next.y === run.y ? next.x : right
+        expect(run.end - blanks * 0.28 * run.size, run.text).toBeLessThanOrEqual(limit + (run.font === 'helvetica' ? 2 : 0.1))
       })
 
       // The signed bytes stay in courier, as they were signed.
-      const courier = read(pieces.filter((piece) => piece.font === 'courier'))
+      const courier = read(runs.filter((run) => run.font === 'courier'))
       for (const { canonical_payload, signature_base64 } of signed) {
         expect(courier).toContain(base64Utf8(canonical_payload))
         expect(courier).toContain(signature_base64)
@@ -168,8 +175,17 @@ describe('the letters that went missing', () => {
     ['en', 'Юлия Ковалёва', ['NotoSans']],
     ['en', 'प्रीति', ['NotoSansDevanagari']],
     ['it', 'ਗੁਰਪ੍ਰੀਤ', ['NotoSansGurmukhi']],
-    ['id', '车被 the bumper is scratched.', ['NotoSansSC', 'helvetica']],
-    ['en', '김수', ['NotoSansKR']],
+    ['zh-CN', '赵鑫', ['NotoSansSC']],
+    ['zh-CN', '车被撞了，保险杠有划痕，旁边的树挡住了标志。', ['NotoSansSC']],
+    ['zh-CN', '陳龘、李𬱟、𬭎', ['NotoSansSC']],
+    ['ko', '김철수', ['NotoSansKR']],
+    ['ko', '옆 건물 벽에 남궁뷁 ㅠㅠ', ['NotoSansKR']],
+    ['ko', '金哲洙', ['NotoSansSC']],
+    ['en', '赵鑫', ['NotoSansSC']],
+    ['id', '车被撞了 the bumper is scratched.', ['NotoSansSC', 'helvetica']],
+    ['en', '김철수', ['NotoSansKR']],
+    ['vi', '山田さくら、髙橋', ['NotoSansSC']],
+    ['en', '① ⚠ ♥ ☎ Ⅷ ㎡', ['NotoSansSC']],
     ['hi', 'मीटर पर 1½ घंटे', ['NotoSansDevanagari', 'NotoSans', 'NotoSansDevanagari']],
     ['hi', 'ਗੁਰਪ੍ਰੀਤ', ['NotoSansGurmukhi']],
     ['pa', 'प्रीति', ['NotoSansDevanagari']],
@@ -181,15 +197,16 @@ describe('the letters that went missing', () => {
     ['hi', 'मीटर ■ 1', ['NotoSansDevanagari', SYMBOLS, 'NotoSansDevanagari']],
   ]
   it.each(LINES)('%s: %s', async (locale, text, fonts) => {
-    const pieces = await drawn(locale, text)
-    expect(read(pieces)).toBe(text)
-    expect(await wronglyDrawn(pieces)).toEqual([])
-    expect(pieces.map((piece) => piece.font).filter((font, i, all) => font !== all[i - 1])).toEqual(fonts)
+    const runs = await drawn(locale, text)
+    expect(read(runs)).toBe(text)
+    expect(await wronglyDrawn(runs)).toEqual([])
+    expect(boxes(runs)).toEqual([])
+    expect(runs.map(fontOf).filter((font, i, all) => font !== all[i - 1])).toEqual(fonts)
   })
 
   it('a word stays in one font, and only that word leaves the page’s own', async () => {
-    const pieces = await drawn('en', 'Mr Nguyễn, of Hội-An Rd.')
-    expect(pieces.map((piece) => [piece.font, piece.text])).toEqual([
+    const runs = await drawn('en', 'Mr Nguyễn, of Hội-An Rd.')
+    expect(runs.map((run) => [run.font, run.text])).toEqual([
       ['helvetica', 'Mr '],
       ['NotoSans', 'Nguyễn'],
       ['helvetica', ', of '],
@@ -199,10 +216,10 @@ describe('the letters that went missing', () => {
   })
 
   it.each(LOCALES)('%s: accents typed apart from their letters print the same', async (locale) => {
-    const names = ['Nguyễn Thị Mỹ', 'Ίων', 'café', '김수']
+    const names = ['Nguyễn Thị Mỹ', 'Ίων', 'café', '김철수']
     const glyphs = async (form: 'NFC' | 'NFD') => {
-      const pieces = await drawn(locale, names.join(' ').normalize(form))
-      return pieces.map((piece) => [piece.font, piece.text, piece.glyphs.map((g) => g.id)])
+      const runs = await drawn(locale, names.join(' ').normalize(form))
+      return runs.map((run) => [run.font, run.text, run.glyphs.map((g) => g.id)])
     }
     expect(await glyphs('NFD')).toEqual(await glyphs('NFC'))
   })
@@ -221,29 +238,29 @@ describe('letters no font has', () => {
   it.each(LINES.flatMap(([text, expected]) => ['en', 'vi', 'hi'].map((locale) => ({ locale, text, expected }))))(
     '$locale: $text prints a box for each, and reads as it was typed',
     async ({ locale, text, expected }) => {
-      const pieces = await drawn(locale, text)
-      expect(boxes(pieces)).toEqual(expected)
-      expect(read(pieces)).toBe(text)
+      const runs = await drawn(locale, text)
+      expect(boxes(runs)).toEqual(expected)
+      expect(read(runs)).toBe(text)
       // One glyph each, with an outline.
       const outlined = outlinedGlyphs(await readPdfFont(SYMBOLS))
-      for (const piece of pieces.filter(isBox)) {
-        expect(piece.glyphs).toEqual([{ id: expect.any(Number), x: 0, y: 0, reads: '□' }])
-        expect(outlined).toContain(piece.glyphs[0].id)
+      for (const run of runs.filter(isBox)) {
+        expect(run.glyphs).toEqual([{ id: expect.any(Number), x: 0, y: 0, reads: '□' }])
+        expect(outlined).toContain(run.glyphs[0].id)
       }
     },
   )
 
   it('Arabic letters print as boxes too', async () => {
-    const pieces = await drawn('en', 'Mr محمد')
-    expect(boxes(pieces)).toHaveLength(4)
+    const runs = await drawn('en', 'Mr محمد')
+    expect(boxes(runs)).toHaveLength(4)
     // jsPDF swaps each letter for the shape it takes in the word.
-    expect(read(pieces).normalize('NFKC')).toBe('Mr محمد')
+    expect(read(runs).normalize('NFKC')).toBe('Mr محمد')
   })
 
   it.each(LOCALES)('%s: characters that print nothing leave no mark', async (locale) => {
-    const pieces = await drawn(locale, 'A\u200bB\u200d \u202aC\u202c\ufeff\u0007D')
-    expect(read(pieces)).toBe('AB CD')
-    expect(pieces.flatMap((piece) => piece.glyphs).filter((g) => g.reads === '\u0000')).toEqual([])
+    const runs = await drawn(locale, 'A\u200bB\u200d \u202aC\u202c\ufeff\u0007D')
+    expect(read(runs)).toBe('AB CD')
+    expect(runs.flatMap((run) => run.glyphs).filter((g) => g.reads === '\u0000')).toEqual([])
   })
 })
 
@@ -259,10 +276,10 @@ describe('widths and line breaks', () => {
         doc.text(text, 40, 40, { align })
         const line = drawnText(doc).slice(before)
         expect(line[0].x).toBeCloseTo(start, 1)
-        // Each piece starts where the one before it ends, and the last ends the line.
-        line.forEach((piece, i) => {
-          const blank = HINDI_OR_PUNJABI.test(piece.text) && !piece.text.endsWith(' ') && i === line.length - 1 ? 2.6 : 0
-          expect(piece.end - blank, piece.text).toBeCloseTo(line[i + 1]?.x ?? start + width, 1)
+        // Each run starts where the one before it ends, and the last ends the line.
+        line.forEach((run, i) => {
+          const blank = HINDI_OR_PUNJABI.test(run.text) && !run.text.endsWith(' ') && i === line.length - 1 ? 2.6 : 0
+          expect(run.end - blank, run.text).toBeCloseTo(line[i + 1]?.x ?? start + width, 1)
         })
       }
       doc.deletePage(1)
@@ -287,13 +304,14 @@ describe('widths and line breaks', () => {
   })
 
   it.each(LOCALES)('%s: text with no spaces is cut to the width of the page, never inside a letter', async (locale) => {
-    const text = JSON.stringify(Object.fromEntries(Object.entries(TYPED).map(([key, { name }]) => [key, name.replace(/ /g, '_')]))).repeat(3)
+    const names = Object.entries(TYPED).map(([key, { name }]) => [key, name.replace(/ /g, '_')])
+    const text = JSON.stringify(Object.fromEntries([...names, ['apart', '김철수Mỹ'.normalize('NFD')]])).repeat(3)
     const doc = await page(locale, text)
     const lines = doc.splitTextToSize(`{ ${text}`, 150) as string[]
     expect(lines.join('')).toBe(`{ ${text}`)
     for (const line of lines) {
       expect(doc.getTextWidth(line)).toBeLessThanOrEqual(150)
-      expect(line).not.toMatch(/^\p{M}|[\u094d\u0a4d]$/u)
+      expect(line).not.toMatch(/^[\p{M}\u1160-\u11ff]|[\u094d\u0a4d]$/u)
     }
   })
 })
@@ -341,11 +359,15 @@ describe('what stays as it was', () => {
 describe('downloads', () => {
   /** The files a fresh start of the app downloads for one PDF. */
   async function downloads(locale: string, ...typed: unknown[]): Promise<string[]> {
-    vi.resetModules()
-    const fresh = await import('./pdf-fonts')
+    const fresh = await freshStart()
     await fresh.prefetchPdfFont(locale, ...typed)
     await fresh.prefetchPdfFont(locale, ...typed)
-    return vi.mocked(fetch).mock.calls.map(([url]) => String(url).split('/').pop()!)
+    return vi.mocked(fetch).mock.calls.map(([url]) => String(url).replace(/.*\/(fonts|assets|dist)\//, ''))
+  }
+  /** The list of a font's pieces, and the ones with these letters. */
+  const piecesWith = async (family: string, letters: string) => {
+    const pieces = await fontPieces(family)
+    return [`${family}/pieces.txt`, ...pieces.flatMap((has, i) => (has.some((ch) => letters.includes(ch)) ? [`${family}/${i + 1}.ttf`] : []))]
   }
   const NEEDS: Array<[locale: string, typed: string, files: string[]]> = [
     ['en', "Sam O'Brien, café, £2, “1½ hours” – paid", []],
@@ -354,9 +376,7 @@ describe('downloads', () => {
     ['en', 'cafe\u0301', []],
     ['it', 'प्रीति', ['NotoSansDevanagari.ttf', 'harfbuzz.wasm']],
     ['id', 'ਗੁਰਪ੍ਰੀਤ', ['NotoSansGurmukhi.ttf', 'harfbuzz.wasm']],
-    ['en', '赵鑫', ['NotoSansSC.ttf']],
-    ['en', '김철수', ['NotoSansKR.ttf']],
-    ['en', 'Thanks 🙏 שלום', []],
+    ['en', 'Thanks 🙏 שלום → ★ ✓', []],
     ['vi', 'NGUYỄN', ['NotoSans.ttf']],
     ['zh-CN', '停车', ['NotoSansSC.ttf']],
     ['hi', 'मीटर', ['NotoSansDevanagari.ttf', 'harfbuzz.wasm']],
@@ -366,28 +386,89 @@ describe('downloads', () => {
     expect(await downloads(locale, { sessions: [{ note: null, addenda: [{ data: { condition_note: typed } }] }] }, undefined)).toEqual(files)
   })
 
+  // Chinese and Korean come in pieces. Their own pages also have a file with the app's words.
+  it.each([
+    ['en', '赵鑫', [], 'NotoSansSC', '赵鑫'],
+    ['en', '김철수', [], 'NotoSansKR', '김철수'],
+    ['zh-CN', '停车: 赵鑫', ['NotoSansSC.ttf'], 'NotoSansSC', '赵鑫'],
+    ['ko', '주차: 김철수', ['NotoSansKR.ttf'], 'NotoSansKR', '철'],
+    ['ko', '金哲洙', ['NotoSansKR.ttf'], 'NotoSansSC', '金哲洙'],
+    // Looked up, and not there.
+    ['en', 'Kept ❤️ left', [], 'NotoSansSC', ''],
+  ])('%s, with "%s" typed: %j and the pieces of %s with %s', async (locale, typed, files, family, letters) => {
+    expect(await downloads(locale, { note: typed })).toEqual([...files, ...(await piecesWith(family, letters))])
+  })
+
+  it('a name and a note need few pieces: the letters drivers use together stand together', async () => {
+    for (const [family, locale, most] of [['NotoSansSC', 'zh-CN', 5], ['NotoSansKR', 'ko', 3]] as const) {
+      const { name, note } = TYPED[locale]
+      const own = pdfFonts.characterGlyphs((await readPdfFont(family)).buffer)
+      const letters = Array.from(name + note).filter((ch) => !own.has(ch.codePointAt(0)!))
+      expect((await piecesWith(family, letters.join(''))).length - 1).toBeLessThanOrEqual(most)
+    }
+  })
+
+  it('a font can have changed since the browser kept it, so it asks. Without a connection it takes what it has', async () => {
+    const fresh = await freshStart()
+    const saved = fetch
+    const asked: string[] = []
+    let online = true
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      asked.push(`${init?.cache} ${url.split('/fonts/')[1]}`)
+      if (!online && init?.cache !== 'force-cache') throw new TypeError('Failed to fetch')
+      return saved(url)
+    })
+    await fresh.prefetchPdfFont('en', 'Mỹ')
+    expect(asked).toEqual(['no-cache NotoSans.ttf'])
+    asked.length = 0
+    online = false
+    expect((await drawn('en', '김', fresh)).map(fontOf)).toEqual(['NotoSansKR'])
+    const files = await piecesWith('NotoSansKR', '김')
+    expect(asked).toEqual(files.flatMap((file) => [`no-cache ${file}`, `force-cache ${file}`]))
+  })
+
+  it('a PDF comes out the same whatever was exported before it', async () => {
+    const text = '停车 赵鑫 주차 김철수 ⚠ Mỹ'
+    const fonts = async (fresh: typeof pdfFonts) => (await drawn('en', text, fresh)).map((run) => [run.font, run.text])
+    const alone = await fonts(await freshStart())
+    const fresh = await freshStart()
+    for (const locale of LOCALES) await drawn(locale, everyName, fresh)
+    expect(await fonts(fresh)).toEqual(alone)
+  })
+
   it('two exports at once download each font once', async () => {
-    vi.resetModules()
-    const fresh = await import('./pdf-fonts')
+    const fresh = await freshStart()
     await Promise.all([fresh.prefetchPdfFont('vi', '1'), fresh.prefetchPdfFont('en', 'Mỹ')])
     expect(fetch).toHaveBeenCalledOnce()
   })
 
+  const webPage = () => new Response('<!doctype html>\n<html></html>', { headers: { 'Content-Type': 'text/html' } })
+
   it.each([
-    ['fails', () => new Response('', { status: 503 })],
-    ['comes back as a web page', () => new Response('<!doctype html><html></html>')],
-  ])('when a font %s, its letters print as boxes, and the next PDF tries again', async (_what, broken) => {
-    vi.resetModules()
-    const fresh = await import('./pdf-fonts')
+    ['its list', () => 'NotoSansSC/pieces.txt', '赵鑫'],
+    ['a piece', async () => (await piecesWith('NotoSansSC', '鑫'))[1], '鑫'],
+  ])('when %s of a font in pieces is not there, those letters print as boxes, and the next PDF tries again', async (_what, file, lost) => {
+    const fresh = await freshStart()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const working = fetch
-    const make = async (locale: string) => {
-      await fresh.prefetchPdfFont(locale, 'Mỹ')
-      const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-      doc.setFont(fresh.registerPdfFonts(doc, locale), 'normal')
-      doc.text('Bà Mỹ', 40, 40)
-      return drawnText(doc).map((piece) => [piece.font, piece.text])
-    }
+    const broken = await file()
+    vi.stubGlobal('fetch', async (url: string) => (url.endsWith(`/${broken}`) ? webPage() : working(url)))
+    const without = await drawn('en', '赵鑫 (Zhao Xin)', fresh)
+    expect(boxes(without).join('')).toBe(lost)
+    expect(read(without)).toBe('赵鑫 (Zhao Xin)')
+    vi.stubGlobal('fetch', working)
+    expect(boxes(await drawn('en', '赵鑫 (Zhao Xin)', fresh))).toEqual([])
+    expect(warn).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['fails', () => new Response('', { status: 503 })],
+    ['comes back as a web page', webPage],
+  ])('when a font %s, its letters print as boxes, and the next PDF tries again', async (_what, broken) => {
+    const fresh = await freshStart()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const working = fetch
+    const make = async (locale: string) => (await drawn(locale, 'Bà Mỹ', fresh)).map((run) => [run.font, run.text])
     vi.stubGlobal('fetch', async () => broken())
     expect(await make('en')).toEqual([['helvetica', 'Bà M'], [SYMBOLS, 'ỹ']])
     // Vietnamese pages are drawn in that font. Without it they fall back to Helvetica.

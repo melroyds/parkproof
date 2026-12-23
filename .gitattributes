@@ -8,6 +8,9 @@
 # fail to parse them.
 *.mjs text eol=lf
 *.sh text eol=lf
+# The app reads this list a line at a time, and a stray CR would be a
+# character on it.
+public/fonts/*/pieces.txt text eol=lf
 # Images and icons are bytes, never text: no line-ending rewrite, no diff.
 *.png binary
 *.ico binary

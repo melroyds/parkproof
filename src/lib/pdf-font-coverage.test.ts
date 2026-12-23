@@ -16,7 +16,7 @@
 //
 // What a driver types is another matter: it can be anything, and
 // pdf-text.ts draws it in whichever font has it. So the alphabets below are
-// checked whole.
+// checked whole, and so are the pieces the Chinese and Korean fonts come in.
 //
 // Having every character isn't enough for Hindi and Punjabi: their letters
 // also join into shapes that have no character of their own, and those must
@@ -34,8 +34,9 @@ import vi from '../locales/vi.json'
 import el from '../locales/el.json'
 import hi from '../locales/hi.json'
 import pa from '../locales/pa.json'
+import { isSymbolText } from './pdf-text'
 import { formatInZone } from './time-format'
-import { harfbuzzShaper } from './test-support/pdf-text'
+import { fontPieces, harfbuzzShaper } from './test-support/pdf-text'
 
 /** locale -> key path -> the characters allowed to be missing in that one string. */
 const KNOWN_GAPS: Record<string, Record<string, string>> = {}
@@ -201,6 +202,46 @@ describe('PDF strings are covered by the PDF fonts', () => {
       expect(alphabet.length).toBeGreaterThanOrEqual(80)
     })
   }
+
+  // The fonts above for Chinese and Korean have our own words only. The rest
+  // of each font is in small files, and a PDF downloads the ones pieces.txt
+  // says it needs (loadPieces in pdf-fonts.ts).
+  describe.each(['NotoSansSC', 'NotoSansKR'])('%s in pieces', (family) => {
+    it('each file has a space and what its line in pieces.txt says, and no character is in two', async () => {
+      const lines = await fontPieces(family)
+      expect(lines.length).toBeGreaterThan(100)
+      const wrong: string[] = []
+      for (const [i, line] of lines.entries()) {
+        const points = cmapCodePoints(await readFont(`${family}/${i + 1}.ttf`))
+        const says = new Set([' ', ...line].map((ch) => ch.codePointAt(0)!))
+        if (line.length === 0 || points.size !== says.size || [...says].some((point) => !points.has(point))) wrong.push(`${i + 1}.ttf`)
+      }
+      expect(wrong).toEqual([])
+      const fs = (await import('node:fs' as string)) as { readdirSync: (p: URL) => string[] }
+      const files = fs.readdirSync(new URL(`../../public/fonts/${family}/`, import.meta.url))
+      expect(files.toSorted()).toEqual([...lines.map((_, i) => `${i + 1}.ttf`), 'pieces.txt'].toSorted())
+    })
+
+    it("they have our own words' characters too, for a PDF in another language", async () => {
+      const latin = cmapCodePoints(await readFont('NotoSans.ttf'))
+      const pieces = new Set([...(await fontPieces('NotoSansSC')), ...(await fontPieces(family))].flat())
+      const own = Array.from(cmapCodePoints(await readFont(`${family}.ttf`)), (point) => String.fromCodePoint(point))
+      expect(own.filter((ch) => !pieces.has(ch) && !latin.has(ch.codePointAt(0)!) && !isSymbolText(ch))).toEqual([])
+    })
+  })
+
+  it.each([
+    ['NotoSansSC', 'Chinese character, old or new', 0x4e00, 0x9fef],
+    ['NotoSansSC', 'Japanese kana', 0x3041, 0x30ff],
+    ['NotoSansSC', 'full-width letter and mark', 0xff01, 0xff5e],
+    ['NotoSansSC', 'number in a circle', 0x2460, 0x2473],
+    ['NotoSansKR', 'Korean syllable', 0xac00, 0xd7a3],
+    ['NotoSansKR', 'Korean letter on its own', 0x3131, 0x3163],
+  ])('%s has every %s', async (family, _what, first, last) => {
+    const has = new Set((await fontPieces(family)).flat())
+    const all = Array.from({ length: last - first + 1 }, (_, i) => String.fromCodePoint(first + i)).filter((ch) => /\p{Assigned}/u.test(ch))
+    expect(all.filter((ch) => !has.has(ch) && ch.normalize('NFC') === ch)).toEqual([])
+  })
 
   // A pair with no joined shape in the font is drawn with the joining sign
   // showing. In both fonts these pairs join whatever the letter is.

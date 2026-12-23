@@ -291,11 +291,11 @@ npm ci
 - This branch rewrote every locale. `378c4c6` (T6b and T6c) re-cut `NotoSansKR.ttf` and `NotoSansSC.ttf` from `fonts-src/` for the workday strings; the other fonts last changed in `b8c88eb` on main. The T10 translation review changes strings in 8 locales after `09d5c24`, so the committed subsets can miss characters it adds: cut them again here, from `fonts-src/`.
 - [ ] `PYTHONIOENCODING=utf-8 python scripts/_subset_pdf_fonts.py` (now cut from `fonts-src/`). Keep the prefix, as `deploy.sh:622` does. The script prints `→` and `↓`, and in Git Bash Python writes to a pipe in cp1252, so without it the run can stop with `UnicodeEncodeError` part way through.
 - Hindi and Punjabi need more than every character. Their letters join and change places, so a page with no blank boxes can still be misspelt. HarfBuzz spells them (`src/lib/pdf-shaping.ts`).
-- Three fonts keep whole alphabets whatever our strings use: the Hindi and Punjabi ones, and `NotoSans.ttf` for Vietnamese and Greek. Cutting those three again, and `src/lib/pdf-symbols.ttf`, should change nothing.
+- Three fonts keep whole alphabets whatever our strings use: the Hindi and Punjabi ones, and `NotoSans.ttf` for Vietnamese and Greek. Cutting those three again, and `src/lib/pdf-symbols.ttf`, should change nothing. The files in `public/fonts/NotoSansSC/` and `NotoSansKR/`, for what drivers type in Chinese and Korean, don't change with our strings either, and this run doesn't cut them.
 - [ ] `npx vitest run src/lib/pdf-font-coverage.test.ts src/lib/pdf-layout.test.ts src/lib/pdf-shaping.test.ts src/lib/pdf-text.test.ts`. The last two check the Hindi and Punjabi spelling, and that what a driver types prints in all four PDFs in all 9 languages.
-- [ ] `git status --short public/fonts src/lib/pdf-symbols.ttf`. Changes to the Chinese and Korean fonts are expected when their strings changed. Commit them on the branch afterwards, so the repo matches what shipped. `deploy.sh` will cut the same files again from the same sources.
+- [ ] `git status --short public/fonts src/lib/pdf-symbols.ttf`. Changes to `NotoSansSC.ttf` and `NotoSansKR.ttf` are expected when their strings changed, and none in the two folders. Commit them on the branch afterwards, so the repo matches what shipped. `deploy.sh` will cut the same files again from the same sources.
 - [ ] While `npm run dev` is open (3.4), export one record's PDF in हिन्दी and one in ਪੰਜਾਬੀ, and check the spelling, not only for blank boxes. In the title, the ि of `पार्किंग` stands before the क, and the ਿ of `ਪਾਰਕਿੰਗ` before the ਕ, as in this line. If it stands after, HarfBuzz didn't load: stop.
-- [ ] In English, log a record with `NGUYỄN THỊ MỸ ਗੁਰਪ੍ਰੀਤ` as the driver's name and `Ίων → 5 m` in the note, and export its PDF. Both print whole. A box or garbage means the extra fonts didn't download: stop.
+- [ ] In English, log a record with `NGUYỄN THỊ MỸ ਗੁਰਪ੍ਰੀਤ 赵鑫 김철수` as the driver's name and `Ίων → 5 m` in the note, and export its PDF. Both print whole. A box or garbage means the extra fonts didn't download: stop.
 
 3.4 One real round trip to Anthropic, still no AWS:
 - [ ] `node scripts/check-schema-compiles.mjs` prints COMPILES for RESPONSE_SCHEMA, NOTICE_SCHEMA and APPEAL_RESPONSE_SCHEMA and exits 0. It sends each route's real thinking and effort settings, which matter: a schema that compiles without thinking can still be refused with it. Any FAILS means stop.
@@ -577,6 +577,8 @@ curl -s "$SITE/verify/" | grep -c 'certutil'              # 1 or more
 curl -s "$SITE/accuracy/" | grep -c 'No numbers yet'      # 1
 curl -s "$SITE/app/" | grep -o 'assets/index-[^"]*\.js' | head -1   # differs from bundle-before.txt
 curl -sI -H 'Accept-Encoding: br' "$SITE/app/assets/$(basename dist/app/assets/harfbuzz-*.wasm)" | grep -iE '^content-(type|encoding)'   # application/wasm and br (a PDF with Hindi or Punjabi in it downloads it)
+curl -sI -H 'Accept-Encoding: br' "$SITE/app/fonts/NotoSansSC/1.ttf" | grep -iE '^content-(type|encoding)'   # a font type and br, never text/html (one of the Chinese font's pieces)
+for f in NotoSansSC NotoSansKR; do curl -s "$SITE/app/fonts/$f/pieces.txt" | cmp - "public/fonts/$f/pieces.txt" && echo same; done   # same, twice (the app looks up the pieces here)
 grep -rl "sk-ant-" dist/ || echo "no Anthropic key in dist"
 grep -rlF "$(grep '^VAPID_PRIVATE_KEY=' scripts/.aws-resources | cut -d= -f2-)" dist/ || echo "no VAPID private key in dist"
 ```
@@ -597,7 +599,7 @@ grep -rlF "$(grep '^VAPID_PRIVATE_KEY=' scripts/.aws-resources | cut -d= -f2-)" 
 - [ ] Save with a car photo and the earliest reminder. Allow notifications and lock the phone. **The test push:** it arrives on time and opens the record. CloudWatch shows `[parkproof.push.subscribe]` when the app opened and `[parkproof.push.dispatch.ok]` when it fired. Optional direct push: `node scripts/send-test-push.mjs <device_id>` (it reads VAPID from `scripts/.aws-resources`).
 - [ ] Tap "I've left", then Check signatures. All valid.
 - [ ] Export a PDF in 中文 or 한국어, one in हिन्दी and one in ਪੰਜਾਬੀ. No blank boxes in our own words, and the Hindi and Punjabi titles are spelt as in 3.3.
-- [ ] Export a PDF in English with `NGUYỄN THỊ MỸ` as the driver's name. It prints whole. The font files keep their address, so a browser that saved an old one just before the deploy can print boxes in Vietnamese or Greek for a day or two. If you see boxes, try a private window before calling it a fault.
+- [ ] Export a PDF in English with `NGUYỄN THỊ MỸ 赵鑫 김철수` as the driver's name, and one in 中文 or 한국어 with the same name. Every letter prints. A box means a font didn't download: tap Export again, because it retries.
 - [ ] Use "Got a fine? Start here" on a notice photo. Fields come back. CloudWatch has `notice_call=` and no `delete after read failed`.
 - [ ] Create a weekly reminder for today with a "before" reminder about 10 minutes ahead.
   - The rule says "Set to alert this phone even when ParkProof is closed", not "Alerts this phone only while ParkProof is open" (`recurring.pushStatus` in `en.json`). The push arrives.

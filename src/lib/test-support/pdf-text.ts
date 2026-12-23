@@ -12,7 +12,7 @@ const nodeProcess = (globalThis as unknown as { process: { cwd: () => string } }
 export async function stubPdfDownloads() {
   const fs = (await import('node:fs' as string)) as { readFileSync: (path: string) => Uint8Array<ArrayBuffer> }
   const fetch = vi.fn(async (url: string) => {
-    const file = url.endsWith('.wasm') ? 'node_modules/harfbuzzjs/dist/harfbuzz.wasm' : `public/fonts/${url.split('/').pop()}`
+    const file = url.endsWith('.wasm') ? 'node_modules/harfbuzzjs/dist/harfbuzz.wasm' : `public${url.slice(url.indexOf('/fonts/'))}`
     return new Response(fs.readFileSync(`${nodeProcess.cwd()}/${file}`))
   })
   vi.stubGlobal('fetch', fetch)
@@ -165,10 +165,33 @@ export function outlinedGlyphs(font: Uint8Array): Set<number> {
   return new Set(ids.filter((id) => offset(id + 1) > offset(id)))
 }
 
-/** The font file behind a family: one in public/fonts, or the symbols the app carries. */
+/** The font file behind a family: one in public/fonts, a piece of one (NotoSansSC-12), or the symbols the app carries. */
 export async function readPdfFont(family: string): Promise<Uint8Array<ArrayBuffer>> {
   const fs = (await import('node:fs' as string)) as { readFileSync: (path: string) => Uint8Array<ArrayBuffer> }
-  return fs.readFileSync(`${nodeProcess.cwd()}/${family === SYMBOLS ? 'src/lib/pdf-symbols' : `public/fonts/${family}`}.ttf`)
+  return fs.readFileSync(`${nodeProcess.cwd()}/${family === SYMBOLS ? 'src/lib/pdf-symbols' : `public/fonts/${family.replace('-', '/')}`}.ttf`)
+}
+
+/**
+ * What each piece of the Chinese or Korean font has, going by pieces.txt:
+ * its line with the runs (a-b) spelt out, but not the characters an earlier
+ * line has.
+ */
+export async function fontPieces(family: string): Promise<string[][]> {
+  const fs = (await import('node:fs' as string)) as { readFileSync: (path: string, encoding: string) => string }
+  const taken = new Set<string>()
+  return fs
+    .readFileSync(`${nodeProcess.cwd()}/public/fonts/${family}/pieces.txt`, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const spelt = line.replace(/(.)-(.)/gu, (_run, first: string, last: string) => {
+        const from = first.codePointAt(0)!
+        return Array.from({ length: last.codePointAt(0)! - from + 1 }, (_, i) => String.fromCodePoint(from + i)).join('')
+      })
+      const mine = Array.from(spelt).filter((ch) => !taken.has(ch))
+      mine.forEach((ch) => taken.add(ch))
+      return mine
+    })
 }
 
 /** A word's glyphs as HarfBuzz's own JavaScript wrapper gives them, placed the way drawnText places them. */
