@@ -8,8 +8,8 @@
 //
 // SCREENS has a way into every view App can show: a new view doesn't compile
 // without one. The screens are the real ones. Only the network, the models,
-// signing and sync are faked. Each tap focuses its button first, as a tap
-// does in Chrome on Android.
+// signing, sync and the PDF code are faked. Each tap focuses its button
+// first, as a tap does in Chrome on Android.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from './lib/i18n'
@@ -78,6 +78,9 @@ vi.mock('./lib/geocode', () => ({
 vi.mock('./lib/image', () => ({
   resizeImageFile: async () => ({ dataUrl: 'data:image/jpeg;base64,TQ==', mediaType: 'image/jpeg' }),
 }))
+// The record screen warms the PDF chunk on mount; keep jsPDF out of the test.
+vi.mock('./lib/pdf', () => ({ materializeRemotePhotos: async (s: ParkingSession) => s, downloadPdf: () => {} }))
+vi.mock('./lib/pdf-fonts', () => ({ prefetchPdfFont: async () => {} }))
 vi.mock('./lib/photo-quality', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./lib/photo-quality')>()),
   analyseSignPhoto: async () => null,

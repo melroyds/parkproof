@@ -1081,7 +1081,9 @@ describe('App and the photo store (T0b2)', () => {
     window.history.replaceState({}, '', '/app/?session=rec-1')
     renderApp(true)
     click(i18n.t('session.exportAsPdf'))
-    await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('session.exportAsPdf') })).toBeTruthy())
+    // Tapped while the PDF code is still loading, so it gets the real file, not the mock
+    // (settle-imports.ts). On a busy PC that can take longer than the usual second.
+    await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('session.exportAsPdf') })).toBeTruthy(), { timeout: 4000 })
     expect(screen.queryByText(i18n.t('session.exportPhotoWarning'))).toBeNull()
     cleanup()
 

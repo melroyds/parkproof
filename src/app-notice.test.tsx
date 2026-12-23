@@ -55,6 +55,9 @@ vi.mock('./lib/federated-auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./lib/federated-auth')>()),
   handleCallback: vi.fn(async () => false),
 }))
+// The record screen warms the PDF chunk on mount; keep jsPDF out of the test.
+vi.mock('./lib/pdf', () => ({ materializeRemotePhotos: async (s: ParkingSession) => s, downloadPdf: () => {} }))
+vi.mock('./lib/pdf-fonts', () => ({ prefetchPdfFont: async () => {} }))
 vi.mock('./components/LandingFeatures', () => ({ default: () => <p>Fake landing</p> }))
 vi.mock('./components/NoticeLookup', () => ({
   default: (p: {
