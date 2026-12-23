@@ -746,7 +746,11 @@ export interface PdfRun {
   page: number
   /** The font's BaseFont name (Helvetica, Courier, NotoSansSC-Regular...). */
   font: string
-  /** One text-showing operator's text. A wrapped paragraph is one run per line. */
+  /**
+   * One text-showing operator's text. A wrapped paragraph is one run per
+   * line. A word whose glyphs don't read back as its letters (Hindi and
+   * Punjabi) says what it is (ActualText), and is one run with that text.
+   */
   text: string
   /** Drawn with a built-in (WinAnsi) font. */
   builtIn: boolean
@@ -770,7 +774,11 @@ export interface PdfDoc {
   fonts: PdfFont[]
   /** Every run, in order, joined with spaces, whitespace collapsed: for sentences a PDF wraps. */
   flat: string
-  /** Runs drawn in a built-in font with characters it can't draw (non-Latin text in Helvetica draws as boxes). */
+  /**
+   * Runs drawn in a built-in font with characters it can't draw (non-Latin
+   * text in Helvetica draws as boxes), and letters ParkProof drew as its own
+   * empty box because no font has them (src/lib/pdf-text.ts).
+   */
   garbled: PdfRun[]
 }
 
@@ -841,13 +849,15 @@ function pageList(objects: Map<number, PdfObject>, node: number, out: number[] =
   return out
 }
 
+/** UTF-16 text written as hex, four digits a unit. */
+function hexText(hex: string): string {
+  let s = ''
+  for (let i = 0; i + 4 <= hex.length; i += 4) s += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16))
+  return s
+}
+
 function toUnicodeMap(cmap: string): Map<number, string> {
   const map = new Map<number, string>()
-  const hexText = (hex: string) => {
-    let s = ''
-    for (let i = 0; i + 4 <= hex.length; i += 4) s += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16))
-    return s
-  }
   for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
     for (const e of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) map.set(parseInt(e[1], 16), hexText(e[2]))
   }
@@ -873,10 +883,14 @@ type Token =
   | { kind: 'name'; value: string }
   | { kind: 'number'; value: number }
   | { kind: 'op'; value: string }
+  | { kind: 'actual'; text: string }
   | { kind: 'open' }
   | { kind: 'close' }
 
 const DELIMITER = /[\s/[\]<>()%{}]/
+
+/** What ParkProof draws for a letter no font has: a white square, marked with the letter it stands for. */
+const EMPTY_BOX = '\u25a1'
 
 function* tokens(s: string): Generator<Token> {
   let i = 0
@@ -923,8 +937,10 @@ function* tokens(s: string): Generator<Token> {
       yield { kind: 'string', bytes: out }
       i = j
     } else if (c === '<' && s[i + 1] === '<') {
-      // An inline dictionary (marked content): skip it.
+      // An inline dictionary (marked content). Only its ActualText is read.
       const end = s.indexOf('>>', i)
+      const actual = /\/ActualText\s*<(?:FEFF)?([0-9a-fA-F]*)>/i.exec(s.slice(i, end < 0 ? s.length : end + 1))
+      if (actual) yield { kind: 'actual', text: hexText(actual[1]) }
       i = end < 0 ? s.length : end + 2
     } else if (c === '<') {
       const end = s.indexOf('>', i)
@@ -979,7 +995,8 @@ function decodeShown(bytes: string, font: FontInfo | undefined): { text: string;
  * The text of a PDF jsPDF made, in drawing order, one run per text-showing
  * operator, with each font's missing glyphs. Not a general PDF reader: it
  * reads what jsPDF writes (uncompressed or Flate content streams, built-in
- * WinAnsi fonts, Identity-H fonts with a ToUnicode map).
+ * WinAnsi fonts, Identity-H fonts with a ToUnicode map), and the ActualText
+ * ParkProof adds to it, as PDF viewers do for search and copy.
  */
 export function readPdf(bytes: Buffer): PdfDoc {
   if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new Error('Not a PDF: it doesn\'t start with %PDF-')
@@ -1027,11 +1044,16 @@ export function readPdf(bytes: Buffer): PdfDoc {
       if (!stream) continue
       const operands: Token[] = []
       const arrays: Token[][] = []
+      // The marked content being drawn. One with an ActualText is one run, however many operators draw it.
+      const marks: Array<{ text: string; run: PdfRun | null } | null> = []
       const show = (shown: string) => {
         const { text, garbled: bad } = decodeShown(shown, current)
-        const run: PdfRun = { page: index + 1, font: current?.baseFont ?? currentName, text, builtIn: !current?.cid }
+        const mark = marks.at(-1)
+        if (mark?.run) return
+        const run: PdfRun = { page: index + 1, font: current?.baseFont ?? currentName, text: mark?.text ?? text, builtIn: !current?.cid }
         runs.push(run)
-        if (bad) garbled.push(run)
+        if (mark) mark.run = run
+        if (mark ? text === EMPTY_BOX : bad) garbled.push(run)
       }
       for (const token of tokens(stream.toString('latin1'))) {
         if (token.kind === 'open') {
@@ -1064,6 +1086,11 @@ export function readPdf(bytes: Buffer): PdfDoc {
           } else if (op === 'Tj' || op === "'" || op === '"' || op === 'TJ') {
             const shown = [...operands].reverse().find((o): o is { kind: 'string'; bytes: string } => o.kind === 'string')
             if (shown) show(shown.bytes)
+          } else if (op === 'BDC' || op === 'BMC') {
+            const actual = operands.find((o): o is { kind: 'actual'; text: string } => o.kind === 'actual')
+            marks.push(actual ? { text: actual.text, run: null } : null)
+          } else if (op === 'EMC') {
+            marks.pop()
           }
           operands.length = 0
         }

@@ -4,10 +4,10 @@
 // stylesheet (index.html). With no signal at all it did open: that request then
 // fails at once.
 //
-// On the live site this test fails until that fix is deployed. To run it on a
-// build of your own, make a production one, because the dev server has no
-// service worker: npx vite build --outDir ../pp-build, npx vite preview
-// --outDir ../pp-build, then E2E_BASE_URL=http://localhost:4173.
+// The fix went live on 23 Dec 2026. To run this test on a build of your own,
+// make a production one, because the dev server has no service worker:
+// npx vite build --outDir ../pp-build, npx vite preview --outDir ../pp-build,
+// then E2E_BASE_URL=http://localhost:4173.
 //
 // Left for a person: a real phone where the signal is poor.
 import { test, expect } from '../support/test'

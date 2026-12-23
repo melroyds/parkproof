@@ -823,8 +823,8 @@
       "gpsNoticeTitle": "GPS 정확도 알림",
       "gpsNoticeBody": "캡처 시점의 GPS 판독값은 {{accuracy}}였습니다. 증거 용도로는 보통보다 넓은 값입니다. 위 좌표는 정확한 한 지점이 아니라 그 반경 안의 한 지점을 가리킵니다. 흔한 원인은 실내 또는 다층 주차장, Starlink나 VPN 연결, 약한 위성 신호입니다. 검토자는 이 반경을 감안해 캡처된 주소를 평가해야 합니다.",
       "statement": "이것은 ParkProof로 만든 주차 기록입니다. \"휴대폰 시계\"로 표시된 시각은 운전자의 휴대폰 시계에 따른 것입니다. 운전자의 진술로 표시된 내용은 운전자 본인의 진술입니다. 이 기록은 실제로 어떤 일이 있었는지에 대한 법적 판단이 아닙니다. 그 판단은 의회나 법원이 내립니다.",
-      "guidanceFree": "주차 무료. {{when}}까지 이동.",
-      "guidanceFreeNoExpiry": "주차 무료. 표지판에 만료 시간 없음.",
+      "guidanceFree": "주차 가능. {{when}}까지 이동.",
+      "guidanceFreeNoExpiry": "주차 가능. 표지판에 만료 시간 없음.",
       "guidanceExpired": "주차 시간이 {{when}}에 끝났습니다.",
       "driverNoteUnsigned": "운전자가 추가한 메모입니다. 이 메모는 암호학적 서명에 포함되지 않습니다.",
       "signing": {

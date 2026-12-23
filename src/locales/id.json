@@ -823,8 +823,8 @@
       "gpsNoticeTitle": "Pemberitahuan akurasi GPS",
       "gpsNoticeBody": "Pembacaan GPS saat data diambil memiliki radius akurasi {{accuracy}}, lebih lebar dari biasanya untuk keperluan bukti. Koordinat di atas menunjukkan satu titik di dalam radius itu, bukan lokasi yang persis. Penyebab umum: tempat parkir dalam ruangan atau bertingkat, koneksi Starlink atau VPN, atau sinyal satelit yang lemah. Peninjau sebaiknya menilai alamat yang tercatat dengan mempertimbangkan radius ini.",
       "statement": "Ini adalah catatan peristiwa parkir yang dibuat dengan ParkProof. Waktu yang ditandai sebagai waktu ponsel berasal dari ponsel pengemudi. Pernyataan yang ditandai sebagai pernyataan pengemudi adalah pernyataan pengemudi sendiri. Catatan ini bukan putusan hukum tentang apa yang terjadi. Hal itu diputuskan oleh dewan kota atau pengadilan.",
-      "guidanceFree": "Bebas parkir. Pindahkan sebelum {{when}}.",
-      "guidanceFreeNoExpiry": "Bebas parkir. Tidak ada waktu berakhir di rambu.",
+      "guidanceFree": "Boleh parkir. Pindahkan sebelum {{when}}.",
+      "guidanceFreeNoExpiry": "Boleh parkir. Tidak ada waktu berakhir di rambu.",
       "guidanceExpired": "Waktu parkir berakhir pada {{when}}.",
       "driverNoteUnsigned": "Ditambahkan oleh pengemudi. Catatan ini tidak tercakup oleh tanda tangan kriptografis.",
       "signing": {

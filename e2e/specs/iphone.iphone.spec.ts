@@ -89,6 +89,7 @@ import {
   waitForServiceWorker,
   waitForSignedPartsPatiently,
 } from '../support/area-fixes'
+import { waitForRecordsSigned } from '../support/area-gh'
 
 /** The em-dash, which ParkProof's own text never uses (copy rules). Written as an escape: no em-dashes in code either. */
 const EM_DASH = '\u2014'
@@ -206,6 +207,10 @@ test.describe('the Home Screen app', () => {
     })
     // History and an old record need a record; the weekly reminders row comes with it.
     await quickNoSignRecord(app)
+    // An old record is signed. One still being signed grows by about 480 px
+    // when the signature arrives, which on a slow line is after the check has
+    // scrolled to its bottom (seen on 23 Dec 2026).
+    await waitForRecordsSigned(page)
     expect(await app.waitForHome()).toBe('home')
     await expectClearOfHomeBar(page, 'Home')
 

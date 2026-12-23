@@ -239,7 +239,7 @@ e2e/
     smoke.android.spec.ts       the live app opens, the privacy sentence, one sign read
     fixes.android.spec.ts       L1 to L6a, BK9, BK10, BK14: the update card, the install card, the app icons, and the Android menu hint (Chrome, Firefox, Edge, Samsung Internet)
     back-nav.android.spec.ts    BK1, BK3 to BK6: the phone's back goes up one screen at a time, a record goes back where it was opened from, screens open at their top and back restores the scroll, back closes the Share and I've left sheets first, and Confirm I've left at the bottom of a record takes it to its top, where its status says it ended, or on a short screen (320 x 460) just far enough down to show that status (and back on Home still leaves ParkProof)
-    offline.android.spec.ts     a parking reminder and a weekly one tapped with no connection, with ParkProof closed and open: each opens its screen from the app saved on the phone, and back goes Home. On the live site it fails until the deploy after 23 Dec 2026
+    offline.android.spec.ts     a parking reminder and a weekly one tapped with no connection, with ParkProof closed and open: each opens its screen from the app saved on the phone, and back goes Home
     iphone.iphone.spec.ts       IP1 to IP12: the Home Screen app and Safari
     field-ef.android.spec.ts    E1 to E10 and F1 to F18: Settings, permits, reading signs
     field-gh.android.spec.ts    G1 to G22a and H1 to H9: saving with photos, re-check, Remind me, weekly reminders
