@@ -1,4 +1,5 @@
 import type { jsPDF } from 'jspdf'
+import type { Script } from './harfbuzz'
 
 /**
  * PDF font loader for non-Latin scripts.
@@ -38,6 +39,9 @@ import type { jsPDF } from 'jspdf'
  *    and 'bold' styles. Pure Noto Sans Bold variants would double the
  *    bandwidth — instead we lean on font-size hierarchy (22pt title vs
  *    10pt body) to carry visual structure. Acceptable trade for v1.
+ *  - **Hindi and Punjabi need spelling as well as glyphs.** jsPDF draws a
+ *    glyph per character, which misspells both, so their PDFs also load
+ *    HarfBuzz (pdf-shaping.ts, harfbuzz.ts). No other locale downloads it.
  */
 
 type FontConfig = {
@@ -49,6 +53,8 @@ type FontConfig = {
    * the broader Noto Sans family, served as separate small files).
    */
   url: string
+  /** Set when the script needs HarfBuzz to be spelt right (pdf-shaping.ts). */
+  script?: Script
 }
 
 /**
@@ -90,8 +96,8 @@ const FONT_CONFIGS: Record<string, FontConfig | null> = {
   ko: { family: 'NotoSansKR', url: `${FONT_BASE}/NotoSansKR.ttf` },
   vi: { family: 'NotoSans', url: `${FONT_BASE}/NotoSans.ttf` },
   el: { family: 'NotoSans', url: `${FONT_BASE}/NotoSans.ttf` },
-  hi: { family: 'NotoSansDevanagari', url: `${FONT_BASE}/NotoSansDevanagari.ttf` },
-  pa: { family: 'NotoSansGurmukhi', url: `${FONT_BASE}/NotoSansGurmukhi.ttf` },
+  hi: { family: 'NotoSansDevanagari', url: `${FONT_BASE}/NotoSansDevanagari.ttf`, script: 'Deva' },
+  pa: { family: 'NotoSansGurmukhi', url: `${FONT_BASE}/NotoSansGurmukhi.ttf`, script: 'Guru' },
 }
 
 /** Cache: locale → base64 TTF data (or `null` if no font needed / fetch failed). */
@@ -99,6 +105,9 @@ const fontCache = new Map<string, string | null>()
 
 /** In-flight loads keyed by locale — prevents duplicate fetches. */
 const inflightLoads = new Map<string, Promise<void>>()
+
+/** pdf-shaping.ts, once it and HarfBuzz are loaded. */
+let shaping: typeof import('./pdf-shaping') | null = null
 
 /**
  * Normalize a raw i18next language code to one of our canonical 9 codes.
@@ -155,6 +164,26 @@ export async function prefetchPdfFont(locale: string | undefined): Promise<void>
     return
   }
 
+  await Promise.all([loadFont(canonical, config), config.script && loadShaping()])
+}
+
+/**
+ * Load HarfBuzz for a Hindi or Punjabi PDF. When it can't be loaded the PDF
+ * still comes out, misspelt as jsPDF draws it, and the next export tries
+ * again.
+ */
+async function loadShaping(): Promise<void> {
+  if (shaping) return
+  try {
+    const module = await import('./pdf-shaping')
+    await module.loadHarfBuzz()
+    shaping = module
+  } catch (err) {
+    console.warn('[pdf-fonts] could not load the Hindi and Punjabi text shaper:', err)
+  }
+}
+
+async function loadFont(canonical: string, config: FontConfig): Promise<void> {
   if (fontCache.has(canonical)) return
 
   const existing = inflightLoads.get(canonical)
@@ -228,5 +257,6 @@ export function registerPdfFonts(doc: jsPDF, locale: string | undefined): string
   // helvetica's case. Here we just use regular and accept the loss.
   doc.addFont(filename, config.family, 'italic')
 
+  if (config.script) shaping?.installShaping(doc, { family: config.family, script: config.script, base64 })
   return config.family
 }

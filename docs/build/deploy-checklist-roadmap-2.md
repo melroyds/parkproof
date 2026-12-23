@@ -290,8 +290,10 @@ npm ci
 - `deploy.sh` re-subsets the fonts whenever fontTools is installed (`:620-626`), and it is on this machine. Without `fonts-src/` it re-subsets the committed files in place, which can only drop glyphs (`scripts/_subset_pdf_fonts.py:24-30`, `:183-189`).
 - This branch rewrote every locale. `378c4c6` (T6b and T6c) re-cut `NotoSansKR.ttf` and `NotoSansSC.ttf` from `fonts-src/` for the workday strings; the other fonts last changed in `b8c88eb` on main. The T10 translation review changes strings in 8 locales after `09d5c24`, so the committed subsets can miss characters it adds: cut them again here, from `fonts-src/`.
 - [ ] `PYTHONIOENCODING=utf-8 python scripts/_subset_pdf_fonts.py` (now cut from `fonts-src/`). Keep the prefix, as `deploy.sh:622` does. The script prints `→` and `↓`, and in Git Bash Python writes to a pipe in cp1252, so without it the run can stop with `UnicodeEncodeError` part way through.
-- [ ] `npx vitest run src/lib/pdf-font-coverage.test.ts src/lib/pdf-layout.test.ts`
+- Hindi and Punjabi need more than every character. Their letters join and change places, so a page with no blank boxes can still be misspelt. HarfBuzz spells them (`src/lib/pdf-shaping.ts`), and their two fonts keep the whole alphabet and every joined shape, so cutting those two again should change nothing.
+- [ ] `npx vitest run src/lib/pdf-font-coverage.test.ts src/lib/pdf-layout.test.ts src/lib/pdf-shaping.test.ts`. The last one checks the Hindi and Punjabi spelling.
 - [ ] `git status --short public/fonts`. Changes are expected: the fonts gained glyphs. Commit them on the branch afterwards, so the repo matches what shipped. `deploy.sh` will cut the same files again from the same sources.
+- [ ] While `npm run dev` is open (3.4), export one record's PDF in हिन्दी and one in ਪੰਜਾਬੀ, and check the spelling, not only for blank boxes. In the title, the ि of `पार्किंग` stands before the क, and the ਿ of `ਪਾਰਕਿੰਗ` before the ਕ, as in this line. If it stands after, HarfBuzz didn't load: stop.
 
 3.4 One real round trip to Anthropic, still no AWS:
 - [ ] `node scripts/check-schema-compiles.mjs` prints COMPILES for RESPONSE_SCHEMA, NOTICE_SCHEMA and APPEAL_RESPONSE_SCHEMA and exits 0. It sends each route's real thinking and effort settings, which matter: a schema that compiles without thinking can still be refused with it. Any FAILS means stop.
@@ -572,6 +574,7 @@ curl -s "$SITE/sitemap.xml" | grep -c '/accuracy/'        # 2 (loc and comment)
 curl -s "$SITE/verify/" | grep -c 'certutil'              # 1 or more
 curl -s "$SITE/accuracy/" | grep -c 'No numbers yet'      # 1
 curl -s "$SITE/app/" | grep -o 'assets/index-[^"]*\.js' | head -1   # differs from bundle-before.txt
+curl -sI -H 'Accept-Encoding: br' "$SITE/app/assets/$(basename dist/app/assets/harfbuzz-*.wasm)" | grep -iE '^content-(type|encoding)'   # application/wasm and br (Hindi and Punjabi PDFs download it)
 grep -rl "sk-ant-" dist/ || echo "no Anthropic key in dist"
 grep -rlF "$(grep '^VAPID_PRIVATE_KEY=' scripts/.aws-resources | cut -d= -f2-)" dist/ || echo "no VAPID private key in dist"
 ```
@@ -591,7 +594,7 @@ grep -rlF "$(grep '^VAPID_PRIVATE_KEY=' scripts/.aws-resources | cut -d= -f2-)" 
 - [ ] Scan one real stacked sign, then reuse it. You get a verdict both times.
 - [ ] Save with a car photo and the earliest reminder. Allow notifications and lock the phone. **The test push:** it arrives on time and opens the record. CloudWatch shows `[parkproof.push.subscribe]` when the app opened and `[parkproof.push.dispatch.ok]` when it fired. Optional direct push: `node scripts/send-test-push.mjs <device_id>` (it reads VAPID from `scripts/.aws-resources`).
 - [ ] Tap "I've left", then Check signatures. All valid.
-- [ ] Export a PDF in 中文 or 한국어 and in हिन्दी or ਪੰਜਾਬੀ. No blank boxes.
+- [ ] Export a PDF in 中文 or 한국어, one in हिन्दी and one in ਪੰਜਾਬੀ. No blank boxes, and the Hindi and Punjabi titles are spelt as in 3.3.
 - [ ] Use "Got a fine? Start here" on a notice photo. Fields come back. CloudWatch has `notice_call=` and no `delete after read failed`.
 - [ ] Create a weekly reminder for today with a "before" reminder about 10 minutes ahead.
   - The rule says "Set to alert this phone even when ParkProof is closed", not "Alerts this phone only while ParkProof is open" (`recurring.pushStatus` in `en.json`). The push arrives.

@@ -64,6 +64,7 @@ import {
 import { chosenWorkdayLegs } from './workday-flow'
 import { evidenceTime } from './record-times'
 import { prefetchPdfFont } from './pdf-fonts'
+import { stubPdfDownloads } from './test-support/pdf-text'
 
 // Bound, so it follows i18n.changeLanguage in the hi test.
 const t = i18n.t.bind(i18n)
@@ -484,17 +485,7 @@ describe('downloadWorkdayPdf in a locale with its own PDF font', () => {
   })
 
   it('hi: drawn in Noto Sans Devanagari, the translated footer on every page', async () => {
-    const fs = (await import('node:fs' as string)) as { readFileSync: (p: string) => Uint8Array }
-    const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd()
-    const bytes = fs.readFileSync(`${cwd}/public/fonts/NotoSansDevanagari.ttf`)
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      })),
-    )
+    await stubPdfDownloads()
     await prefetchPdfFont('hi')
     vi.unstubAllGlobals()
     await i18n.changeLanguage('hi')

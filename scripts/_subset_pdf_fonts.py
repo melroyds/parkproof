@@ -18,6 +18,13 @@ How it works:
      + Latin-1 baseline + common punctuation/digits
   4. Run pyftsubset to produce a TTF with only those glyphs
 
+Hindi and Punjabi are different (WHOLE_SCRIPT):
+  Their letters join into shapes that have no character of their own, and
+  drivers type notes, names and addresses in them. So those two fonts keep
+  the whole alphabet, and pyftsubset follows the font's joining rules to
+  keep every joined shape as well. They are also pinned to the one weight
+  the PDFs draw, which makes them about a third of the size.
+
 Output:
   Writes the subsetted TTFs to public/fonts/.
 
@@ -65,6 +72,16 @@ FONT_LOCALES = {
     "NotoSans.ttf": ["vi", "el", "en"],   # Latin Ext + Greek + Vietnamese
     "NotoSansDevanagari.ttf": ["hi"],
     "NotoSansGurmukhi.ttf": ["pa"],
+}
+
+# Fonts that keep a whole alphabet, whatever the locale strings use, because
+# src/lib/pdf-shaping.ts joins their letters and drivers can type any of them.
+# U+0964 and U+0965 end a sentence in both scripts, U+200C and U+200D steer
+# how letters join (the font's own rules look for U+200D), U+20B9 is the
+# rupee sign, and U+25CC is the circle under a stray vowel sign.
+WHOLE_SCRIPT = {
+    "NotoSansDevanagari.ttf": [*range(0x0900, 0x0980), 0x200C, 0x200D, 0x20B9, 0x25CC],
+    "NotoSansGurmukhi.ttf": [0x0964, 0x0965, *range(0x0A00, 0x0A80), 0x200C, 0x200D, 0x20B9, 0x25CC],
 }
 
 # Baseline glyphs every font should keep, regardless of locale content.
@@ -117,9 +134,25 @@ def fetch_full_fonts() -> None:
         urllib.request.urlretrieve(url, dest)
 
 
-def subset_font(source: Path, font_path: Path, chars: set[str]) -> tuple[int, int]:
+def pin_weight(source: Path, dest: Path) -> None:
+    """Save `source` at its default weight and width, the only one jsPDF draws."""
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+
+    # recalcTimestamp=False: the same input always gives the same file.
+    font = TTFont(source, recalcTimestamp=False)
+    if "fvar" in font:
+        axes = {axis.axisTag: axis.defaultValue for axis in font["fvar"].axes}
+        instancer.instantiateVariableFont(font, axes, inplace=True)
+    font.save(dest)
+
+
+def subset_font(source: Path, font_path: Path, chars: set[str], pinned: bool = False) -> tuple[int, int]:
     """Subset `source` into `font_path`. Returns (source_size, new_size)."""
     orig_size = source.stat().st_size
+    pinned_path = font_path.with_suffix(".pinned.ttf")
+    if pinned:
+        pin_weight(source, pinned_path)
     # pyftsubset takes a `--unicodes` arg as comma-separated hex codes.
     unicodes = ",".join(f"{ord(c):04X}" for c in sorted(chars))
     out_path = font_path.with_suffix(".subset.ttf")
@@ -129,7 +162,7 @@ def subset_font(source: Path, font_path: Path, chars: set[str]) -> tuple[int, in
     # rendered to a printer the hinting is irrelevant.
     cmd = [
         sys.executable, "-m", "fontTools.subset",
-        str(source),
+        str(pinned_path if pinned else source),
         f"--unicodes={unicodes}",
         f"--output-file={out_path}",
         "--no-hinting",
@@ -142,7 +175,10 @@ def subset_font(source: Path, font_path: Path, chars: set[str]) -> tuple[int, in
         "--drop-tables+=DSIG",
     ]
     print(f"  → subsetting {font_path.name} from {source.parent.name}/ ({len(chars)} glyphs)...")
-    subprocess.run(cmd, check=True, capture_output=True)
+    try:
+        subprocess.run(cmd, check=True, capture_output=True)
+    finally:
+        pinned_path.unlink(missing_ok=True)
     out_path.replace(font_path)
     new_size = font_path.stat().st_size
     return orig_size, new_size
@@ -191,7 +227,9 @@ def main() -> None:
         for loc in locales:
             if loc in locale_chars:
                 union_chars |= locale_chars[loc]
-        orig, new = subset_font(source, font_path, union_chars)
+        whole_script = WHOLE_SCRIPT.get(font_name, [])
+        union_chars.update(chr(c) for c in whole_script)
+        orig, new = subset_font(source, font_path, union_chars, pinned=bool(whole_script))
         total_before += orig
         total_after += new
         pct = (1 - new / orig) * 100 if orig else 0
