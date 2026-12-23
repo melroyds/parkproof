@@ -223,8 +223,8 @@ Every field added by the roadmap is optional on `ParkingSession` (`src/types.ts`
 
 | Resource | Name / ID |
 |---|---|
-| Lambda function | `parkproof-sign-translator` (`deploy.sh` moves it to `nodejs22.x` on the next deploy; main created it on `nodejs20.x`) |
-| IAM execution role | `parkproof-lambda-role`. Inline policies from the setup scripts: `parkproof-kms-sign`, `parkproof-data-access` (sessions table, evidence bucket, Cognito admin), `parkproof-user-feedback-write`, `parkproof-push-subscriptions-rw`, `parkproof-lambda-schedule-rw` (Scheduler on `parkproof-push-*` plus `iam:PassRole`), `parkproof-jobs-delete` (`setup-jobs-table.sh`, run: checked live on 15 Nov 2026), and `parkproof-evidence-versions` once `setup-evidence-versions.sh` has run. The jobs table's `GetItem`, `PutItem` and `UpdateItem` grants were made by hand and no script has them. Self-invoke `lambda:InvokeFunction` is hand-made too |
+| Lambda function | `parkproof-sign-translator` (`nodejs22.x` since the 10 Nov 2026 deploy moved it from `nodejs20.x`. `deploy.sh` sets it on every deploy) |
+| IAM execution role | `parkproof-lambda-role`. Inline policies from the setup scripts: `parkproof-kms-sign`, `parkproof-data-access` (sessions table, evidence bucket, Cognito admin), `parkproof-user-feedback-write`, `parkproof-push-subscriptions-rw`, `parkproof-lambda-schedule-rw` (Scheduler on `parkproof-push-*` plus `iam:PassRole`), `parkproof-jobs-delete` (`setup-jobs-table.sh`, run: checked live on 15 Nov 2026), and `parkproof-evidence-versions` (`setup-evidence-versions.sh`, run: checked live on 23 Dec 2026). The jobs table's `GetItem`, `PutItem` and `UpdateItem` grants were made by hand and no script has them. Self-invoke `lambda:InvokeFunction` is hand-made too |
 | API Gateway HTTP API | `parkproof-api` (id `tlsmpbft4f`). 23 routes, 14 anonymous (11 POST plus the 3 status GETs) and 9 JWT-gated (7 POST plus GET on `/sessions/list` and `/me/export`). The roadmap-2 deploy added `push/recurring`, `push/recurring/cancel`, `read-notice` and `GET /read-notice/status/{job_id}`. Hard 30 s timeout; the slow routes poll |
 | API Gateway JWT authorizer | id `t1utm6`, issuer = Cognito User Pool |
 | DynamoDB: async jobs | `parkproof-jobs` (PK `job_id`). **TTL attribute `ttl`** (confirmed on the live table 9 Nov 2026): 10 minutes for job rows, 2 minutes for the per-IP limiter rows (`RL#<route>#<ip>#<minute>`), 2 days for the deletion markers (`DEL#<sub>`: `kind: 'account-deleted'`, `deleted_at` and `state`, `deleting` until every record row is gone, then `rows_deleted`; written by `/me/delete` before it deletes anything and removed again when a later step fails; the server treats one past its `ttl` as gone, and the status routes serve UUIDs only, so a marker can't be read through them). Made by hand; no script creates it. `JOBS_TABLE` overrides the name |
@@ -369,7 +369,7 @@ fields @timestamp, @message
 
 ## Rollback playbook
 
-For when something breaks under live load and you need to recover without thinking it through from scratch. For the roadmap-2 deploy, the checklist's section 3 comes first: it deletes the four new routes and the weekly cron schedules before main is redeployed, because main's Lambda would answer those routes with a 202 and fail on every weekly firing.
+For when something breaks under live load and you need to recover without thinking it through from scratch. The checklist's section 3 is only for going back to a commit before the roadmap-2 merge (`840120b`): it deletes the four routes that merge added and the weekly cron schedules first, because the older Lambda would answer those routes with a 202 and fail on every weekly firing. Every later commit serves both, so any other rollback follows this playbook alone.
 
 ### Triage first: match the symptom to the fix
 
@@ -414,8 +414,8 @@ These are stateful and need a forward fix:
 
 - **Cognito User Pool config**: schema, federation providers, callback URLs. Use the console history.
 - **DynamoDB data**: records merged by the new server code stay merged. Revert app code that needs a new shape, then redeploy code that handles the old one.
-- **Weekly cron schedules** (`parkproof-push-r-*`): they outlive a code rollback and keep firing until their `EndDate`. Delete them by hand (checklist section 3).
-- **The Lambda runtime**: `deploy.sh` moves it to Node 22 and main's script has no runtime step. Don't move it back.
+- **Weekly cron schedules** (`parkproof-push-r-*`): they outlive a code rollback and keep firing until their `EndDate`. Delete them by hand only when going back to a commit before `840120b`, which can't serve them (checklist section 3). Every later commit serves them, so leave them: a phone books an unchanged rule again only a week after its last booking (`RECURRING_PUSH_RESYNC_MS`).
+- **The Lambda runtime**: Node 22 since 10 Nov 2026. `deploy.sh` sets it on every deploy, and a rollback to a commit before `840120b` leaves it there, since that commit's script has no runtime step. Don't move it back.
 - **KMS key and the published public key**: never roll the signing key or change `parkproof-public-key.pem` once published. If the key is ever compromised, revoke it and publish a new one (a separate incident process).
 - **S3 bucket policy and CloudFront OAC**: `harden.sh` is idempotent but security-critical; inspect in the console first.
 - **Signed parts**: KMS signatures are permanent. `lambda/addendum-schema.js` must stay compatible so older Lambdas accept the same kinds.

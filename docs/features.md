@@ -136,7 +136,7 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 | API routes | 23 (14 anonymous + 9 JWT) |
 | Lambda invocation modes | HTTP routes, self-invoked job worker, EventBridge Scheduler target (one-shot and weekly), warmer |
 | Languages | 9 |
-| Tests passing | 3,037 in 168 files |
+| Tests passing | 4,187 in 224 files (23 Dec 2026) |
 | Monthly running cost | about \$5 to 7 AUD at launch volumes (May 2026 estimate) |
 | Real users | 0 (portfolio grade, not a startup attempt) |
 

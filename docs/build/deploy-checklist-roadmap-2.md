@@ -728,6 +728,8 @@ fields @timestamp, @message
 
 ## 3. Rollback (item 9)
 
+**Only for going back to a commit before the roadmap 2 merge (`840120b`).** Every commit since serves the four routes and books the weekly schedules, so for any later deploy skip steps 1 and 2 and follow the CLAUDE.md rollback playbook: revert the bad commit, then `scripts/deploy.sh`.
+
 This follows the CLAUDE.md playbook. If `integration/roadmap-2` hasn't been merged to `main`, redeploy `MAIN_SHA` from the deploy clone. If it has, `git revert -m 1 <merge sha>` on main and deploy that. Never `git reset --hard` and force-push.
 
 Do the three steps in this order. Steps 1 and 2 take a minute. They stop phones still on the new app from booking anything main can't serve.
@@ -757,7 +759,7 @@ for n in $(aws scheduler list-schedules --name-prefix parkproof-push-r- --query 
 done
 ```
 
-The phones keep their rules. Rolling forward again re-books them the next time each app opens (replace-all).
+The phones keep their rules, but each books an unchanged rule again only a week after its last booking (`RECURRING_PUSH_RESYNC_MS` in `src/lib/recurring-push.ts`), so after rolling forward again weekly push stays off until then. A rule the driver changes is booked again as soon as it's saved (replace-all).
 
 **Step 3. Redeploy main.**
 
