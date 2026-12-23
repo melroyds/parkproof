@@ -56,8 +56,9 @@ describe('ReuseCard', () => {
     render(
       <ReuseCard session={record('gone-1', '2 Gone St', [ref('a'.repeat(64))])} distanceMeters={12} onReuse={vi.fn()} onDismiss={vi.fn()} />,
     )
-    await waitFor(() => expect(screen.queryByRole('button', { name: i18n.t('reuse.useThisRead') })).toBeNull())
-    expect(screen.getByText(/Photo not on this device/)).toBeTruthy()
+    // The button is missing while the photo is looked up, too. The note is what says the lookup is over.
+    expect(await screen.findByText(/Photo not on this device/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: i18n.t('reuse.useThisRead') })).toBeNull()
     expect(screen.getByRole('button', { name: i18n.t('reuse.dismiss') })).toBeTruthy()
   })
 })
