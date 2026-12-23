@@ -5,7 +5,7 @@
  * `generateSW` strategy doesn't expose those event hooks.
  *
  * Two responsibilities:
- *   1. Precache the build manifest (same behaviour the auto-SW had)
+ *   1. Precache the build manifest, and open the app from it (below)
  *   2. Handle Web Push events — render the notification + route the click
  *
  * The Workbox `precacheAndRoute` call below uses `self.__WB_MANIFEST`,
@@ -14,12 +14,29 @@
  * the plugin looks for it.
  */
 import { precacheAndRoute } from 'workbox-precaching'
+import { DEEP_LINK_PARAMS } from './lib/deep-link'
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ revision: string | null; url: string }>
 }
 
-precacheAndRoute(self.__WB_MANIFEST)
+// ─── Page loads ─────────────────────────────────────────────────────────
+// `/app/` opens from the copy of the app saved on the phone. Workbox compares
+// the whole address, so on its own it sends `/app/?session=<id>` to the
+// network, and a reminder tapped in a basement car park opened the browser's
+// error page. It ignores the params matched here when it looks for the saved
+// page. The page still gets them, because the address doesn't change.
+//
+// Exact names only, and no catch-all for every page load: a sign-in comes
+// back with `?code=` and `?state=`, and has to keep going to the network.
+precacheAndRoute(self.__WB_MANIFEST, {
+  ignoreURLParametersMatching: [
+    // Workbox's own two, which this option replaces.
+    /^utm_/,
+    /^fbclid$/,
+    ...DEEP_LINK_PARAMS.map((name) => new RegExp(`^${name}$`)),
+  ],
+})
 
 // ─── Web Push event handler ─────────────────────────────────────────────
 // Payload shape (lambda/index.js handlePushDispatch):
