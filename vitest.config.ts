@@ -34,8 +34,9 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     execArgv: nodeMajor >= 25 ? ['--no-experimental-webstorage'] : [],
-    // No test ends while a module it started loading is still on its way.
-    setupFiles: ['src/lib/test-support/settle-imports.ts'],
+    // No test ends while a module it started loading, or a photo it started
+    // saving, is still on its way.
+    setupFiles: ['src/lib/test-support/settle-photo-saves.ts', 'src/lib/test-support/settle-imports.ts'],
     // Co-located *.test.ts files next to source — Vite/Vitest convention.
     // Tests in /lambda are also picked up so the Lambda's refresh-mode
     // logic gets the same exercise.
