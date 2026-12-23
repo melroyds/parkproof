@@ -38,7 +38,8 @@ import i18n from './i18n'
 import type { ArrivalContextData, ParkingSession, SignatureBundle, SignedAddendum } from '../types'
 import type { RecordTimesContext } from './record-times'
 import { DEV_KEY_ALIAS } from './evidence-chain'
-import { downloadPdf, isWinAnsiText, sessionRows } from './pdf'
+import { downloadPdf, sessionRows } from './pdf'
+import { isWinAnsiText } from './pdf-text'
 
 const TZ = 'Australia/Melbourne'
 const CTX: RecordTimesContext = { now: Date.parse('2026-11-03T00:00:00.000Z'), endedHere: false, arrivalRejection: null }

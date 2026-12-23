@@ -173,6 +173,11 @@ describe('Focus when a photo is taken', () => {
     ['scanner.noSignFromLibrary', 1, 'scanner.noSignAmbientAlt'],
   ]
   const photo = (altKey: string) => screen.queryByRole('img', { name: i18n.t(altKey) })
+  /** Waits for the photo, then for React to decide where focus goes, which it does a moment later. */
+  async function photoShown(altKey: string) {
+    await waitFor(() => expect(photo(altKey)).toBeTruthy())
+    await settle()
+  }
 
   /** A tap on the button, then the camera or the library hands its photo over. */
   async function take(key: string, input: number) {
@@ -185,7 +190,7 @@ describe('Focus when a photo is taken', () => {
 
   it.each([...SIGN, ...SURROUNDINGS])('%s: focus goes to the photo, which only a tabindex lets a browser focus', async (key, input, altKey) => {
     const focus = await take(key, input)
-    await waitFor(() => expect(photo(altKey)).toBeTruthy())
+    await photoShown(altKey)
     expectMovedTo(photo(altKey), focus)
     expect(photo(altKey)!.getAttribute('tabindex')).toBe('-1')
   })
@@ -194,7 +199,7 @@ describe('Focus when a photo is taken', () => {
     await take(key, input)
     const [screenBack] = screen.getAllByRole('button', { name: new RegExp(i18n.t('common.back')) })
     screenBack.focus()
-    await waitFor(() => expect(photo(altKey)).toBeTruthy())
+    await photoShown(altKey)
     expect(document.activeElement).toBe(screenBack)
   })
 

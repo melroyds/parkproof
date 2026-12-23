@@ -302,7 +302,7 @@ describe('padding and negative margins on the text-only controls', () => {
     expect(classesOf(link).filter((c) => /^-?[pm][by]-/.test(c))).toEqual([])
   })
 
-  it("the note heading's Add note and Edit: widened to the left, 4 px to the right, clear of the card's cut corner", () => {
+  it("the note heading's Add note and Edit: widened to the left, 4 px to the right, clear of the card's cut corner", async () => {
     // The heading's button, not the one in the empty note's sentence.
     const headingButton = (name: string) =>
       within(document.getElementById('session-note-label')!.parentElement!).getByRole('button', { name })
@@ -314,6 +314,8 @@ describe('padding and negative margins on the text-only controls', () => {
     const want = [...TEXT_BOX, 'pl-5', '-ml-5', 'pr-1', '-mr-1']
     expect(missing(headingButton(i18n.t('session.addNote')), want)).toEqual([])
     cleanup()
+    // Two screens in a row: the wait keeps the PDF mock for the second (settle-imports.ts).
+    await vi.dynamicImportSettled()
     render(
       withAuth(
         <SessionDetail

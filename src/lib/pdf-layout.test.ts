@@ -51,26 +51,11 @@ import i18n from './i18n'
 import type { ParkingSession, SignatureBundle } from '../types'
 import { base64Utf8, downloadPdf } from './pdf'
 import { prefetchPdfFont } from './pdf-fonts'
-
-async function readFont(name: string): Promise<Uint8Array> {
-  // node:fs through a dynamic import, so the browser tsconfig needs no Node types.
-  // happy-dom gives import.meta.url an http URL, so resolve from the project root vitest runs in.
-  const fs = (await import('node:fs' as string)) as { readFileSync: (p: string) => Uint8Array }
-  const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd()
-  return fs.readFileSync(`${cwd}/public/fonts/${name}`)
-}
+import { stubPdfDownloads } from './test-support/pdf-text'
 
 /** Load a locale's self-hosted PDF font the way the app does, from public/fonts. */
-async function loadFont(locale: string, file: string): Promise<void> {
-  const bytes = await readFont(file)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-    })),
-  )
+async function loadFont(locale: string): Promise<void> {
+  await stubPdfDownloads()
   await prefetchPdfFont(locale)
   vi.unstubAllGlobals()
 }
@@ -105,8 +90,8 @@ const texts = () => calls.filter((c): c is TextCall => c.kind === 'text')
 const rects = () => calls.filter((c): c is RectCall => c.kind === 'rect')
 
 beforeAll(async () => {
-  await loadFont('vi', 'NotoSans.ttf')
-  await loadFont('zh-CN', 'NotoSansSC.ttf')
+  await loadFont('vi')
+  await loadFont('zh-CN')
 })
 afterEach(async () => {
   calls.length = 0

@@ -14,6 +14,10 @@
 // LOCALE_OVERWRITES shows how) or the fonts are re-subset from the full
 // Noto files (scripts/_subset_pdf_fonts.py).
 //
+// What a driver types is another matter: it can be anything, and
+// pdf-text.ts draws it in whichever font has it. So the alphabets below are
+// checked whole, and so are the pieces the Chinese and Korean fonts come in.
+//
 // Having every character isn't enough for Hindi and Punjabi: their letters
 // also join into shapes that have no character of their own, and those must
 // be in the font as well. pdf-shaping.test.ts checks the spelling itself.
@@ -30,8 +34,9 @@ import vi from '../locales/vi.json'
 import el from '../locales/el.json'
 import hi from '../locales/hi.json'
 import pa from '../locales/pa.json'
+import { isSymbolText } from './pdf-text'
 import { formatInZone } from './time-format'
-import { harfbuzzShaper } from './test-support/pdf-text'
+import { fontPieces, harfbuzzShaper } from './test-support/pdf-text'
 
 /** locale -> key path -> the characters allowed to be missing in that one string. */
 const KNOWN_GAPS: Record<string, Record<string, string>> = {}
@@ -168,9 +173,23 @@ describe('PDF strings are covered by the PDF fonts', () => {
     })
   }
 
-  // Drivers type notes, names and addresses in these two, so the fonts keep
-  // the whole alphabet (WHOLE_SCRIPT in scripts/_subset_pdf_fonts.py), not
-  // only the letters the PDF strings use.
+  // Drivers type notes, names and addresses, so these fonts keep the whole
+  // alphabet (WHOLE_SCRIPT in scripts/_subset_pdf_fonts.py), not only the
+  // letters the PDF strings use.
+  it.each([
+    ['Vietnamese', 'aăâeêioôơuưyđ', ['', '\u0300', '\u0301', '\u0303', '\u0309', '\u0323']],
+    ['Greek', 'αβγδεζηθικλμνξοπρσςτυφχψω', ['']],
+    ['Greek vowels', 'αεηιουω', ['\u0301']],
+    ['Greek ι and υ', 'ιυ', ['\u0308']],
+    ['Cyrillic', 'абвгдежзийклмнопрстуфхцчшщъыьэюяёђѓєѕіїјљњћќѝўџґ', ['']],
+    ['Polish, Turkish, Czech and the rest of Europe', 'ąćęłńśźżğışčďěňřšťůžőűāēģīķļņūșțĳŋœßøæåþð', ['']],
+  ])('%s: every letter a driver can type, small and capital, is in NotoSans.ttf', async (_language, letters, accents) => {
+    const points = cmapCodePoints(await readFont('NotoSans.ttf'))
+    const typed = Array.from(letters).flatMap((letter) => accents.map((accent) => (letter + accent).normalize('NFC')))
+    const all = [...typed, ...typed.map((ch) => ch.toUpperCase())]
+    expect(all.filter((ch) => Array.from(ch).some((part) => !points.has(part.codePointAt(0)!)))).toEqual([])
+  })
+
   for (const [locale, font, block] of [
     ['hi', 'NotoSansDevanagari.ttf', 0x0900],
     ['pa', 'NotoSansGurmukhi.ttf', 0x0a00],
@@ -184,6 +203,46 @@ describe('PDF strings are covered by the PDF fonts', () => {
     })
   }
 
+  // The fonts above for Chinese and Korean have our own words only. The rest
+  // of each font is in small files, and a PDF downloads the ones pieces.txt
+  // says it needs (loadPieces in pdf-fonts.ts).
+  describe.each(['NotoSansSC', 'NotoSansKR'])('%s in pieces', (family) => {
+    it('each file has a space and what its line in pieces.txt says, and no character is in two', async () => {
+      const lines = await fontPieces(family)
+      expect(lines.length).toBeGreaterThan(100)
+      const wrong: string[] = []
+      for (const [i, line] of lines.entries()) {
+        const points = cmapCodePoints(await readFont(`${family}/${i + 1}.ttf`))
+        const says = new Set([' ', ...line].map((ch) => ch.codePointAt(0)!))
+        if (line.length === 0 || points.size !== says.size || [...says].some((point) => !points.has(point))) wrong.push(`${i + 1}.ttf`)
+      }
+      expect(wrong).toEqual([])
+      const fs = (await import('node:fs' as string)) as { readdirSync: (p: URL) => string[] }
+      const files = fs.readdirSync(new URL(`../../public/fonts/${family}/`, import.meta.url))
+      expect(files.toSorted()).toEqual([...lines.map((_, i) => `${i + 1}.ttf`), 'pieces.txt'].toSorted())
+    })
+
+    it("they have our own words' characters too, for a PDF in another language", async () => {
+      const latin = cmapCodePoints(await readFont('NotoSans.ttf'))
+      const pieces = new Set([...(await fontPieces('NotoSansSC')), ...(await fontPieces(family))].flat())
+      const own = Array.from(cmapCodePoints(await readFont(`${family}.ttf`)), (point) => String.fromCodePoint(point))
+      expect(own.filter((ch) => !pieces.has(ch) && !latin.has(ch.codePointAt(0)!) && !isSymbolText(ch))).toEqual([])
+    })
+  })
+
+  it.each([
+    ['NotoSansSC', 'Chinese character, old or new', 0x4e00, 0x9fef],
+    ['NotoSansSC', 'Japanese kana', 0x3041, 0x30ff],
+    ['NotoSansSC', 'full-width letter and mark', 0xff01, 0xff5e],
+    ['NotoSansSC', 'number in a circle', 0x2460, 0x2473],
+    ['NotoSansKR', 'Korean syllable', 0xac00, 0xd7a3],
+    ['NotoSansKR', 'Korean letter on its own', 0x3131, 0x3163],
+  ])('%s has every %s', async (family, _what, first, last) => {
+    const has = new Set((await fontPieces(family)).flat())
+    const all = Array.from({ length: last - first + 1 }, (_, i) => String.fromCodePoint(first + i)).filter((ch) => /\p{Assigned}/u.test(ch))
+    expect(all.filter((ch) => !has.has(ch) && ch.normalize('NFC') === ch)).toEqual([])
+  })
+
   // A pair with no joined shape in the font is drawn with the joining sign
   // showing. In both fonts these pairs join whatever the letter is.
   for (const [locale, font, script, sign, first, last, pairs] of [
@@ -191,7 +250,7 @@ describe('PDF strings are covered by the PDF fonts', () => {
     ['pa', 'NotoSansGurmukhi.ttf', 'Guru', '\u0a4d', 'ਕ', 'ਹ', (letter: string) => [`${letter}੍ਰ`, `${letter}੍ਹ`]],
   ] as const) {
     it(`${locale}: the joined shapes of its letters are in ${font}`, async () => {
-      const shape = await harfbuzzShaper(font, script, locale)
+      const shape = await harfbuzzShaper(font.replace('.ttf', ''), script, locale)
       const signGlyph = shape(`\u25cc${sign}`).at(-1)!.id
       const codes = Array.from({ length: last.charCodeAt(0) - first.charCodeAt(0) + 1 }, (_, i) => first.charCodeAt(0) + i)
       const letters = codes.map((code) => String.fromCharCode(code)).filter((ch) => /\p{Assigned}/u.test(ch))

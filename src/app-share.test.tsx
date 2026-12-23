@@ -46,6 +46,9 @@ vi.mock('./lib/notifications', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./lib/notifications')>()),
   cancelInTabReminders: mocks.cancelInTabReminders,
 }))
+// The record screen warms the PDF chunk on mount; keep jsPDF out of the test.
+vi.mock('./lib/pdf', () => ({ materializeRemotePhotos: async (s: ParkingSession) => s, downloadPdf: () => {} }))
+vi.mock('./lib/pdf-fonts', () => ({ prefetchPdfFont: async () => {} }))
 vi.mock('./components/LandingFeatures', () => ({ default: () => <p>Fake landing</p> }))
 // The receive view itself is covered in components/share.test.tsx.
 vi.mock('./components/SharedLinkView', () => ({

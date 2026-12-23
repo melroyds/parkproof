@@ -131,11 +131,11 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
     setPdfBusy(true)
     try {
       const pdfMod = await import('../lib/pdf')
-      // Prefetch the locale's Noto Sans font so non-Latin scripts render
-      // properly in the appeal letter body + evidence summary. Idempotent
-      // and cached; second call within the same session is a no-op.
+      // Prefetch the locale's Noto Sans font, and any the edited letter and
+      // the record's own text need, so every script prints in the letter and
+      // the evidence summary. Idempotent and cached.
       const { prefetchPdfFont } = await import('../lib/pdf-fonts')
-      await prefetchPdfFont(i18n.language)
+      await prefetchPdfFont(i18n.language, session, stage.draft, editedLetter)
       // Cross-device: cloud-synced photos arrive as HTTPS presigned URLs.
       // jsPDF's addImage only works with data URLs — materialize first
       // (only the photos the appeal PDF draws).
