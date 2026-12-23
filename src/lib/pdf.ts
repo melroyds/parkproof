@@ -5,6 +5,7 @@ import type { AppealDraft, ComplianceType, ParkingSession, PhotoRole, SignStatus
 import { ACCURACY_USABLE_M, formatAccuracy } from './accuracy'
 import { sessionTimezone } from './timezone'
 import { registerPdfFonts } from './pdf-fonts'
+import { isWinAnsiText } from './pdf-text'
 import { ACTIVE_AFTER_EXPIRY_MS, loadSessions } from './storage'
 import { DEV_KEY_ALIAS } from './evidence-chain'
 import { mergeEvidence } from './evidence-merge'
@@ -832,26 +833,6 @@ export function drawWrapped(
 }
 
 /**
- * jsPDF's built-in fonts (courier, helvetica) draw WinAnsi (cp1252) characters only.
- * The printable cp1252 characters in 0x80 to 0x9F, as code points (the
- * table includes U+2014, which the copy lint bans from string literals).
- */
-const WIN_ANSI_EXTRA = new Set([
-  0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x017d, 0x2018,
-  0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x017e, 0x0178,
-])
-
-/** Can courier draw every character of `text`? (Printable ASCII, Latin-1 and the cp1252 extras.) */
-export function isWinAnsiText(text: string): boolean {
-  for (const ch of text) {
-    const cp = ch.codePointAt(0)!
-    if ((cp >= 0x20 && cp <= 0x7e) || (cp >= 0xa0 && cp <= 0xff) || WIN_ANSI_EXTRA.has(cp)) continue
-    return false
-  }
-  return true
-}
-
-/**
  * Monospace lines (base64 blocks, shell commands), wrapped to the page.
  * `font` replaces courier for text courier can't draw (a readable payload
  * with a non-Latin address, say); base64 and commands always use courier.
@@ -1442,11 +1423,11 @@ export function downloadPdf(
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   // Register the locale's Noto Sans font (if needed) and get back the
   // family name to thread through all setFont() calls. For en/it/id this
-  // returns 'helvetica' — same as before. For zh-CN / ko / vi / el / hi /
-  // pa it returns the registered Noto family, enabling glyph rendering.
-  // Caller MUST have prefetched the font (see prefetchPdfFont in
-  // pdf-fonts.ts); otherwise this returns 'helvetica' with a console
-  // warning and the PDF renders with missing glyphs.
+  // returns 'helvetica'. For zh-CN / ko / vi / el / hi / pa it returns the
+  // registered Noto family. Either way, text in another script is drawn in
+  // that script's font. Caller MUST have prefetched the fonts for this
+  // record (see prefetchPdfFont in pdf-fonts.ts); what a missing font would
+  // have drawn prints as boxes.
   const activeFont = registerPdfFonts(doc, locale)
   const timezone = timezoneFor(session)
   let y = MARGIN

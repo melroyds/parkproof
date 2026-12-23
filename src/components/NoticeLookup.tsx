@@ -226,23 +226,29 @@ function NoticeReview({ snapshot, onChange, onRetake, onBack, onDraftAppeal }: R
   // reader users land on what just opened rather than on the page.
   const [focusMatchId, setFocusMatchId] = useState<string | null>(null)
 
-  // Pre-load the PDF chunk and the locale's font, as the record screen
-  // does, so "Export evidence PDF" stays inside the tap's gesture window
-  // (iOS Safari can block a download that follows a slow await).
+  // Pre-load the PDF chunk and the fonts these records need, as the record
+  // screen does, so "Export evidence PDF" stays inside the tap's gesture
+  // window (iOS Safari can block a download that follows a slow await).
   const pdfModuleRef = useRef<typeof import('../lib/pdf') | null>(null)
   useEffect(() => {
     let cancelled = false
-    void Promise.all([
-      loadPdfModule().then((mod) => {
+    loadPdfModule()
+      .then((mod) => {
         if (!cancelled) pdfModuleRef.current = mod
-      }),
-      import('../lib/pdf-fonts').then((mod) => mod.prefetchPdfFont(i18n.language)),
-    ]).catch((err) => console.warn('[pdf] prefetch failed:', err))
+      })
+      .catch((err) => console.warn('[pdf] prefetch failed:', err))
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  useEffect(() => {
+    const matched = records.filter((r) => matches.some((m) => m.session_id === r.id))
+    import('../lib/pdf-fonts')
+      .then((mod) => mod.prefetchPdfFont(i18n.language, matched))
+      .catch((err) => console.warn('[pdf] prefetch failed:', err))
+    // The language is read once, as on the record screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [records, matches])
   const [pdfBusyId, setPdfBusyId] = useState<string | null>(null)
   const [pdfFailed, setPdfFailed] = useState(false)
   const exportPdf = async (session: ParkingSession) => {
@@ -251,7 +257,7 @@ function NoticeReview({ snapshot, onChange, onRetake, onBack, onDraftAppeal }: R
     try {
       const mod = pdfModuleRef.current ?? (await loadPdfModule())
       const { prefetchPdfFont } = await import('../lib/pdf-fonts')
-      await prefetchPdfFont(i18n.language)
+      await prefetchPdfFont(i18n.language, session)
       const forPdf = await mod.materializeRemotePhotos(session)
       mod.downloadPdf(forPdf, t, i18n.language)
     } catch (err) {

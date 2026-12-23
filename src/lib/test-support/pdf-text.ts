@@ -62,8 +62,17 @@ export function drawnText(doc: jsPDF): DrawnText[] {
     const show = (operand: string) => {
       const piece = marked ?? open()
       const data = font!.metadata as FontData
-      if (operand.startsWith('(')) piece.text += operand.slice(1, -1).replace(/\\(.)/g, '$1')
-      for (const [, codes, move] of operand.startsWith('(') ? [] : operand.matchAll(/<([0-9a-f]*)>|([-\d.]+)/gi)) {
+      const embedded = font!.encoding === 'Identity-H'
+      if (!embedded) {
+        // A built-in font: one byte a character, written as text or as hex.
+        const bytes = operand.startsWith('(')
+          ? Array.from(operand.slice(1, -1).replace(/\\(.)/g, '$1'), (ch) => ch.charCodeAt(0))
+          : (operand.match(/[0-9a-f]{2}/gi) ?? []).map((byte) => parseInt(byte, 16))
+        const text = new TextDecoder('windows-1252').decode(Uint8Array.from(bytes))
+        piece.text += text
+        x += doc.getStringUnitWidth(text, { font, doKerning: false }) * size
+      }
+      for (const [, codes, move] of embedded ? operand.matchAll(/<([0-9a-f]*)>|([-\d.]+)/gi) : []) {
         if (move) x -= (Number(move) * size) / 1000
         for (const code of codes?.match(/.{4}/g) ?? []) {
           const id = parseInt(code, 16)
@@ -96,6 +105,41 @@ export function drawnText(doc: jsPDF): DrawnText[] {
   return out
 }
 
+/** The scripts whose letters join, by the font that draws them, with a language for HarfBuzz. */
+const JOINED: Record<string, [script: string, language: string]> = {
+  NotoSansDevanagari: ['Deva', 'hi'],
+  NotoSansGurmukhi: ['Guru', 'pa'],
+}
+export const HINDI_OR_PUNJABI = /[\u0900-\u097F\u0A00-\u0A7F]/
+
+/** pdf-text.ts's own font: symbols, and the box for what no font has. */
+export const SYMBOLS = 'ParkProofSymbols'
+export const isBox = (piece: DrawnText) => piece.font === SYMBOLS && piece.glyphs[0].reads === '□'
+
+/**
+ * The text of the pieces that aren't drawn with the glyphs HarfBuzz's own
+ * JavaScript wrapper gives for it. Hindi and Punjabi words must have them in
+ * HarfBuzz's places too. (The app doesn't use the wrapper.) Boxes don't count.
+ */
+export async function wronglyDrawn(pieces: DrawnText[]): Promise<string[]> {
+  const wrong: string[] = []
+  const round = (glyphs: Array<{ id: number; x: number; y: number }>) => glyphs.map((g) => `${g.id} at ${Math.round(g.x)},${Math.round(g.y)}`)
+  const embedded = pieces.filter((piece) => (piece.font.startsWith('Noto') || piece.font === SYMBOLS) && !isBox(piece))
+  for (const family of new Set(embedded.map((piece) => piece.font))) {
+    const shape = await harfbuzzShaper(family, ...(JOINED[family] ?? ['Zyyy', 'en']))
+    for (const { text, glyphs } of embedded.filter((piece) => piece.font === family)) {
+      if (HINDI_OR_PUNJABI.test(text)) {
+        // The blanks after a word print nothing.
+        const want = round(shape(text.trimEnd()))
+        const drawn = round(glyphs)
+        const extra = glyphs.slice(want.length).filter((g) => !' \u00a0'.includes(g.reads))
+        if (drawn.slice(0, want.length).join() !== want.join() || extra.length) wrong.push(text)
+      } else if (glyphs.map((g) => g.id).join() !== Array.from(text, (ch) => shape(ch)[0].id).join()) wrong.push(text)
+    }
+  }
+  return wrong
+}
+
 /** The TrueType font a finished PDF holds under one of its names for a font. */
 export function embeddedFont(file: string, fontId: string): Uint8Array<ArrayBuffer> {
   // The font, its descendant, that one's descriptor, and the font file.
@@ -121,16 +165,16 @@ export function outlinedGlyphs(font: Uint8Array): Set<number> {
   return new Set(ids.filter((id) => offset(id + 1) > offset(id)))
 }
 
-/** A file in public/fonts. */
-export async function readPdfFont(name: string): Promise<Uint8Array<ArrayBuffer>> {
+/** The font file behind a family: one in public/fonts, or the symbols the app carries. */
+export async function readPdfFont(family: string): Promise<Uint8Array<ArrayBuffer>> {
   const fs = (await import('node:fs' as string)) as { readFileSync: (path: string) => Uint8Array<ArrayBuffer> }
-  return fs.readFileSync(`${nodeProcess.cwd()}/public/fonts/${name}`)
+  return fs.readFileSync(`${nodeProcess.cwd()}/${family === SYMBOLS ? 'src/lib/pdf-symbols' : `public/fonts/${family}`}.ttf`)
 }
 
 /** A word's glyphs as HarfBuzz's own JavaScript wrapper gives them, placed the way drawnText places them. */
-export async function harfbuzzShaper(fontFile: string, script: string, language: string) {
+export async function harfbuzzShaper(family: string, script: string, language: string) {
   const hb = await import('harfbuzzjs')
-  const font = new hb.Font(new hb.Face(new hb.Blob(await readPdfFont(fontFile)), 0))
+  const font = new hb.Font(new hb.Face(new hb.Blob(await readPdfFont(family)), 0))
   return (word: string): Array<{ id: number; x: number; y: number }> => {
     const buffer = new hb.Buffer()
     buffer.addText(word)

@@ -18,15 +18,19 @@ How it works:
      + Latin-1 baseline + common punctuation/digits
   4. Run pyftsubset to produce a TTF with only those glyphs
 
-Hindi and Punjabi are different (WHOLE_SCRIPT):
-  Their letters join into shapes that have no character of their own, and
-  drivers type notes, names and addresses in them. So those two fonts keep
-  the whole alphabet, and pyftsubset follows the font's joining rules to
-  keep every joined shape as well. They are also pinned to the one weight
-  the PDFs draw, which makes them about a third of the size.
+Whole alphabets (WHOLE_SCRIPT):
+  Drivers type names, notes and letters, so a font can be asked for any
+  letter of its alphabet, not only the ones our strings use. Every font but
+  the Chinese and Korean ones keeps the lot. Hindi and Punjabi letters also
+  join into shapes that have no character of their own, and pyftsubset
+  follows the font's joining rules to keep those as well. These fonts are
+  pinned to the one weight the PDFs draw, which more than makes up for the
+  extra letters.
 
 Output:
-  Writes the subsetted TTFs to public/fonts/.
+  Writes the subsetted TTFs to public/fonts/, and src/lib/pdf-symbols.ttf:
+  arrows and other symbols from a phone's keyboard, and the box the PDFs
+  print for a letter no font has. That one is built into the app.
 
 Source fonts:
   When a full-size font exists in fonts-src/ (gitignored), the subset is
@@ -53,6 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCALES_DIR = ROOT / "src" / "locales"
 FONTS_DIR = ROOT / "public" / "fonts"
 SOURCE_DIR = ROOT / "fonts-src"
+SYMBOL_FONT = ROOT / "src" / "lib" / "pdf-symbols.ttf"
 
 # Full-size originals (Google Fonts, SIL Open Font License). Variable
 # fonts, the same families the committed subsets were first cut from.
@@ -75,14 +80,36 @@ FONT_LOCALES = {
 }
 
 # Fonts that keep a whole alphabet, whatever the locale strings use, because
-# src/lib/pdf-shaping.ts joins their letters and drivers can type any of them.
-# U+0964 and U+0965 end a sentence in both scripts, U+200C and U+200D steer
-# how letters join (the font's own rules look for U+200D), U+20B9 is the
-# rupee sign, and U+25CC is the circle under a stray vowel sign.
+# drivers can type any of it.
+#
+# NotoSans.ttf: every Latin, Greek and Cyrillic letter, with the accents,
+# punctuation, currency signs and fractions typed beside them. Vietnamese and
+# Greek PDFs print in it, and so does a name in any of these alphabets in the
+# other languages' PDFs (src/lib/pdf-text.ts). The characters that show
+# nothing (U+034F, the zero-width spaces, the direction marks) stay out,
+# because jsPDF would draw them.
+#
+# The other two: src/lib/pdf-shaping.ts joins their letters. U+0964 and U+0965
+# end a sentence in both scripts, U+200C and U+200D steer how letters join
+# (the font's own rules look for U+200D), U+20B9 is the rupee sign, and U+25CC
+# is the circle under a stray vowel sign.
 WHOLE_SCRIPT = {
+    "NotoSans.ttf": [
+        *range(0x0100, 0x034F), *range(0x0350, 0x0530), *range(0x1E00, 0x2000),
+        *range(0x2010, 0x2028), *range(0x2030, 0x205F), *range(0x2070, 0x2190), 0x2212,
+        *range(0xFB00, 0xFB07),
+    ],
     "NotoSansDevanagari.ttf": [*range(0x0900, 0x0980), 0x200C, 0x200D, 0x20B9, 0x25CC],
     "NotoSansGurmukhi.ttf": [0x0964, 0x0965, *range(0x0A00, 0x0A80), 0x200C, 0x200D, 0x20B9, 0x25CC],
 }
+
+# Fonts whose letters src/lib/pdf-shaping.ts joins, by the rules in their
+# layout tables. jsPDF never reads those tables.
+JOINED = {"NotoSansDevanagari.ttf", "NotoSansGurmukhi.ttf"}
+
+# What SYMBOL_FONT has: symbols phone keyboards offer and parking signs show,
+# which neither Helvetica nor NotoSans.ttf can draw. And a space to follow them.
+SYMBOLS = " ←↑→↓↔↕↖↗↘↙√∆∞≈≠≤≥※■▪▲▼◆◇○●★☆✓"
 
 # Baseline glyphs every font should keep, regardless of locale content.
 # ASCII covers numbers / English punctuation / the verbatim ASCII parts of
@@ -134,8 +161,12 @@ def fetch_full_fonts() -> None:
         urllib.request.urlretrieve(url, dest)
 
 
-def pin_weight(source: Path, dest: Path) -> None:
-    """Save `source` at its default weight and width, the only one jsPDF draws."""
+def pin_weight(source: Path, dest: Path, mark_overlaps: bool) -> None:
+    """Save `source` at its default weight and width, the only one jsPDF draws.
+
+    `mark_overlaps` flags outlines that may cross themselves, which makes some
+    readers smooth their edges a little differently.
+    """
     from fontTools.ttLib import TTFont
     from fontTools.varLib import instancer
 
@@ -143,16 +174,21 @@ def pin_weight(source: Path, dest: Path) -> None:
     font = TTFont(source, recalcTimestamp=False)
     if "fvar" in font:
         axes = {axis.axisTag: axis.defaultValue for axis in font["fvar"].axes}
-        instancer.instantiateVariableFont(font, axes, inplace=True)
+        overlap = instancer.OverlapMode.KEEP_AND_SET_FLAGS if mark_overlaps else instancer.OverlapMode.KEEP_AND_DONT_SET_FLAGS
+        instancer.instantiateVariableFont(font, axes, inplace=True, overlap=overlap)
     font.save(dest)
 
 
-def subset_font(source: Path, font_path: Path, chars: set[str], pinned: bool = False) -> tuple[int, int]:
+def subset_font(source: Path, font_path: Path, chars: set[str]) -> tuple[int, int]:
     """Subset `source` into `font_path`. Returns (source_size, new_size)."""
+    pinned = font_path.name in WHOLE_SCRIPT
+    joined = font_path.name in JOINED
     orig_size = source.stat().st_size
     pinned_path = font_path.with_suffix(".pinned.ttf")
     if pinned:
-        pin_weight(source, pinned_path)
+        # NotoSans.ttf goes without the flags: Vietnamese and Greek pages then
+        # look exactly as they did when the PDFs drew the variable font.
+        pin_weight(source, pinned_path, mark_overlaps=joined)
     # pyftsubset takes a `--unicodes` arg as comma-separated hex codes.
     unicodes = ",".join(f"{ord(c):04X}" for c in sorted(chars))
     out_path = font_path.with_suffix(".subset.ttf")
@@ -172,7 +208,7 @@ def subset_font(source: Path, font_path: Path, chars: set[str], pinned: bool = F
         "--name-languages=*",
         "--retain-gids",
         "--no-recalc-bounds",
-        "--drop-tables+=DSIG",
+        "--drop-tables+=DSIG" + (",GSUB,GPOS,GDEF" if pinned and not joined else ""),
     ]
     print(f"  → subsetting {font_path.name} from {source.parent.name}/ ({len(chars)} glyphs)...")
     try:
@@ -182,6 +218,51 @@ def subset_font(source: Path, font_path: Path, chars: set[str], pinned: bool = F
     out_path.replace(font_path)
     new_size = font_path.stat().st_size
     return orig_size, new_size
+
+
+def make_symbol_font(source: Path, path: Path) -> None:
+    """Write a font with SYMBOLS, copied from `source` at regular weight, and an empty box (U+25A1)."""
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    from fontTools.ttLib import TTFont
+
+    original = TTFont(source)
+    names = original.getBestCmap()
+    outlines = original.getGlyphSet(location={"wght": 400})
+    glyphs = {".notdef": TTGlyphPen(None).glyph()}
+    widths = {".notdef": 700}
+    for symbol in SYMBOLS:
+        outline = outlines[names[ord(symbol)]]
+        pen = TTGlyphPen(None)
+        outline.draw(pen)
+        glyphs[f"uni{ord(symbol):04X}"] = pen.glyph()
+        widths[f"uni{ord(symbol):04X}"] = round(outline.width)
+
+    # The box is as tall as a capital letter. Its inside runs the other way round, which cuts it out.
+    pen = TTGlyphPen(None)
+    for corners in [(70, 0), (70, 700), (630, 700), (630, 0)], [(130, 60), (570, 60), (570, 640), (130, 640)]:
+        pen.moveTo(corners[0])
+        for corner in corners[1:]:
+            pen.lineTo(corner)
+        pen.closePath()
+    glyphs["uni25A1"] = pen.glyph()
+    widths["uni25A1"] = 700
+
+    font = FontBuilder(original["head"].unitsPerEm, isTTF=True)
+    font.setupGlyphOrder(list(glyphs))
+    font.setupCharacterMap({int(name[3:], 16): name for name in glyphs if name != ".notdef"})
+    font.setupGlyf(glyphs)
+    font.setupHorizontalMetrics({name: (widths[name], getattr(glyph, "xMin", 0)) for name, glyph in glyphs.items()})
+    font.setupHorizontalHeader(ascent=880, descent=-120)
+    # The font licence travels with the outlines.
+    licence = {key: original["name"].getDebugName(id) for key, id in [("copyright", 0), ("licenseDescription", 13), ("licenseInfoURL", 14)]}
+    font.setupNameTable({**licence, "familyName": "ParkProof Symbols", "styleName": "Regular", "psName": "ParkProofSymbols"})
+    font.setupOS2(sTypoAscender=880, sTypoDescender=-120, sCapHeight=700, sxHeight=500)
+    font.setupPost(keepGlyphNames=False)
+    # No dates in it: every run gives the same file.
+    font.font["head"].created = font.font["head"].modified = 0
+    font.font.recalcTimestamp = False
+    font.save(path)
 
 
 def main() -> None:
@@ -227,9 +308,8 @@ def main() -> None:
         for loc in locales:
             if loc in locale_chars:
                 union_chars |= locale_chars[loc]
-        whole_script = WHOLE_SCRIPT.get(font_name, [])
-        union_chars.update(chr(c) for c in whole_script)
-        orig, new = subset_font(source, font_path, union_chars, pinned=bool(whole_script))
+        union_chars.update(chr(c) for c in WHOLE_SCRIPT.get(font_name, []))
+        orig, new = subset_font(source, font_path, union_chars)
         total_before += orig
         total_after += new
         pct = (1 - new / orig) * 100 if orig else 0
@@ -237,6 +317,14 @@ def main() -> None:
             f"  ✓ {font_name}: {orig/1024:.0f} KB → {new/1024:.0f} KB "
             f"({pct:.1f}% reduction)"
         )
+
+    if only is None or SYMBOL_FONT.name in only:
+        source = SOURCE_DIR / "NotoSansSC.ttf"
+        if source.is_file():
+            make_symbol_font(source, SYMBOL_FONT)
+            print(f"  ✓ {SYMBOL_FONT.name}: {SYMBOL_FONT.stat().st_size} bytes")
+        else:
+            print(f"  ! {SYMBOL_FONT.name}: no full NotoSansSC.ttf in fonts-src/, left as it is")
 
     print()
     saved_mb = (total_before - total_after) / 1024 / 1024

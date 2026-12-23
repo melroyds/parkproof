@@ -48,11 +48,6 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         import('../lib/pdf'),
         import('../lib/pdf-fonts'),
       ])
-      // Prefetch the locale's Noto Sans font before rendering — without
-      // this, non-Latin scripts (Chinese / Korean / Devanagari / Gurmukhi
-      // / Greek / Vietnamese diacritics) render as missing-glyph boxes
-      // across every session detail block in the multi-page export.
-      await fontsModule.prefetchPdfFont(i18n.language)
       // The cloud /me/export response shape matches downloadFullExportPdf's
       // FullExportPayload exactly. Renders a multi-page PDF: cover with
       // summary table, then one detail block per session with photos.
@@ -69,9 +64,12 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
       // This device's copy of each record is merged in first: the export
       // strips chain keys and holds only uploaded parts, so a departure
       // still being signed here would otherwise print as "Not signed".
-      const sessionsForPdf = await pdfModule.materializeRemotePhotosBatch(
-        pdfModule.withLocalEvidence(payload.sessions),
-      )
+      const sessions = pdfModule.withLocalEvidence(payload.sessions)
+      // Prefetch the locale's Noto Sans font, and any the records' own text
+      // needs, before rendering. Without this, other scripts print as boxes
+      // across every session detail block in the multi-page export.
+      await fontsModule.prefetchPdfFont(i18n.language, payload, sessions)
+      const sessionsForPdf = await pdfModule.materializeRemotePhotosBatch(sessions)
       pdfModule.downloadFullExportPdf(
         { ...payload, sessions: sessionsForPdf },
         t,

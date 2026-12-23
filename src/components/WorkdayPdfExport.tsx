@@ -77,8 +77,8 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
   }
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: close })
 
-  // Load the PDF code and the locale's PDF font while the driver picks, so
-  // the Export tap can build the file without waiting for either.
+  // Load the PDF code and the fonts these stops need while the driver picks,
+  // so the Export tap can build the file without waiting for either.
   useEffect(() => {
     let cancelled = false
     loadPdfModule()
@@ -87,8 +87,8 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
       })
       .catch((err: unknown) => console.warn('[pdf] could not load the workday PDF code:', err))
     import('../lib/pdf-fonts')
-      .then((mod) => mod.prefetchPdfFont(i18n.language))
-      .catch((err: unknown) => console.warn('[pdf] could not load the PDF font:', err))
+      .then((mod) => mod.prefetchPdfFont(i18n.language, legs))
+      .catch((err: unknown) => console.warn('[pdf] could not load the PDF fonts:', err))
     return () => {
       cancelled = true
     }
@@ -112,7 +112,7 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
     try {
       const mod = moduleRef.current ?? (await loadPdfModule())
       const { prefetchPdfFont } = await import('../lib/pdf-fonts')
-      await prefetchPdfFont(i18n.language)
+      await prefetchPdfFont(i18n.language, legs, workday)
       // Cloud-synced photos arrive as URLs; jsPDF draws data URLs only.
       const forPdf = await mod.materializeRemotePhotosBatch(picked)
       saved = mod.downloadWorkdayPdf({ legs: forPdf, allLegs: legs, workday, t, locale: i18n.language })

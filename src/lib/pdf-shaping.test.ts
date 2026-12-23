@@ -32,18 +32,18 @@ vi.mock('jspdf', async (importOriginal) => {
 import { jsPDF } from 'jspdf'
 import hi from '../locales/hi.json'
 import pa from '../locales/pa.json'
-import type { ParkingSession, SignatureBundle } from '../types'
 import i18n from './i18n'
-import { base64Utf8, downloadAppealPdf, downloadFullExportPdf, downloadPdf } from './pdf'
-import { downloadWorkdayPdf } from './pdf-workday'
+import { base64Utf8 } from './pdf'
 import { prefetchPdfFont, registerPdfFonts } from './pdf-fonts'
+import { makePdf, PDF_KINDS, record } from './test-support/pdf-records'
 import {
   drawnText,
   embeddedFont,
-  harfbuzzShaper,
+  HINDI_OR_PUNJABI,
   outlinedGlyphs,
   readPdfFont,
   stubPdfDownloads,
+  wronglyDrawn,
   type DrawnText,
 } from './test-support/pdf-text'
 
@@ -51,8 +51,6 @@ const LOCALES = {
   hi: {
     strings: hi.pdf,
     family: 'NotoSansDevanagari',
-    file: 'NotoSansDevanagari.ttf',
-    script: 'Deva',
     // What a driver types: letters, digits and signs no PDF string has.
     name: 'कृष्णमूर्ति श्रीवास्तव',
     address: '12 किंग स्ट्रीट, मेलबर्न VIC 3000',
@@ -62,8 +60,6 @@ const LOCALES = {
   pa: {
     strings: pa.pdf,
     family: 'NotoSansGurmukhi',
-    file: 'NotoSansGurmukhi.ttf',
-    script: 'Guru',
     name: 'ਗੁਰਪ੍ਰੀਤ ਸਿੰਘ ਢਿੱਲੋਂ',
     address: '12 ਕਿੰਗ ਸਟ੍ਰੀਟ, ਮੈਲਬੌਰਨ VIC 3000',
     note: 'ਮੈਂ ਕਿਸੇ ਵੀ ਸਾਈਨ ਨੂੰ ਨਹੀਂ ਦੇਖ ਸਕਿਆ। ₹20 ਦਿੱਤੇ, ੧੦:੩੦ ਤੋਂ ੧੨:੪੫ ਤੱਕ। ਕੰਙਣ, ਵਞਣਾ, ੴ, ਪੜ੍ਹਿਆ, ਸ੍ਵੈ',
@@ -73,7 +69,6 @@ const LOCALES = {
 type Locale = keyof typeof LOCALES
 const both = Object.keys(LOCALES) as Locale[]
 
-const HINDI_OR_PUNJABI = /[\u0900-\u097F\u0A00-\u0A7F]/
 const BLANKS = [' ', '\u00a0']
 
 /** Every string a PDF can draw in the locale, on one line, and the driver's own text. */
@@ -96,16 +91,9 @@ async function page(locale: string): Promise<jsPDF> {
 const inked = (piece: DrawnText) => piece.glyphs.filter((g) => !BLANKS.includes(g.reads))
 
 /** Fails unless every Hindi or Punjabi word is drawn with HarfBuzz's glyphs, in HarfBuzz's places. */
-async function expectSpeltRight(pieces: DrawnText[], locale: Locale): Promise<void> {
-  const shape = await harfbuzzShaper(LOCALES[locale].file, LOCALES[locale].script, locale)
-  const words = pieces.filter((piece) => HINDI_OR_PUNJABI.test(piece.text))
-  const round = (glyphs: Array<{ id: number; x: number; y: number }>) => glyphs.map((g) => `${g.id} at ${Math.round(g.x)},${Math.round(g.y)}`)
-  const wrong = words.filter((piece) => {
-    const want = round(shape(piece.text.trimEnd()))
-    return round(piece.glyphs.slice(0, want.length)).join() !== want.join() || inked(piece).length > want.length
-  })
-  expect(wrong.map((piece) => piece.text)).toEqual([])
-  expect(words.length).toBeGreaterThan(0)
+async function expectSpeltRight(pieces: DrawnText[]): Promise<void> {
+  expect(await wronglyDrawn(pieces)).toEqual([])
+  expect(pieces.filter((piece) => HINDI_OR_PUNJABI.test(piece.text)).length).toBeGreaterThan(0)
 }
 
 // jsPDF swallows an error in a drawing hook, says so on the console, and draws the text its own way.
@@ -141,7 +129,7 @@ describe('every word, checked against HarfBuzz', () => {
   it.each(both)('%s: the PDF strings and what a driver types', async (locale) => {
     const doc = await page(locale)
     for (const text of texts(locale)) doc.text(text, 40, 40)
-    await expectSpeltRight(drawnText(doc), locale)
+    await expectSpeltRight(drawnText(doc))
   })
 
   it.each(both)('%s: search and copy find the text as it was typed', async (locale) => {
@@ -155,11 +143,6 @@ describe('every word, checked against HarfBuzz', () => {
     expect(found).toEqual(lines)
   })
 
-  it('an emoji the font has no glyph for leaves no mark, nor do the joining characters inside it', async () => {
-    const doc = await page('hi')
-    doc.text('परिवार 👨‍👩‍👧 साथ', 40, 40)
-    expect(drawnText(doc).map((piece) => inked(piece).length)).toEqual([6, 0, 3])
-  })
 })
 
 describe('widths and line breaks', () => {
@@ -256,10 +239,10 @@ describe('what stays as it was', () => {
     expect(fixed).toBe(plain)
   })
 
-  it('a character the font lacks no longer takes the rest of its line with it, and a tab is a space', async () => {
+  it('a tab is a space', async () => {
     const doc = await page('hi')
-    doc.text(['Paid for 1½ hours\tat the meter', 'मीटर पर\t1½ घंटे'], 40, 40)
-    expect(drawnText(doc).map((piece) => piece.text).join('')).toBe('Paid for 1 hours at the meterमीटर पर 1 घंटे')
+    doc.text(['Paid at\tthe meter', 'मीटर\tपर'], 40, 40)
+    expect(drawnText(doc).map((piece) => piece.text).join('')).toBe('Paid at the meterमीटर पर')
   })
 
   it('the other languages never download HarfBuzz', async () => {
@@ -267,7 +250,7 @@ describe('what stays as it was', () => {
     const fresh = await import('./pdf-fonts')
     for (const locale of ['en', 'it', 'id', 'zh-CN', 'ko', 'vi', 'el']) await fresh.prefetchPdfFont(locale)
     const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
-    expect(urls.map((url) => url.split('/').pop())).toEqual(['NotoSansSC.ttf', 'NotoSansKR.ttf', 'NotoSans.ttf', 'NotoSans.ttf'])
+    expect(urls.map((url) => url.split('/').pop())).toEqual(['NotoSansSC.ttf', 'NotoSansKR.ttf', 'NotoSans.ttf'])
   })
 })
 
@@ -294,96 +277,6 @@ describe('when HarfBuzz does not download', () => {
 })
 
 describe('whole PDFs', () => {
-  // A valid 1x1 JPEG.
-  const JPEG =
-    'data:image/jpeg;base64,AAAA'
-  const WORKDAY = 'aaaaaaaa-1111-4111-8111-111111111111'
-
-  function bundle(payload: Record<string, unknown>): SignatureBundle {
-    return {
-      schema: String(payload.schema),
-      signed_at: String(payload.signed_at),
-      algorithm: 'ECDSA_SHA_256',
-      key_alias: 'alias/parkproof-evidence-signing',
-      canonical_payload: JSON.stringify(payload),
-      signature_base64: `MEUCIQD${String(payload.kind ?? 'arrival')}==`,
-    }
-  }
-
-  /** A signed record with photos, a departure and the driver's own words, as one stop of a workday. */
-  function record(locale: Locale, stop: number): ParkingSession {
-    const { name, address, note } = LOCALES[locale]
-    const id = `rec-${stop}`
-    const location = { lat: -37.8136, lng: 144.9631, address, source: 'gps' as const, accuracy_meters: 450 }
-    const context = {
-      driver_name: name,
-      sign_status: 'readable',
-      sign_issues: [],
-      rule_flags: null,
-      gate_acks: null,
-      permit_commitment: null,
-      photos: [],
-      condition_note: note,
-      compliance_type: null,
-      jurisdiction: 'VIC',
-      workday: { workday_id: WORKDAY, leg_index: stop, stretch_deadline: null, previous_departure_payload_sha256: null },
-      boundary: null,
-    }
-    const departure = { ended_at: '2026-10-26T23:50:00.000Z', location, distance_from_arrival_m: 6, return_photos: [] }
-    const link = (seq: number, kind: 'arrival_context' | 'departure', data: Record<string, unknown>) => ({
-      id: `${id}-${kind}`,
-      seq,
-      kind,
-      captured_at: '2026-10-26T22:00:00.000Z',
-      data,
-      bundle: bundle({ schema: 'parkproof-addendum-v1', addendum_id: `${id}-${kind}`, kind, session_id: id, seq, signed_at: '2026-10-26T23:50:09.000Z', data }),
-    })
-    return {
-      id,
-      arrived_at: '2026-10-26T22:00:00.000Z',
-      location,
-      sign_photo: JPEG,
-      car_photo: JPEG,
-      rules: '2P 8am-6pm',
-      observations: [],
-      expires_at: '2026-10-27T00:00:00.000Z',
-      confidence: 'high',
-      note,
-      driver_name: name,
-      condition_note: note,
-      ended_at: departure.ended_at,
-      workday_id: WORKDAY,
-      leg_index: stop,
-      signature: bundle({ schema: 'parkproof-evidence-v1', session_id: id, address, signed_at: '2026-10-26T22:00:04.000Z' }),
-      addenda: [link(1, 'arrival_context', context), link(2, 'departure', departure)],
-    }
-  }
-
-  const MAKE: Record<string, (locale: Locale) => void> = {
-    evidence: (locale) => downloadPdf(record(locale, 0), i18n.t, locale),
-    'appeal letter': (locale) =>
-      downloadAppealPdf({
-        session: record(locale, 0),
-        draft: { ticket_summary: '', appeal_subject: LOCALES[locale].name, appeal_letter: '', evidence_strength: 'moderate', notes: '' },
-        editedLetter: LOCALES[locale].letter,
-        ticketPhoto: JPEG,
-        t: i18n.t,
-        locale,
-      }),
-    'full export': (locale) =>
-      downloadFullExportPdf(
-        {
-          exported_at: '2026-10-27T00:00:00.000Z',
-          schema: 'parkproof-export-v1',
-          account: { user_id: 'u-1', email: 'driver@example.com', created_at: null },
-          sessions: [record(locale, 0), record(locale, 1)],
-        },
-        i18n.t,
-        locale,
-      ),
-    workday: (locale) => downloadWorkdayPdf({ legs: [record(locale, 0), record(locale, 1)], workday: null, t: i18n.t, locale }),
-  }
-
   beforeEach(() => vi.spyOn(console, 'warn'))
   afterEach(async () => {
     expect(console.warn).not.toHaveBeenCalled()
@@ -391,17 +284,15 @@ describe('whole PDFs', () => {
   })
 
   describe.each(both)('%s', (locale) => {
-    it.each(Object.keys(MAKE))('%s: spelt right, with every glyph in the file, and nothing runs into anything else', async (kind) => {
-      await i18n.changeLanguage(locale)
-      await prefetchPdfFont(locale)
-      MAKE[kind](locale)
+    it.each(PDF_KINDS)('%s: spelt right, with every glyph in the file, and nothing runs into anything else', async (kind) => {
+      await makePdf(kind, locale, LOCALES[locale])
       const doc = docs[0] as jsPDF
       const pieces = drawnText(doc)
       const ours = pieces.filter((piece) => piece.font === LOCALES[locale].family)
-      await expectSpeltRight(ours, locale)
+      await expectSpeltRight(ours)
       // Every glyph with an outline in our font has it in the PDF's own copy too.
       const file = doc.output()
-      const outlined = outlinedGlyphs(await readPdfFont(LOCALES[locale].file))
+      const outlined = outlinedGlyphs(await readPdfFont(LOCALES[locale].family))
       for (const fontId of new Set(ours.map((piece) => piece.fontId))) {
         const embedded = outlinedGlyphs(embeddedFont(file, fontId))
         const drawn = ours.filter((piece) => piece.fontId === fontId).flatMap((piece) => piece.glyphs.map((g) => g.id))
@@ -425,7 +316,7 @@ describe('whole PDFs', () => {
         expect(all).toContain(typed.replace(/\s/g, ''))
       }
       const courier = pieces.filter((piece) => piece.font === 'courier').map((piece) => piece.text).join('')
-      const { signature, addenda } = record(locale, 0)
+      const { signature, addenda } = record(LOCALES[locale])
       for (const signed of [signature!, ...addenda!.map((link) => link.bundle!)]) {
         expect(courier).toContain(base64Utf8(signed.canonical_payload))
         expect(courier).toContain(signed.signature_base64)

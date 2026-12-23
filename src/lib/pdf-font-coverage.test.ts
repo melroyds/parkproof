@@ -14,6 +14,10 @@
 // LOCALE_OVERWRITES shows how) or the fonts are re-subset from the full
 // Noto files (scripts/_subset_pdf_fonts.py).
 //
+// What a driver types is another matter: it can be anything, and
+// pdf-text.ts draws it in whichever font has it. So the alphabets below are
+// checked whole.
+//
 // Having every character isn't enough for Hindi and Punjabi: their letters
 // also join into shapes that have no character of their own, and those must
 // be in the font as well. pdf-shaping.test.ts checks the spelling itself.
@@ -168,9 +172,23 @@ describe('PDF strings are covered by the PDF fonts', () => {
     })
   }
 
-  // Drivers type notes, names and addresses in these two, so the fonts keep
-  // the whole alphabet (WHOLE_SCRIPT in scripts/_subset_pdf_fonts.py), not
-  // only the letters the PDF strings use.
+  // Drivers type notes, names and addresses, so these fonts keep the whole
+  // alphabet (WHOLE_SCRIPT in scripts/_subset_pdf_fonts.py), not only the
+  // letters the PDF strings use.
+  it.each([
+    ['Vietnamese', 'aăâeêioôơuưyđ', ['', '\u0300', '\u0301', '\u0303', '\u0309', '\u0323']],
+    ['Greek', 'αβγδεζηθικλμνξοπρσςτυφχψω', ['']],
+    ['Greek vowels', 'αεηιουω', ['\u0301']],
+    ['Greek ι and υ', 'ιυ', ['\u0308']],
+    ['Cyrillic', 'абвгдежзийклмнопрстуфхцчшщъыьэюяёђѓєѕіїјљњћќѝўџґ', ['']],
+    ['Polish, Turkish, Czech and the rest of Europe', 'ąćęłńśźżğışčďěňřšťůžőűāēģīķļņūșțĳŋœßøæåþð', ['']],
+  ])('%s: every letter a driver can type, small and capital, is in NotoSans.ttf', async (_language, letters, accents) => {
+    const points = cmapCodePoints(await readFont('NotoSans.ttf'))
+    const typed = Array.from(letters).flatMap((letter) => accents.map((accent) => (letter + accent).normalize('NFC')))
+    const all = [...typed, ...typed.map((ch) => ch.toUpperCase())]
+    expect(all.filter((ch) => Array.from(ch).some((part) => !points.has(part.codePointAt(0)!)))).toEqual([])
+  })
+
   for (const [locale, font, block] of [
     ['hi', 'NotoSansDevanagari.ttf', 0x0900],
     ['pa', 'NotoSansGurmukhi.ttf', 0x0a00],
@@ -191,7 +209,7 @@ describe('PDF strings are covered by the PDF fonts', () => {
     ['pa', 'NotoSansGurmukhi.ttf', 'Guru', '\u0a4d', 'ਕ', 'ਹ', (letter: string) => [`${letter}੍ਰ`, `${letter}੍ਹ`]],
   ] as const) {
     it(`${locale}: the joined shapes of its letters are in ${font}`, async () => {
-      const shape = await harfbuzzShaper(font, script, locale)
+      const shape = await harfbuzzShaper(font.replace('.ttf', ''), script, locale)
       const signGlyph = shape(`\u25cc${sign}`).at(-1)!.id
       const codes = Array.from({ length: last.charCodeAt(0) - first.charCodeAt(0) + 1 }, (_, i) => first.charCodeAt(0) + i)
       const letters = codes.map((code) => String.fromCharCode(code)).filter((ch) => /\p{Assigned}/u.test(ch))

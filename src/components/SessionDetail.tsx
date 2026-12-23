@@ -219,27 +219,25 @@ export default function SessionDetail({
 
   useEffect(() => {
     let cancelled = false
-    // Prefetch BOTH the PDF chunk AND the locale's Noto Sans font (if
-    // needed). Both are no-ops for en/it/id where the built-in font
-    // suffices. For zh-CN / ko / vi / el / hi / pa, this warms the font
-    // cache so the click handler can register the font synchronously —
-    // avoiding an await between the click and `doc.save()` that would
-    // break Safari's user-gesture download policy.
-    void Promise.all([
-      import('../lib/pdf').then((mod) => {
-        if (!cancelled) pdfModuleRef.current = mod
-      }),
-      import('../lib/pdf-fonts').then((mod) => mod.prefetchPdfFont(i18n.language)),
-    ])
+    void import('../lib/pdf').then((mod) => {
+      if (!cancelled) pdfModuleRef.current = mod
+    })
     return () => {
       cancelled = true
     }
-    // i18n.language is stable per session; we deliberately don't re-fetch on
-    // every language toggle (cold-cache UX hit on no benefit) — the cache
-    // in pdf-fonts.ts dedupes anyway, so an extra fetch is harmless if the
-    // user does change language mid-detail-view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Prefetch the fonts too: the locale's own, and any that this record's
+  // names and notes need (none for a record in English). Then the click
+  // handler can register them synchronously, with no await between the click
+  // and `doc.save()` to break Safari's user-gesture download policy. A note
+  // added while this screen is open can need another one.
+  useEffect(() => {
+    void import('../lib/pdf-fonts').then((mod) => mod.prefetchPdfFont(i18n.language, session))
+    // i18n.language is stable per session; we deliberately don't re-fetch on
+    // every language toggle (cold-cache UX hit on no benefit).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session])
 
   const handleExportPdf = async () => {
     setPdfError(null)
@@ -254,7 +252,7 @@ export default function SessionDetail({
       // typical case stays inside the gesture window.
       const mod = pdfModuleRef.current ?? (await import('../lib/pdf'))
       const { prefetchPdfFont } = await import('../lib/pdf-fonts')
-      await prefetchPdfFont(i18n.language)
+      await prefetchPdfFont(i18n.language, session)
       // Cross-device: cloud-synced photos arrive as HTTPS presigned URLs.
       // jsPDF's addImage only works with data URLs — materialize first.
       // No-op for same-device sessions (photos already data URLs).

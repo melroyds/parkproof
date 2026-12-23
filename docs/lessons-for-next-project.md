@@ -329,6 +329,7 @@ The jsPDF built-in fonts (helvetica / courier / times) are Adobe Type 1 with Lat
 2. **Google's PageSpeed Insights API now requires an API key.** Anonymous quota is zero.
 3. **Best path**: source variable-weight TTFs from the `google/fonts` GitHub repo (`raw.githubusercontent.com/google/fonts/main/ofl/...`), pre-subset at build time using `fontTools.subset` to only the glyphs that appear in your locale JSONs, self-host. CJK fonts go from 17MB → 893KB (94% reduction).
 4. **Lazy-load per-locale at PDF export time.** Only the user who's in zh-CN and clicked Export pays the fetch cost.
+5. **Then cover what people type.** Step 3 prints your own words and drops letters from your users' names, with no error. Keep the whole alphabet where it's small, load another font when the text needs one, print a visible box for anything left, and test with real names.
 
 If you ever ship a PDF generator with i18n, **test every locale before launch.** Don't trust that "the strings translate" implies "the rendering pipeline does."
 

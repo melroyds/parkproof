@@ -1,110 +1,78 @@
 import type { jsPDF } from 'jspdf'
 import type { Script } from './harfbuzz'
+import { installPdfText, isWinAnsiText, type PdfFont } from './pdf-text'
 
 /**
- * PDF font loader for non-Latin scripts.
+ * The fonts the PDFs are drawn with.
  *
- * Background: jsPDF's built-in fonts (helvetica, courier, times) are Adobe
- * Type 1 fonts whose glyph coverage is roughly Latin-1 Supplement + Latin
- * Extended A — fine for English, Italian, Indonesian, even passable for
- * basic Greek and Vietnamese WITHOUT diacritics. They have ZERO coverage
- * for Chinese / Korean / Devanagari (Hindi) / Gurmukhi (Punjabi) and only
- * partial coverage for Greek / Vietnamese with combining diacritics.
- *
- * Without a real Unicode font registered, jsPDF renders those characters
- * as missing-glyph rectangles ▯▯▯. Users in zh-CN / ko / hi / pa / vi / el
- * locales saw their evidence PDFs rendered as gibberish.
- *
- * Fix: lazy-fetch a per-locale Noto Sans TTF from the @fontsource CDN
- * (jsdelivr-hosted, Apache 2.0 licensed), register it with jsPDF on the
- * fly, and use it for the body text. Helvetica still handles the monospace
- * signature/verify blocks (those are pure ASCII anyway).
+ * jsPDF's built-in fonts have the WinAnsi (cp1252) characters only. That is
+ * enough for our own words in English, Italian and Indonesian, so those
+ * pages use Helvetica. The other languages' pages use a Noto Sans font. A
+ * driver can type anything, so any PDF also gets the fonts its record's own
+ * text needs, and pdf-text.ts draws each word in the right one.
  *
  * Architecture notes:
- *  - **Module-scope cache** keyed by locale code. First export pays the
- *    fetch cost; subsequent ones are instant.
- *  - **In-flight deduplication** via `inflightLoads` so concurrent calls
- *    (e.g. user spam-clicks Export) don't fetch the same TTF twice.
+ *  - **Self-hosted**, from `public/fonts/`, so an export never depends on
+ *    someone else's server. scripts/_subset_pdf_fonts.py cuts the files.
+ *    They aren't in the service worker's precache: a font is downloaded for
+ *    the first PDF that needs it, and kept until the app reloads.
  *  - **Synchronous registration** at PDF-generation time. Callers MUST
- *    `await prefetchPdfFont(locale)` before invoking the synchronous
- *    `downloadPdf` family — Safari's user-gesture rules forbid awaiting
- *    inside the click handler that triggers `doc.save()`. The PDF entry
- *    points handle this by accepting a locale + calling `registerPdfFonts`
- *    which reads from the already-warmed cache.
- *  - **Graceful fallback to helvetica** when the locale doesn't need a
- *    custom font (en, it, id) OR when the fetch failed (network blip,
- *    CDN outage). Failed-fetch case is logged + cached as "tried, no
- *    font" so we don't retry every export.
- *  - **Faux-bold via same regular file** registered under both 'normal'
+ *    `await prefetchPdfFont(locale, record)` before invoking the synchronous
+ *    `downloadPdf` family. Safari's user-gesture rules forbid awaiting
+ *    inside the click handler that triggers `doc.save()`, so the screens
+ *    prefetch when they open.
+ *  - **A failed download doesn't stop the PDF.** What the missing font would
+ *    have drawn prints as boxes, and the next export tries again.
+ *  - **Faux-bold via the same regular file** registered under both 'normal'
  *    and 'bold' styles. Pure Noto Sans Bold variants would double the
- *    bandwidth — instead we lean on font-size hierarchy (22pt title vs
- *    10pt body) to carry visual structure. Acceptable trade for v1.
+ *    bandwidth. Instead we lean on font-size hierarchy (22pt title vs 10pt
+ *    body) to carry visual structure.
  *  - **Hindi and Punjabi need spelling as well as glyphs.** jsPDF draws a
- *    glyph per character, which misspells both, so their PDFs also load
- *    HarfBuzz (pdf-shaping.ts, harfbuzz.ts). No other locale downloads it.
+ *    glyph per character, which misspells both, so a PDF with either also
+ *    loads HarfBuzz (pdf-shaping.ts, harfbuzz.ts).
  */
 
-type FontConfig = {
-  /** Family name we register with jsPDF — referenced via `setFont(family, ...)`. */
+type FontSource = {
+  /** Its name in jsPDF (`setFont(family, ...)`), and its file's name in public/fonts. */
   family: string
-  /**
-   * TTF URL on the @fontsource jsdelivr mirror. Each entry uses the script
-   * subset matching the locale (Vietnamese / Greek / etc. are subsets of
-   * the broader Noto Sans family, served as separate small files).
-   */
-  url: string
-  /** Set when the script needs HarfBuzz to be spelt right (pdf-shaping.ts). */
+  /** The characters to download it for, when the page's own font lacks them. */
+  covers: RegExp
+  /** Set when HarfBuzz has to spell its script (pdf-shaping.ts). */
   script?: Script
 }
 
-/**
- * Locale → font config. `null` means "no special font needed — helvetica
- * handles this locale's glyphs natively."
- *
- * Fonts are SELF-HOSTED from `public/fonts/` so they ship alongside the
- * app build to our own CloudFront. The original attempt to lazy-fetch
- * from a third-party CDN (jsdelivr / @fontsource) failed because:
- *   1. @fontsource v5 ships ONLY WOFF/WOFF2 (jsPDF needs TTF)
- *   2. v4 had TTF but the path scheme is unstable across versions
- *   3. Runtime CDN dependency means a third-party outage breaks PDF
- *      export for non-English users — unacceptable for evidence data
- *
- * Self-hosting trades a one-time build-time download (`npm run setup:fonts`,
- * or just commit the TTFs) for runtime resilience. The fonts are large
- * (especially CJK: SC 17MB, KR 10MB) but only loaded when the user actually
- * exports a PDF in that locale — so the cost is bounded and cached after
- * first hit.
- *
- * `import.meta.env.BASE_URL` resolves to '/app/' in production and '/' in
- * dev — matches the same pattern App.tsx uses for the hero image, keeps
- * paths working in both environments.
- *
- * Files are variable fonts (single TTF containing the full weight axis).
- * jsPDF treats them as static at their default instance, which is fine
- * for our regular-weight-only use case.
- *
- * Note: Vietnamese and Greek both use the same NotoSans.ttf — it includes
- * Latin Extended + Greek + Vietnamese diacritics + Cyrillic in one file.
- */
-const FONT_BASE = `${import.meta.env.BASE_URL}fonts`
+/** Latin, Greek and Cyrillic, with accents, punctuation, currency signs and fractions: WHOLE_SCRIPT in the font script. */
+const LATIN: FontSource = {
+  family: 'NotoSans',
+  covers: /[\u00A1-\u052F\u1E00-\u1FFF\u2010-\u2027\u2030-\u205E\u2070-\u218F\u2212\uFB00-\uFB06]/,
+}
+const DEVANAGARI: FontSource = { family: 'NotoSansDevanagari', covers: /[\u0900-\u097F]/, script: 'Deva' }
+const GURMUKHI: FontSource = { family: 'NotoSansGurmukhi', covers: /[\u0A00-\u0A7F]/, script: 'Guru' }
+const KOREAN: FontSource = { family: 'NotoSansKR', covers: /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/ }
+const CHINESE: FontSource = {
+  family: 'NotoSansSC',
+  covers: /[\u2E80-\u312F\u31A0-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF\u{20000}-\u{3FFFF}]/u,
+}
 
-const FONT_CONFIGS: Record<string, FontConfig | null> = {
+/** In the order they are tried, for a word the page's own font can't draw. */
+const FONTS = [LATIN, DEVANAGARI, GURMUKHI, KOREAN, CHINESE]
+
+/** The font each language's pages use. null is Helvetica. */
+const PAGE_FONTS: Record<string, FontSource | null> = {
   en: null,
   it: null,
   id: null,
-  'zh-CN': { family: 'NotoSansSC', url: `${FONT_BASE}/NotoSansSC.ttf` },
-  ko: { family: 'NotoSansKR', url: `${FONT_BASE}/NotoSansKR.ttf` },
-  vi: { family: 'NotoSans', url: `${FONT_BASE}/NotoSans.ttf` },
-  el: { family: 'NotoSans', url: `${FONT_BASE}/NotoSans.ttf` },
-  hi: { family: 'NotoSansDevanagari', url: `${FONT_BASE}/NotoSansDevanagari.ttf`, script: 'Deva' },
-  pa: { family: 'NotoSansGurmukhi', url: `${FONT_BASE}/NotoSansGurmukhi.ttf`, script: 'Guru' },
+  'zh-CN': CHINESE,
+  ko: KOREAN,
+  vi: LATIN,
+  el: LATIN,
+  hi: DEVANAGARI,
+  pa: GURMUKHI,
 }
 
-/** Cache: locale → base64 TTF data (or `null` if no font needed / fetch failed). */
-const fontCache = new Map<string, string | null>()
-
-/** In-flight loads keyed by locale — prevents duplicate fetches. */
-const inflightLoads = new Map<string, Promise<void>>()
+/** The downloaded fonts, and the downloads under way, by family. */
+const loaded = new Map<string, PdfFont>()
+const loading = new Map<string, Promise<void>>()
 
 /** pdf-shaping.ts, once it and HarfBuzz are loaded. */
 let shaping: typeof import('./pdf-shaping') | null = null
@@ -118,13 +86,13 @@ let shaping: typeof import('./pdf-shaping') | null = null
 function normalize(lng: string | undefined): string {
   if (!lng) return 'en'
   // Exact match on canonical codes first.
-  if (lng in FONT_CONFIGS) return lng
-  // Try a stripped base — e.g. 'zh' → 'zh-CN' (the only zh variant we
+  if (lng in PAGE_FONTS) return lng
+  // Try a stripped base, e.g. 'zh' → 'zh-CN' (the only zh variant we
   // ship). Not generally correct (could resolve to zh-TW in another app)
   // but fine for ParkProof's locale set.
   const base = lng.split('-')[0].toLowerCase()
   if (base === 'zh') return 'zh-CN'
-  if (base in FONT_CONFIGS) return base
+  if (base in PAGE_FONTS) return base
   return 'en'
 }
 
@@ -146,31 +114,59 @@ function arrayBufferToBase64(buf: ArrayBuffer): string {
   return btoa(binary)
 }
 
-/**
- * Prefetch the font for the given locale into the module-scope cache.
- * Safe to call multiple times — concurrent calls dedupe via inflightLoads.
- * No-ops for locales that don't need a custom font.
- *
- * The PDF export flow calls this on component mount (alongside the
- * dynamic import of pdf.ts) so by the time the user clicks "Export PDF"
- * the font is warm and `registerPdfFonts` returns synchronously.
- */
-export async function prefetchPdfFont(locale: string | undefined): Promise<void> {
-  const canonical = normalize(locale)
-  const config = FONT_CONFIGS[canonical] ?? null
-
-  if (!config) {
-    fontCache.set(canonical, null)
-    return
+/** The glyph a TrueType font has for each character, from the format 4 part of its cmap table (characters up to U+FFFF). */
+export function characterGlyphs(file: ArrayBuffer): Map<number, number> {
+  const view = new DataView(file)
+  const u16 = (at: number) => view.getUint16(at)
+  const u32 = (at: number) => view.getUint32(at)
+  const tables = Array.from({ length: u16(4) }, (_, i) => 12 + 16 * i)
+  const cmap = u32(tables.find((at) => u32(at) === 0x636d6170 /* cmap */)! + 8)
+  const parts = Array.from({ length: u16(cmap + 2) }, (_, i) => cmap + u32(cmap + 8 + 8 * i))
+  const part = parts.find((at) => u16(at) === 4)!
+  // Four lists, one number each per run of characters: last, first, what to add for the glyph, and where to look it up instead.
+  const size = u16(part + 6)
+  const [lasts, firsts, adds, lookups] = [14, 16 + size, 16 + 2 * size, 16 + 3 * size].map((at) => part + at)
+  const glyphs = new Map<number, number>()
+  for (let run = 0; run < size; run += 2) {
+    const first = u16(firsts + run)
+    const lookup = u16(lookups + run)
+    for (let code = first; code <= u16(lasts + run); code++) {
+      const found = lookup ? u16(lookups + run + lookup + 2 * (code - first)) : code
+      const glyph = found && (found + u16(adds + run)) & 0xffff
+      if (glyph) glyphs.set(code, glyph)
+    }
   }
-
-  await Promise.all([loadFont(canonical, config), config.script && loadShaping()])
+  return glyphs
 }
 
 /**
- * Load HarfBuzz for a Hindi or Punjabi PDF. When it can't be loaded the PDF
- * still comes out, misspelt as jsPDF draws it, and the next export tries
- * again.
+ * Prefetch the fonts for a PDF in the given locale: the one its pages use,
+ * and any other that `typed` needs. `typed` is what the PDF will print
+ * besides our own words: the record, an edited letter. Every string in it
+ * counts.
+ *
+ * The export screens call this when they open (alongside the dynamic import
+ * of pdf.ts), so by the time the user taps "Export PDF" the fonts are warm
+ * and `registerPdfFonts` can work synchronously. Safe to call again: a font
+ * is only downloaded once.
+ */
+export async function prefetchPdfFont(locale: string | undefined, ...typed: unknown[]): Promise<void> {
+  const own = PAGE_FONTS[normalize(locale)]
+  if (own) await load(own)
+  const draws = own ? loaded.get(own.family)?.codes : undefined
+  // Every font has the ASCII characters.
+  const characters = new Set(JSON.stringify(typed).normalize('NFC').match(/[^\0-\x7f]/gu))
+  const missing = [...characters].filter((ch) => (own ? !draws?.has(ch.codePointAt(0)!) : !isWinAnsiText(ch)))
+  await Promise.all(FONTS.filter((font) => missing.some((ch) => font.covers.test(ch))).map(load))
+}
+
+function load(source: FontSource): Promise<unknown> {
+  return Promise.all([loadFont(source), source.script && loadShaping()])
+}
+
+/**
+ * Load HarfBuzz for Hindi or Punjabi. When it can't be loaded the PDF still
+ * comes out, misspelt as jsPDF draws it, and the next export tries again.
  */
 async function loadShaping(): Promise<void> {
   if (shaping) return
@@ -183,80 +179,57 @@ async function loadShaping(): Promise<void> {
   }
 }
 
-async function loadFont(canonical: string, config: FontConfig): Promise<void> {
-  if (fontCache.has(canonical)) return
-
-  const existing = inflightLoads.get(canonical)
-  if (existing) {
-    await existing
-    return
-  }
-
-  const load = (async () => {
+function loadFont({ family }: FontSource): Promise<void> {
+  const started = loading.get(family)
+  if (started) return started
+  const download = (async () => {
     try {
-      const res = await fetch(config.url)
+      const res = await fetch(`${import.meta.env.BASE_URL}fonts/${family}.ttf`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const buf = await res.arrayBuffer()
-      const b64 = arrayBufferToBase64(buf)
-      fontCache.set(canonical, b64)
+      const file = await res.arrayBuffer()
+      loaded.set(family, { family, base64: arrayBufferToBase64(file), codes: characterGlyphs(file) })
     } catch (err) {
-      console.warn(`[pdf-fonts] could not load font for ${canonical}:`, err)
-      // Cache the failure so we don't retry on every export. The user gets
-      // helvetica fallback (= missing glyphs for non-Latin scripts), which
-      // is the same state as before this whole feature shipped — degraded
-      // gracefully rather than crashing the export.
-      fontCache.set(canonical, null)
-    } finally {
-      inflightLoads.delete(canonical)
+      console.warn(`[pdf-fonts] could not load ${family}:`, err)
+      loading.delete(family)
     }
   })()
-
-  inflightLoads.set(canonical, load)
-  await load
+  loading.set(family, download)
+  return download
 }
 
 /**
- * Register the cached font with the given jsPDF document and return the
- * font family name the caller should pass to `setFont()`.
+ * Register the locale's font with the given jsPDF document, have it draw
+ * other scripts in the other fonts that are loaded, and return the font
+ * family name the caller should pass to `setFont()`.
  *
  * Returns 'helvetica' (jsPDF's built-in default) when:
  *  - The locale doesn't need a custom font (en / it / id)
- *  - The prefetch was never called (programmer error — should warn)
- *  - The prefetch failed (graceful degradation — same as pre-fix behavior)
+ *  - The font isn't there: prefetchPdfFont was never called (programmer
+ *    error), or its download failed
  *
- * Safe to call without awaiting. Always synchronous. Idempotent within a
- * single document — calling twice with the same locale just re-registers
- * the same font (no-op on jsPDF's side).
+ * Safe to call without awaiting. Always synchronous. Call it once per
+ * document, before drawing.
  */
 export function registerPdfFonts(doc: jsPDF, locale: string | undefined): string {
-  const canonical = normalize(locale)
-  const config = FONT_CONFIGS[canonical] ?? null
-  if (!config) return 'helvetica'
-
-  if (!fontCache.has(canonical)) {
-    // Caller forgot to prefetch. Warn but don't throw — the export still
-    // produces a PDF, just with missing glyphs in the body. Loud-enough
-    // signal during dev that this gets caught before shipping.
-    console.warn(
-      `[pdf-fonts] font for ${canonical} not prefetched. Call prefetchPdfFont() before downloadPdf()`,
-    )
-    return 'helvetica'
+  const source = PAGE_FONTS[normalize(locale)]
+  const own = source && loaded.get(source.family)
+  if (source && !own) console.warn(`[pdf-fonts] ${source.family} is not loaded. Call prefetchPdfFont() before downloadPdf()`)
+  if (own) {
+    const filename = `${own.family}.ttf`
+    doc.addFileToVFS(filename, own.base64)
+    // Register the same regular weight under every style, so callers can use
+    // setFont(family, 'bold') without errors. A real bold would mean a second
+    // download. Visual hierarchy comes from font-size deltas.
+    doc.addFont(filename, own.family, 'normal')
+    doc.addFont(filename, own.family, 'bold')
+    doc.addFont(filename, own.family, 'italic')
   }
-
-  const base64 = fontCache.get(canonical)
-  if (!base64) return 'helvetica' // Cached failure → helvetica fallback.
-
-  const filename = `${config.family}.ttf`
-  doc.addFileToVFS(filename, base64)
-  // Register the same regular weight under both styles so callers can use
-  // setFont(family, 'bold') without errors. Real Bold weight would mean a
-  // second fetch — deferred. Visual hierarchy comes from font-size deltas.
-  doc.addFont(filename, config.family, 'normal')
-  doc.addFont(filename, config.family, 'bold')
-  // Italic too — Noto Sans CJK has no real italic, so we'd faux-slant in
-  // helvetica's case. Here we just use regular and accept the loss.
-  doc.addFont(filename, config.family, 'italic')
-
-  if (config.script) shaping?.installShaping(doc, { family: config.family, script: config.script, base64 })
-  return config.family
+  installPdfText(
+    doc,
+    FONTS.flatMap(({ family, script }) => {
+      const font = loaded.get(family)
+      return font ? [script && shaping ? { ...font, spell: shaping.speller(font, script) } : font] : []
+    }),
+  )
+  return own ? own.family : 'helvetica'
 }
