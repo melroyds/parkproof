@@ -4,9 +4,9 @@
 // 23 Dec 2026 the phone showed the browser's own error page instead, over
 // ParkProof when it was open (src/service-worker.ts, "Page loads").
 //
-// On the live site these tests fail until that fix is deployed. To run them
-// on a build of your own, see E2E_BASE_URL in e2e/README.md (the dev server
-// has no service worker).
+// The fix went live on 23 Dec 2026. To run these tests on a build of your
+// own, see E2E_BASE_URL in e2e/README.md (the dev server has no service
+// worker).
 //
 // The suite never subscribes to push, so no real reminder is tapped here.
 // Each test does the two things the worker does for a tap. ParkProof closed:
