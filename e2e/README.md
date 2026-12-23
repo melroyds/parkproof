@@ -244,6 +244,7 @@ e2e/
     field-gh.android.spec.ts    G1 to G22a and H1 to H9: saving with photos, re-check, Remind me, weekly reminders
     field-ij.android.spec.ts    I1 to I13, J7 to J9, J13: share links, handover, I've left
     field-k.android.spec.ts     K1 to K13: Got a fine?, the appeal, the language check
+    weak-signal.android.spec.ts ParkProof opens on a weak signal, when every request is sent and nobody answers
     desk.desktop.spec.ts        D3 to D12: the evidence file, the Windows commands, the website
   support/
     test.ts              the `test` to import: fixtures, and re-exports of everything below
