@@ -698,6 +698,10 @@ rm -f scheduler-probe.tmp.json scheduler-probe-name.tmp.txt
   - Pass: the fire on Saturday 3 April logs `2027-04-02T22:00:00Z` (9 am AEDT), and the fire on Sunday 4 April logs `2027-04-03T23:00:00Z` (9 am AEST).
   - If it fails: in April, Scheduler would fire an hour early on the local clock. In October, an hour late. A late "before" reminder is dropped as stale (`lambda/recurring-schedule.js:480-481`), so failure mostly means silence, not wrong pushes. In-tab reminders and the `.ics` alarms (floating local time) aren't affected. Fix forward with the `EndDate` cap.
 
+8.6 The browser tests on the live site [Claude]. Every deploy since 7 Dec 2026 ends with them. They're free: the AI's answers are played back from recordings.
+- [ ] `npm run e2e`, from a clone or worktree outside Dropbox (about 10 minutes, `e2e/README.md`). Every test passes. When one fails, find out why before you call the deploy good: run the same steps on the version before it if you can't tell whether the release or the connection did it.
+- [ ] Only when the appeal letter's rules changed: delete `e2e/recordings/draft-appeal/kd-appeal-testville-record-a.json`, run `npm run e2e:record -- specs/field-k.android.spec.ts -g "\[K6\]"` once (about 2 US cents), and read the letter it saved against the rules in `lambda/index.js`.
+
 ### Stage 9. Watch window, 24 hours [Claude, read-only]
 
 Logs Insights on `/aws/lambda/parkproof-sign-translator`:

@@ -8,7 +8,7 @@ Mobile-first installable PWA for Australian drivers. Photograph a parking sign �
 
 The user-facing noun is "parking record" or "record". Code still says `session` everywhere (`ParkingSession`, `parkproof.sessions.v1`); never put "session" in copy.
 
-Live: <https://www.parkproof.com.au> (custom domain on Cloudflare DNS, CloudFront-fronted). Apex `parkproof.com.au` and both forms of `parkproof.au` 301-redirect to the canonical via Cloudflare Page Rules. Hosted on AWS in `ap-southeast-2`. Production runs `main` (the evidence chain, T0a to T1b, field-tested on real AWS on 8 Nov 2026). `integration/roadmap-2` is not deployed yet: [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md) is the runbook.
+Live: <https://www.parkproof.com.au> (custom domain on Cloudflare DNS, CloudFront-fronted). Apex `parkproof.com.au` and both forms of `parkproof.au` 301-redirect to the canonical via Cloudflare Page Rules. Hosted on AWS in `ap-southeast-2`. Production runs `main`: the evidence chain (T0a to T1b, field-tested on real AWS on 8 Nov 2026), roadmap 2 (live since 10 Nov 2026) and the fixes since, last deployed on 23 Dec 2026 (`192f5f3`). [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md) is the runbook for every deploy.
 
 See [`parkproof-spec.md`](parkproof-spec.md) for the original product brief, [`docs/build/roadmap-build-spec.md`](docs/build/roadmap-build-spec.md) for the roadmap tasks (T0a to T10) and their copy, i18n and design rules, [`README.md`](README.md) for the user-facing version, and [`docs/lessons-for-next-project.md`](docs/lessons-for-next-project.md) for the portable takeaways.
 
@@ -225,7 +225,7 @@ Every field added by the roadmap is optional on `ParkingSession` (`src/types.ts`
 |---|---|
 | Lambda function | `parkproof-sign-translator` (`deploy.sh` moves it to `nodejs22.x` on the next deploy; main created it on `nodejs20.x`) |
 | IAM execution role | `parkproof-lambda-role`. Inline policies from the setup scripts: `parkproof-kms-sign`, `parkproof-data-access` (sessions table, evidence bucket, Cognito admin), `parkproof-user-feedback-write`, `parkproof-push-subscriptions-rw`, `parkproof-lambda-schedule-rw` (Scheduler on `parkproof-push-*` plus `iam:PassRole`), `parkproof-jobs-delete` (`setup-jobs-table.sh`, run: checked live on 15 Nov 2026), and `parkproof-evidence-versions` once `setup-evidence-versions.sh` has run. The jobs table's `GetItem`, `PutItem` and `UpdateItem` grants were made by hand and no script has them. Self-invoke `lambda:InvokeFunction` is hand-made too |
-| API Gateway HTTP API | `parkproof-api` (id `tlsmpbft4f`). After the roadmap-2 deploy: 23 routes, 14 anonymous (11 POST plus the 3 status GETs) and 9 JWT-gated (7 POST plus GET on `/sessions/list` and `/me/export`). The deploy adds `push/recurring`, `push/recurring/cancel`, `read-notice` and `GET /read-notice/status/{job_id}`. Hard 30 s timeout; the slow routes poll |
+| API Gateway HTTP API | `parkproof-api` (id `tlsmpbft4f`). 23 routes, 14 anonymous (11 POST plus the 3 status GETs) and 9 JWT-gated (7 POST plus GET on `/sessions/list` and `/me/export`). The roadmap-2 deploy added `push/recurring`, `push/recurring/cancel`, `read-notice` and `GET /read-notice/status/{job_id}`. Hard 30 s timeout; the slow routes poll |
 | API Gateway JWT authorizer | id `t1utm6`, issuer = Cognito User Pool |
 | DynamoDB: async jobs | `parkproof-jobs` (PK `job_id`). **TTL attribute `ttl`** (confirmed on the live table 9 Nov 2026): 10 minutes for job rows, 2 minutes for the per-IP limiter rows (`RL#<route>#<ip>#<minute>`), 2 days for the deletion markers (`DEL#<sub>`: `kind: 'account-deleted'`, `deleted_at` and `state`, `deleting` until every record row is gone, then `rows_deleted`; written by `/me/delete` before it deletes anything and removed again when a later step fails; the server treats one past its `ttl` as gone, and the status routes serve UUIDs only, so a marker can't be read through them). Made by hand; no script creates it. `JOBS_TABLE` overrides the name |
 | DynamoDB: records | `parkproof-sessions` (PK `userId`, SK `sessionId`, a `rev` attribute for the conditional merge) |
@@ -242,7 +242,7 @@ Every field added by the roadmap is optional on `ParkingSession` (`src/types.ts`
 | DNS | Cloudflare (`jake` + `nova` for `parkproof.com.au`; `kenia` + `woz` for `parkproof.au`). Page Rules redirect to the canonical. Crazy Domains is registrar only |
 | Email | Titan, `hello@parkproof.com.au` (MX, SPF and DKIM in Cloudflare). The free trial was due to end 20 Jun 2026; this file doesn't record the plan since |
 | CloudWatch logs | `/aws/lambda/parkproof-sign-translator`. Kept 90 days, which the privacy policy promises (`setup-log-retention.sh`; checked live on 15 Nov 2026) |
-| Alarms | AWS Budgets `parkproof-monthly` (\$25 a month). CloudWatch `parkproof-anthropic-usage` on the `parkproof-anthropic-calls` metric filter (`anthropic-usage-alarm.sh`; it counts `anthropic_call=`, `appeal_call=` and `notice_call=`. The live filter predates `notice_call=` until the script is re-run, a go-ahead deploy step) |
+| Alarms | AWS Budgets `parkproof-monthly` (\$25 a month). CloudWatch `parkproof-anthropic-usage` on the `parkproof-anthropic-calls` metric filter (`anthropic-usage-alarm.sh`; it counts `anthropic_call=`, `appeal_call=` and `notice_call=`. The live filter has all three: checked on 23 Dec 2026) |
 
 Region: `ap-southeast-2` (Sydney). Account: `<ACCOUNT_ID>` (`aws sts get-caller-identity`).
 
@@ -262,7 +262,7 @@ All in `scripts/`. Never run any of them, or call AWS, without the owner's go-ah
 | `setup-push-scheduler.sh` | One-time: the scheduler role and the Lambda's Scheduler and PassRole policy. Also edits `.aws-resources`; for an IAM-only fix, `put-role-policy` the document instead |
 | `setup-jobs-table.sh` | Adds `dynamodb:DeleteItem` on `parkproof-jobs` (`parkproof-jobs-delete`), which `/read-notice/status` and `/me/delete`'s marker removal need. Run (deploy checklist 6.1): checked live on 15 Nov 2026, the role has `dynamodb:DeleteItem` on `parkproof-jobs` |
 | `setup-log-retention.sh` | Sets 90-day retention on the Lambda's log group and reads it back. Deletes older logs, launch day included; export first. Run (deploy checklist 6.2): checked live on 15 Nov 2026, the log group keeps 90 days |
-| `setup-evidence-versions.sh` | Lets the Lambda role delete old photo versions (`parkproof-evidence-versions`: `s3:ListBucketVersions`, `s3:DeleteObjectVersion` on the evidence bucket) and sets the bucket's lifecycle rule `delete-old-photo-versions` (old versions deleted a day after they stop being current). Stops, changing nothing, if the bucket has another lifecycle rule. Run it before deploying `fix/before-test-week`: without it every photo sweep logs `[parkproof.s3] AccessDenied` and deletes only the current photos. Not yet run |
+| `setup-evidence-versions.sh` | Lets the Lambda role delete old photo versions (`parkproof-evidence-versions`: `s3:ListBucketVersions`, `s3:DeleteObjectVersion` on the evidence bucket) and sets the bucket's lifecycle rule `delete-old-photo-versions` (old versions deleted a day after they stop being current). Stops, changing nothing, if the bucket has another lifecycle rule. Without it every photo sweep logs `[parkproof.s3] AccessDenied` and deletes only the current photos. Run: checked live on 23 Dec 2026 |
 | `harden.sh` | One-time: CORS lockdown, OAC, private bucket origin. Security-critical; inspect before re-running |
 | `set-throttle.sh [burst] [rate]` | API Gateway limits (default 100 burst, 25 a second). The account's Lambda concurrency cap of 10 is the real cost ceiling |
 | `billing-alarm.sh`, `anthropic-usage-alarm.sh` | The two alarms above |
@@ -555,7 +555,7 @@ docs/legal-review-queue.md         ← every string a lawyer should read (none r
 - ✅ Brand: the Greenfield vault identity (`44ee7a3`, 30 Jun 2026)
 - ✅ The evidence chain, T0a to T1b (merged to main as `12d9318`, field-tested 8 Nov 2026): signed addenda, IndexedDB photos, the browser verifier, chain-aware sync, the departure sheet and signed departure, the signed parts panel, time zones in every PDF, chained signature pages, honest appeal evidence
 
-### On `integration/roadmap-2`, not deployed yet
+### Roadmap 2, live since 10 Nov 2026 (workday mode is off)
 
 - ✅ Field-test fixes (`b639e76`, `7b10cc1`): self-healing push registration, one Remind me, iPhone safe area, visible back buttons, "Ended 5:23 pm", pull on return
 - ✅ T2: condition photos at parking and on return, proof of payment or permit, the evidence file, verify pages with the chain and photo steps (`2a100f6`)

@@ -13,7 +13,7 @@ A mobile-first, installable PWA with end-to-end AI: sign reading, a signed recor
 >
 > Best on a phone: tap your browser's share menu → **"Add to Home Screen"** and ParkProof installs like an app (own icon, full screen). On iPhone, reminders that arrive while ParkProof is closed need it on the Home Screen. Desktop works too, with photos from your library.
 
-> **Status (9 Nov 2026).** The live site runs `main`. The features marked *(roadmap 2)* below are built and tested on `integration/roadmap-2` and not deployed yet; [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md) is the runbook. Workday mode is built but stays off in production until a lawyer has read its copy.
+> **Status (23 Dec 2026).** The live site runs `main`. The features marked *(roadmap 2)* below went live in November 2026. Workday mode is built but stays off in production until a lawyer has read its copy.
 
 ---
 
@@ -109,7 +109,7 @@ A mobile-first, installable PWA with end-to-end AI: sign reading, a signed recor
 18. **History.** Every record, with its status and its signed parts.
 
 ### Reminders
-19. **Remind me** *(roadmap 2; the live site has the older separate push and browser-notification buttons)*. One button: pick any of 30, 15, 10, 5, 2 or 0 minutes before the limit. It books a server-side **Web Push** through EventBridge Scheduler when your phone can receive one, and in-tab reminders otherwise, and says which. Booked times show on the record and on the home card, and I've left cancels them.
+19. **Remind me** *(roadmap 2)*. One button: pick any of 30, 15, 10, 5, 2 or 0 minutes before the limit. It books a server-side **Web Push** through EventBridge Scheduler when your phone can receive one, and in-tab reminders otherwise, and says which. Booked times show on the record and on the home card, and I've left cancels them.
 20. **Calendar file.** **Download .ics**: a calendar event with the same alarms, in your language.
 21. **Street sweeping and weekly reminders** *(roadmap 2)*. Weekly, fortnightly or "first and third Tuesday" rules, set by hand or from a sign, with a reminder the evening before or a set time before. On the phone, in a calendar file with a repeat rule, and by weekly push. Councils change these schedules, so the app says to check the signs.
 
@@ -192,7 +192,7 @@ flowchart LR
   UI --> Ver
 ```
 
-One Lambda handler ([`lambda/index.js`](lambda/index.js)) is also the **local dev proxy**: a Vite plugin in [`vite.config.ts`](vite.config.ts) imports it in-process, so what you debug locally is what runs in production. It answers 23 API Gateway routes once roadmap 2 is deployed: 14 anonymous (sign reading and its status poll, notice reading and its poll, appeal drafting and its poll, signing, two feedback routes, and five push routes) and 9 behind the Cognito JWT authorizer (cloud sync, photo upload and materialise, account export and delete). It is also the self-invoked worker for the slow AI jobs and the EventBridge Scheduler target for one-shot and weekly reminders. The full route table is in [`CLAUDE.md`](CLAUDE.md).
+One Lambda handler ([`lambda/index.js`](lambda/index.js)) is also the **local dev proxy**: a Vite plugin in [`vite.config.ts`](vite.config.ts) imports it in-process, so what you debug locally is what runs in production. It answers 23 API Gateway routes: 14 anonymous (sign reading and its status poll, notice reading and its poll, appeal drafting and its poll, signing, two feedback routes, and five push routes) and 9 behind the Cognito JWT authorizer (cloud sync, photo upload and materialise, account export and delete). It is also the self-invoked worker for the slow AI jobs and the EventBridge Scheduler target for one-shot and weekly reminders. The full route table is in [`CLAUDE.md`](CLAUDE.md).
 
 ---
 
@@ -258,7 +258,7 @@ Tests: `npx vitest run` (168 files, 3,037 tests on 9 Nov 2026). Type check: `npx
 
 ## Deploying
 
-Idempotent scripts in [`scripts/`](scripts/). Follow [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md) for the roadmap 2 deploy.
+Idempotent scripts in [`scripts/`](scripts/). Every deploy follows [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md), written for roadmap 2, and ends with the browser tests on the live site (`npm run e2e`, [`e2e/README.md`](e2e/README.md)).
 
 | Script | What it does | When |
 |---|---|---|
