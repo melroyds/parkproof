@@ -131,36 +131,33 @@ self.addEventListener('push', (event: PushEvent) => {
 })
 
 // ─── Notification click handler ─────────────────────────────────────────
-// Opens (or focuses) the app at the URL embedded in the notification's
-// data. If a ParkProof tab is already open, focus it instead of spawning
-// a new one — feels much less janky on mobile.
+// A tapped reminder opens at the address it carries, in a ParkProof window
+// that is already open when there is one.
+//
+// It has to be one this worker runs, which is all matchAll lists. The browser
+// refuses to move any other window on the site: the website's front page, or
+// ParkProof since a Google or Apple sign-in, which comes back to
+// /auth/callback, outside /app/. The worker used to take the first window
+// whatever it was, and then the tap did nothing at all.
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close()
   const url =
     (event.notification.data as { url?: string } | undefined)?.url || '/'
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      // Prefer focusing an existing ParkProof window. matchAll returns
-      // every window-client; pick the first that matches our origin.
-      for (const client of clients) {
-        if ('focus' in client) {
-          // If they click while looking at a different page in the same
-          // origin, navigate to the notification's target URL.
-          if (client.url !== url && 'navigate' in client) {
-            return (client as WindowClient).navigate(url).then((c) => c?.focus())
-          }
-          return (client as WindowClient).focus()
-        }
-      }
-      // No existing window — open a new one.
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(url)
-      }
-      return undefined
-    }),
-  )
+  event.waitUntil(openAt(url))
 })
+
+async function openAt(url: string): Promise<unknown> {
+  // The last one used comes first.
+  const [open] = await self.clients.matchAll({ type: 'window' })
+  try {
+    const moved = await open?.navigate(url)
+    // focus() last: a tap lets the worker bring up one window, once.
+    if (moved) return await moved.focus()
+  } catch {
+    // It closed in the meantime, say. A new window, then.
+  }
+  return self.clients.openWindow(url)
+}
 
 // Activate immediately on update — no stale "old SW still running" state
 // when we ship the schedule-layer changes later.

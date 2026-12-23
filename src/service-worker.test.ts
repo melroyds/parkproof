@@ -6,6 +6,10 @@
 // reminder tapped with no connection (a basement car park) opened the
 // browser's own error page, over ParkProof if it was open.
 //
+// And which window a tapped reminder opens in. The browser lets the worker
+// move only the windows it runs. It used to pick the first one open on the
+// site, so with the website's front page there the tap did nothing.
+//
 // The worker and Workbox here are the real ones. The worker's global scope,
 // its cache and the network are stand-ins. e2e/specs/offline.android.spec.ts
 // checks the same thing in a browser.
@@ -78,20 +82,29 @@ function cacheStorage() {
   return { open: async () => cache, match }
 }
 
-/** The ParkProof windows that are open, each with what it shows. */
+/**
+ * A window open on ParkProof's site, and what it shows. Whether this worker
+ * runs it is settled as it loads, by its address: only under /app/. The
+ * browser won't let the worker move any other (Chromium, WebKit and Firefox
+ * all refuse).
+ */
 interface OpenWindow {
   url: string
   shows: string
+  ours: boolean
   focus: () => Promise<OpenWindow>
-  navigate: (address: string) => Promise<OpenWindow>
+  navigate: (address: string) => Promise<OpenWindow | null>
 }
+/** Every open window, the last used first, as the browser lists them. */
 const windows: OpenWindow[] = []
 function addWindow(address: string, shows: string): OpenWindow {
   const win: OpenWindow = {
     url: new URL(address, APP).href,
     shows,
-    focus: async () => win,
+    ours: new URL(address, APP).href.startsWith(APP),
+    focus: async () => bringUp(win),
     navigate: async (to) => {
+      if (!win.ours) throw new TypeError("This service worker is not the client's active service worker.")
       win.shows = await open(to)
       win.url = new URL(to, APP).href
       return win
@@ -101,9 +114,24 @@ function addWindow(address: string, shows: string): OpenWindow {
   return win
 }
 
-/** The driver taps a reminder that opens `address`. */
-async function tapReminder(address: string): Promise<void> {
-  await fire('notificationclick', { notification: { close: () => {}, data: { url: address } } })
+/** What the driver is looking at since the tap, if anything came up. */
+let inFront: OpenWindow | undefined
+/** One tap lets the worker bring one window up, an open one or a new one. */
+let mayBringUp = false
+function bringUp(win: OpenWindow): OpenWindow {
+  if (!mayBringUp) throw new DOMException('Not allowed to bring up a window.', 'InvalidAccessError')
+  mayBringUp = false
+  inFront = win
+  return win
+}
+
+/** The driver taps a reminder that opens `address`. Returns the window that comes up. */
+async function tapReminder(address: string): Promise<OpenWindow | undefined> {
+  inFront = undefined
+  mayBringUp = true
+  // The driver never sees an error in the worker: nothing comes up, that's all.
+  await fire('notificationclick', { notification: { close: () => {}, data: { url: address } } }).catch(() => {})
+  return inFront
 }
 
 // The app's own links are made from BASE_URL, which is '/' in the tests.
@@ -129,8 +157,8 @@ beforeAll(async () => {
     skipWaiting: async () => {},
     clients: {
       claim: async () => {},
-      matchAll: async () => windows,
-      openWindow: async (address: string) => addWindow(address, await open(address)),
+      matchAll: async ({ includeUncontrolled = false } = {}) => windows.filter((w) => w.ours || includeUncontrolled),
+      openWindow: async (address: string) => bringUp(addWindow(address, await open(address))),
     },
   }
   for (const [name, value] of Object.entries(scope)) vi.stubGlobal(name, value)
@@ -196,5 +224,58 @@ describe('with a connection', () => {
     ['a name that only ends like one of ours', '/app/?my-session=open'],
   ])('%s goes to the network', async (_what, address) => {
     expect(await open(address)).toBe(FETCHED)
+  })
+})
+
+describe('a tapped reminder opens its record, whichever windows are open', () => {
+  const WEBSITE = '/'
+  // The app since a Google or Apple sign-in, which comes back outside /app/.
+  const SIGNED_IN = '/auth/callback?code=abc&state=xyz'
+  const PARKPROOF = '/app/'
+  const LEFT = 'as the driver left it'
+  const NEW = 'a new window'
+
+  describe.each([
+    ['with a connection', true],
+    ['with no connection', false],
+  ])('%s', (_when, connected) => {
+    beforeEach(() => {
+      online = connected
+    })
+
+    // The open windows, the last used first, and which one the record opens in.
+    it.each<[string, string[], number | typeof NEW]>([
+      ['none', [], NEW],
+      ["the website's front page", [WEBSITE], NEW],
+      ['ParkProof since a sign-in', [SIGNED_IN], NEW],
+      ['both of those', [SIGNED_IN, WEBSITE], NEW],
+      ['ParkProof', [PARKPROOF], 0],
+      ['ParkProof, with the website behind it', [PARKPROOF, WEBSITE], 0],
+      ['the website, with ParkProof behind it', [WEBSITE, PARKPROOF], 1],
+      ['ParkProof since a sign-in, with another behind it', [SIGNED_IN, PARKPROOF], 1],
+      ['two of ParkProof', [PARKPROOF, PARKPROOF], 0],
+    ])('%s', async (_which, addresses, where) => {
+      const before = addresses.map((address) => addWindow(address, LEFT))
+      const seen = await tapReminder(sessionLink(RECORD))
+
+      expect(seen?.url).toBe(`${ORIGIN}${sessionLink(RECORD)}`)
+      expect(seen?.shows).toBe(SAVED)
+      expect(seen).toBe(where === NEW ? windows[before.length] : before[where])
+      expect(windows).toHaveLength(before.length + (where === NEW ? 1 : 0))
+      // Every other window stays as it was.
+      expect(before.filter((w) => w !== seen).every((w) => w.shows === LEFT)).toBe(true)
+    })
+  })
+
+  // It closes, or goes to another site, as the reminder is tapped.
+  it.each<[string, OpenWindow['navigate']]>([
+    ['is gone', async () => Promise.reject(new TypeError('The client was not found.'))],
+    ['is no longer on this site', async () => null],
+  ])('a window that %s by then: in a new one', async (_what, navigate) => {
+    const gone = addWindow(PARKPROOF, LEFT)
+    gone.navigate = navigate
+    const seen = await tapReminder(sessionLink(RECORD))
+    expect(seen).not.toBe(gone)
+    expect(seen?.url).toBe(`${ORIGIN}${sessionLink(RECORD)}`)
   })
 })
