@@ -23,14 +23,22 @@ export type DeepLink =
   /** A share link (T7). `token` is the raw text after `#share=`; decodeShareToken reads it. */
   | { kind: 'share'; token: string }
 
-const DEEP_LINK_PARAMS = ['session', 'privacy', 'feedback', 'recurring'] as const
+/**
+ * Every query param a link into the app uses. The service worker
+ * (src/service-worker.ts) reads this list too: an address with one of these
+ * opens from the app saved on the phone, so the link works with no
+ * connection. appUrl and parseDeepLink take only these names, so a new link
+ * can't be left off it.
+ */
+export const DEEP_LINK_PARAMS = ['session', 'privacy', 'feedback', 'recurring'] as const
+type DeepLinkParam = (typeof DEEP_LINK_PARAMS)[number]
 
 /** The fragment parameter a share link uses (T7): `#share=<token>`. */
 export const SHARE_PARAM = 'share'
 
 /** App-relative URL carrying the given query params. */
-export function appUrl(params: Record<string, string> = {}): string {
-  const query = new URLSearchParams(params).toString()
+export function appUrl(params: Partial<Record<DeepLinkParam, string>> = {}): string {
+  const query = new URLSearchParams(Object.entries(params)).toString()
   return `${import.meta.env.BASE_URL}${query ? `?${query}` : ''}`
 }
 
@@ -71,13 +79,14 @@ export function parseDeepLink(search: string, hash: string = ''): DeepLink | nul
   const token = shareTokenFromHash(hash)
   if (token !== null) return { kind: 'share', token }
   const params = new URLSearchParams(search)
-  const session = params.get('session')
+  const param = (name: DeepLinkParam) => params.get(name)
+  const session = param('session')
   if (session && /^[a-zA-Z0-9._-]{1,64}$/.test(session)) {
     return { kind: 'session', sessionId: session }
   }
-  if (params.get('privacy') === 'open') return { kind: 'privacy' }
-  if (params.get('feedback') === 'open') return { kind: 'feedback' }
-  if (params.get('recurring') === 'open') return { kind: 'recurring' }
+  if (param('privacy') === 'open') return { kind: 'privacy' }
+  if (param('feedback') === 'open') return { kind: 'feedback' }
+  if (param('recurring') === 'open') return { kind: 'recurring' }
   return null
 }
 
