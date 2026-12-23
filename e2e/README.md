@@ -1,6 +1,6 @@
 # ParkProof end-to-end tests
 
-Playwright tests that drive the **live site**, <https://www.parkproof.com.au/app/>, in emulated phones and a desktop browser, the way the manual test plan (the "test week" page) does by hand. Each test's title starts with the plan step ids it covers, in square brackets: `[L1][L2] the welcome screen opens...`. The JSON report keeps the titles, so results map back to the plan. One title id isn't from the plan: `[back]`, on the phone's back button tests (`back-nav.android.spec.ts`). Most of them also carry the plan's BK ids; the one that checks back on Home still leaves ParkProof covers no plan step on its own. The smoke test's sign read has no id: it covers no plan step on its own.
+Playwright tests that drive the **live site**, <https://www.parkproof.com.au/app/>, in emulated phones and a desktop browser, the way the manual test plan (the "test week" page) does by hand. Each test's title starts with the plan step ids it covers, in square brackets: `[L1][L2] the welcome screen opens...`. The JSON report keeps the titles, so results map back to the plan. Two title ids aren't from the plan. `[back]` is on the phone's back button tests (`back-nav.android.spec.ts`). Most of them also carry the plan's BK ids; the one that checks back on Home still leaves ParkProof covers no plan step on its own. `[offline]` is on the reminders tapped with no connection (`offline.android.spec.ts`). The smoke test's sign read has no id: it covers no plan step on its own.
 
 It runs against production on purpose: that's where the deploy, CloudFront, the signing key and the service worker are real. The price of that is a set of safety rules (below) that every spec follows and the harness enforces.
 
@@ -29,7 +29,7 @@ E2E_RESULTS_DIR=../e2e-run-2 npm run e2e -- specs/field-k.android.spec.ts
 
 In Windows cmd, `set E2E_RESULTS_DIR=..\e2e-run-2` first. The two runs still share the server's signing limit (below), so they take longer.
 
-Other settings: `E2E_BASE_URL` points the suite at another copy of the site (`E2E_BASE_URL=http://localhost:5173` for `npm run dev`; dev mode signs with a throwaway key, so the evidence checks fail there by design). `E2E_RECORDINGS_DIR` reads and writes recordings somewhere else (for a dry run with hand-made answers).
+Other settings: `E2E_BASE_URL` points the suite at another copy of the site (`E2E_BASE_URL=http://localhost:5173` for `npm run dev`; dev mode signs with a throwaway key, so the evidence checks fail there by design). The dev server has no service worker, so `offline.android.spec.ts` needs a production build: `npx vite build --outDir ../pp-build`, then `npx vite preview --outDir ../pp-build`, then `E2E_BASE_URL=http://localhost:4173` for the suite. `E2E_RECORDINGS_DIR` reads and writes recordings somewhere else (for a dry run with hand-made answers).
 
 Browsers: Playwright's own Chromium only (build 1223, already in the ms-playwright cache). Never an installed Chrome, and no WebKit. `@playwright/test` and `playwright` are both pinned to 1.60.0 in `package.json`: bump them together, or Playwright wants another browser build.
 
@@ -239,11 +239,13 @@ e2e/
     smoke.android.spec.ts       the live app opens, the privacy sentence, one sign read
     fixes.android.spec.ts       L1 to L6a, BK9, BK10, BK14: the update card, the install card, the app icons, and the Android menu hint (Chrome, Firefox, Edge, Samsung Internet)
     back-nav.android.spec.ts    BK1, BK3 to BK6: the phone's back goes up one screen at a time, a record goes back where it was opened from, screens open at their top and back restores the scroll, back closes the Share and I've left sheets first, and Confirm I've left at the bottom of a record takes it to its top, where its status says it ended, or on a short screen (320 x 460) just far enough down to show that status (and back on Home still leaves ParkProof)
+    offline.android.spec.ts     a parking reminder and a weekly one tapped with no connection, with ParkProof closed and open: each opens its screen from the app saved on the phone, and back goes Home. On the live site it fails until the deploy after 23 Dec 2026
     iphone.iphone.spec.ts       IP1 to IP12: the Home Screen app and Safari
     field-ef.android.spec.ts    E1 to E10 and F1 to F18: Settings, permits, reading signs
     field-gh.android.spec.ts    G1 to G22a and H1 to H9: saving with photos, re-check, Remind me, weekly reminders
     field-ij.android.spec.ts    I1 to I13, J7 to J9, J13: share links, handover, I've left
     field-k.android.spec.ts     K1 to K13: Got a fine?, the appeal, the language check
+    weak-signal.android.spec.ts ParkProof opens on a weak signal, when every request is sent and nobody answers
     desk.desktop.spec.ts        D3 to D12: the evidence file, the Windows commands, the website
   support/
     test.ts              the `test` to import: fixtures, and re-exports of everything below

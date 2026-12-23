@@ -20,6 +20,9 @@
 //
 // And the focus ring: a title that takes focus as its screen opens shows
 // none, and nothing a driver can use loses its own.
+//
+// And what the page waits for: nothing from another site, or the app saved on
+// the phone stays blank on a weak signal.
 import { describe, it, expect } from 'vitest'
 
 interface Fs {
@@ -266,6 +269,54 @@ describe('a button that is off', () => {
       }
     }
     expect(looksOn).toEqual([])
+  })
+})
+
+/**
+ * The stylesheets and scripts from another site that `html` waits for. A
+ * stylesheet holds up the page and its scripts until it arrives, unless it's
+ * for print. Its onload then has to put it to use, or it never is. A script
+ * holds up the ones after it, unless it's async.
+ */
+function waitsFor(html: string): string[] {
+  const tags = html.replace(/<!--[\s\S]*?-->/g, '').match(/<(?:link|script)\b[^>]*>/g) ?? []
+  return tags.filter((tag) => {
+    if (!/\s(?:href|src)="(?:https?:)?\/\//.test(tag)) return false
+    if (tag.startsWith('<script')) return !/\sasync\b/.test(tag)
+    if (!/\srel="stylesheet"/.test(tag)) return false
+    return !(/\smedia="print"/.test(tag) && /\sonload="this\.media='all'"/.test(tag))
+  })
+}
+
+describe('what the page waits for', () => {
+  // On a weak signal a request is sent and nobody answers. The app saved on
+  // the phone needs nothing from outside to open, but it waited for Google's
+  // font stylesheet, so it stayed blank for as long as that took.
+  it('is never something from another site', () => {
+    expect(waitsFor(fs.readFileSync(new URL('../index.html', SRC), 'utf8'))).toEqual([])
+    // An import in our own stylesheet is waited for in the same way.
+    expect(read('index.css')).not.toMatch(/@import\s+(?:url\()?\s*['"]?(?:https?:)?\/\//)
+  })
+
+  it('is found by the check above', () => {
+    const outside = 'href="https://fonts.example/css2?family=Inter"'
+    const waiting = [
+      `<link ${outside} rel="stylesheet" />`,
+      `<link\n  rel="stylesheet"\n  ${outside}\n>`,
+      // For print, and never put to use.
+      `<link ${outside} rel="stylesheet" media="print" />`,
+      '<script src="//cdn.example/x.js">',
+      '<script defer src="https://cdn.example/x.js">',
+    ]
+    const fine = [
+      `<link ${outside} rel="stylesheet" media="print" onload="this.media='all'" />`,
+      '<link rel="preconnect" href="https://fonts.example" />',
+      '<link rel="stylesheet" href="/app/assets/index.css">',
+      '<script async src="https://cdn.example/x.js">',
+      '<script type="module" src="/src/main.tsx">',
+      `<!-- <link ${outside} rel="stylesheet" /> -->`,
+    ]
+    expect(waitsFor([...waiting, ...fine].join('\n'))).toEqual(waiting)
   })
 })
 
