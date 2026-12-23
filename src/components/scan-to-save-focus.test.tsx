@@ -105,6 +105,11 @@ const backend: PhotoBackend = {
   listMeta: () => memory.current.listMeta(),
   delete: (key) => memory.current.delete(key),
 }
+/** The next photo taken can't be kept. The logger saves the scan's sign photo first, and that one has to work. */
+async function failTheNextPhoto() {
+  await waitFor(() => expect(memory.current.records.size).toBe(1))
+  failing = 1
+}
 
 beforeAll(async () => {
   await i18n.changeLanguage('en')
@@ -258,7 +263,7 @@ describe("The logger's car photo", () => {
 
   it("one that couldn't be kept: Retry hands focus to the photo", async () => {
     await openLogger()
-    failing = 1
+    await failTheNextPhoto()
     await photoArrives(inputs()[0])
     await waitFor(() => button(t('common.retry')))
     await tap(t('common.retry'))
@@ -308,7 +313,7 @@ describe('The condition photos and the proof of payment', () => {
   it.each(PHOTOS.slice(0, 2))("%s that couldn't be kept: Retry hands focus to the photo", async (_name, section, _take, role, alt) => {
     await openLogger()
     await tap(t(section))
-    failing = 1
+    await failTheNextPhoto()
     await photoArrives(inputFor(role))
     await waitFor(() => button(t('common.retry')))
     await tap(t('common.retry'))

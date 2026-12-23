@@ -95,12 +95,14 @@ function pick(container: HTMLElement, role: string, text: string, lastModified =
 }
 
 describe('adding photos after saving', () => {
-  it('offers both actions on a record that has not ended, and neither once it has', () => {
+  it('offers both actions on a record that has not ended, and neither once it has', async () => {
     saveSession(record())
     renderDetail(record())
     expect(screen.getByRole('button', { name: 'Add condition photos' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add a photo of your ticket or permit' })).toBeTruthy()
     cleanup()
+    // Two screens in a row: the wait keeps the PDF mock for the second (settle-imports.ts).
+    await vi.dynamicImportSettled()
     const ended = record({ ended_at: '2026-11-08T02:00:00.000Z' })
     saveSession({ ...ended, id: 'rec-ended' })
     renderDetail({ ...ended, id: 'rec-ended' })

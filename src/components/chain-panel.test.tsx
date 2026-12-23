@@ -639,7 +639,7 @@ describe('the record screen', () => {
     expect(screen.queryByText(/^Your phone was/)).toBeNull()
   })
 
-  it('a departure that will never be signed here says so instead of "Not signed yet"', () => {
+  it('a departure that will never be signed here says so instead of "Not signed yet"', async () => {
     // A v2 chain whose key isn't on this device: no departure part can be added.
     markEndedOnThisDevice('rec-1')
     renderDetail(makeSession({ ended_at: ENDED, addenda: [] }))
@@ -648,6 +648,8 @@ describe('the record screen', () => {
     expect(row).not.toContain(i18n.t('verifier.link.pending'))
     expect(getSession('rec-1')!.chain_key).toBeUndefined()
     cleanup()
+    // Two screens in a row: the wait keeps the PDF mock for the second (settle-imports.ts).
+    await vi.dynamicImportSettled()
     localStorage.clear()
 
     // An old record, ended long ago before the ended-here mark existed: no catch-up will come.
