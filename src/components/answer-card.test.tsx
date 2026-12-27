@@ -421,5 +421,19 @@ describe('who the card tells "With your permit: You can park here"', () => {
     expectRedLine(card(t('result.answer.permitHoldersOnly')))
   })
 
+  // The UI review's should-1: parking-sign.json's until is the zone's end, repeated as the heads-up.
+  it("a holder's line shows no time when the time is the reading's own heads-up; the heads-up still gives it", () => {
+    const zoneEnds = new Date(Date.now() + 82 * 60_000).toISOString()
+    show(
+      answer({ is_permit_zone: true, permit_area: '25', until: zoneEnds, next_transition: { when: zoneEnds, change: 'Permit zone ends' } }),
+      [RESIDENT_25],
+    )
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expect(within(c).getByText(t('result.canPark'))).toBeTruthy()
+    expect(within(c).queryByText(/Until/)).toBeNull()
+    expect(within(c).queryByText(COUNTDOWN)).toBeNull()
+    expect(screen.getByText('Permit zone ends')).toBeTruthy()
+    expect(screen.getByText(/^Heads up/i)).toBeTruthy()
+  })
 
 })

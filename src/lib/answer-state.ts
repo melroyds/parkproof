@@ -155,6 +155,22 @@ function holderFor(
 }
 
 /**
+ * The reading's leave-by time is its own heads-up: `until` and
+ * `next_transition.when` are the same moment. The prompt never puts a
+ * transition at `until` (it would only repeat the answer), but an older
+ * reading did exactly that with a permit zone's end: until and the heads-up
+ * "Permit Zone ends, anyone can park" both at 11 pm (parking-sign.json).
+ * Under a permit condition that time is the end of the window, which is
+ * no leave-by time for a holder, so their line shows none. The heads-up
+ * below the card still gives the time, when it is within three hours.
+ */
+function untilIsItsOwnHeadsUp(result: Pick<ParkingRules, 'until' | 'next_transition'>): boolean {
+  const until = typeof result.until === 'string' ? Date.parse(result.until) : NaN
+  const when = typeof result.next_transition?.when === 'string' ? Date.parse(result.next_transition.when) : NaN
+  return Number.isFinite(until) && until === when
+}
+
+/**
  * The answer card's state for an answer, the driver's usable saved permits
  * (in saved order) and their answer so far to the permit's question (null
  * until they answer). Every row of the state table in the audit plan:
@@ -171,8 +187,10 @@ function holderFor(
  * | nothing else, unsure                           | unsure    | probably with until   |
  * | nothing else, sure                             | go        | pill with until       |
  *
- * A condition can carry an unsure reason too: the card adds the reason and
- * a line to check the sign, and a pay-only pill becomes "Probably until".
+ * A holder's line shows no time when the answer's until is its own
+ * heads-up (untilIsItsOwnHeadsUp). A condition can carry an unsure reason
+ * too: the card adds the reason and a line to check the sign, and a
+ * pay-only pill becomes "Probably until".
  */
 export function answerStateFor(
   result: ParkingRules,
@@ -194,7 +212,7 @@ export function answerStateFor(
       conditions,
       unsure,
       holder,
-      time: holder !== null && timed ? 'holderLine' : 'none',
+      time: holder !== null && timed && !untilIsItsOwnHeadsUp(result) ? 'holderLine' : 'none',
       withoutPermitKicker: false,
     }
   }
