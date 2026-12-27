@@ -2013,7 +2013,8 @@ function App() {
             header — otherwise the page reads as two stacked heroes. */}
         {!hasLiveCard && sessionCount === 0 ? (
           <div className="flex justify-end">
-            <LanguageSelector />
+            {/* At the right of the header: its list lines up with the button's right edge, on screen. */}
+            <LanguageSelector align="end" />
           </div>
         ) : hasLiveCard ? (
           // Replace the decorative hero with the live status when there's an

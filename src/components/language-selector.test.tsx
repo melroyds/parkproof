@@ -21,6 +21,7 @@ import i18n, { SUPPORTED_LANGUAGES } from '../lib/i18n'
 import { levelOf } from '../lib/back-nav'
 import { useBackNavigation } from '../lib/use-back-nav'
 import LanguageSelector from './LanguageSelector'
+import appSource from '../App.tsx?raw'
 
 /** The app: system back runs, so a press closes the list as it does on Home. */
 function Shell({ children }: { children: ReactNode }) {
@@ -211,5 +212,35 @@ describe('What a screen reader and speech control get from the language list', (
     await settle()
     expect(within(list()).getByRole('button', { name: 'हिन्दी' }).getAttribute('aria-current')).toBe('true')
     expect(within(list()).getByRole('button', { name: 'English' }).hasAttribute('aria-current')).toBe(false)
+  })
+})
+
+// The delta review of the audit fixes (UI-S2): on the welcome screen the button sits at the right of the
+// header, and the list, centred under it, ran 29 px off the screen at 390 px (and 29 px at 320 px), cutting off
+// its right border, the focus ring's right side and the check mark, with a sideways scroll. The real layout is
+// checked in e2e (a11y.android.spec.ts); here, which edge the list hangs from.
+describe('Where the list opens', () => {
+  async function openWith(align?: 'center' | 'end') {
+    render(<Shell>{align ? <LanguageSelector align={align} /> : <LanguageSelector />}</Shell>)
+    tap(screen.getByRole('button', { name: triggerName('English') }))
+    await settle()
+    return list().className.split(/\s+/)
+  }
+
+  it('centred under the button by default, as on Home with records', async () => {
+    const classes = await openWith()
+    expect(classes).toEqual(expect.arrayContaining(['left-1/2', '-translate-x-1/2']))
+    expect(classes).not.toContain('right-0')
+  })
+
+  it('lined up with the button\'s right edge for a button at the right of the screen', async () => {
+    const classes = await openWith('end')
+    expect(classes).toContain('right-0')
+    expect(classes).not.toContain('left-1/2')
+    expect(classes).not.toContain('-translate-x-1/2')
+  })
+
+  it('the welcome screen puts its button at the right, so it asks for that', () => {
+    expect(appSource).toMatch(/<div className="flex justify-end">\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<LanguageSelector align="end" \/>/)
   })
 })

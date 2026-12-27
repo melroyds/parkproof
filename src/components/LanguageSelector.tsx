@@ -48,8 +48,14 @@ const FLAG_COMPONENTS: Record<string, typeof AU> = {
  * reader says the language now in use. Each native name carries its own
  * lang (A11Y-06), so a voice reads हिन्दी as Hindi on an English page. The
  * flags are decoration: the names say it all.
+ *
+ * The list opens centred under the button, or, with `align="end"`, lined
+ * up with its right edge: on the welcome screen the button sits at the
+ * right of the header, and a centred list ran 29 px off the screen, cutting
+ * off its right border, the focus ring's right side and the check mark, and
+ * making the page scroll sideways (the delta review of the audit fixes).
  */
-export default function LanguageSelector() {
+export default function LanguageSelector({ align = 'center' }: { align?: 'center' | 'end' } = {}) {
   const { t, i18n } = useTranslation()
   const current = (i18n.resolvedLanguage ?? 'en') as LanguageCode
   const activeLang =
@@ -136,7 +142,7 @@ export default function LanguageSelector() {
           ref={listRef}
           id={listId}
           aria-label={t('language.title')}
-          className="absolute left-1/2 -translate-x-1/2 mt-2 z-20 w-56 bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden"
+          className={`absolute ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} mt-2 z-20 w-56 bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden`}
         >
           {SUPPORTED_LANGUAGES.map((lang) => {
             const Flag = FLAG_COMPONENTS[lang.country]

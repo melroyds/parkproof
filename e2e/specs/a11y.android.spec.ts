@@ -172,4 +172,21 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
     await expect(storageNotice(page)).toBeVisible()
     expect(await noticeCloseOnTop(page), 'the notice is on top again').toBe(true)
   })
+
+  // The delta review (UI-S2): on the welcome screen the language button sits at the right of the header, and
+  // its list, centred under it, ran 29 px off the screen, cutting off its right border, the focus ring's right
+  // side and the check mark, and the page scrolled sideways (WCAG 1.4.10). It now lines up with the button's
+  // right edge.
+  test(`[a11y] the welcome screen's language list stays on the screen, on ${size}`, async ({ app, page }) => {
+    if (viewport) await page.setViewportSize(viewport)
+    expect(await app.open()).toBe('welcome')
+    const width = page.viewportSize()!.width
+    await page.getByRole('button', { name: `English ${t('language.title')}`, exact: true }).click()
+    const list = page.getByRole('list', { name: t('language.title') })
+    await expect(list).toBeVisible()
+    const box = (await list.boundingBox())!
+    expect(box.x, 'its left edge is on the screen').toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width, 'its right edge is on the screen').toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scroll').toBeLessThanOrEqual(width)
+  })
 }
