@@ -120,7 +120,7 @@ Each test feeds the next. E saves your name and a permit that F and G use. G mak
    - Expected: "✓ Subscribed on this device", the copy "Turning it on sets no reminder by itself", and **Reminders not arriving? Reconnect**.
    - Tap Reconnect. Expected: "Reconnected. Your upcoming reminders on this device will use the new connection." The reliability line sits underneath.
    - If it says **Enable push** instead, tap it and allow. Note that it did.
-10. **Open privacy policy**. Expected to find: ParkProof works without an account and the server signs details without keeping a copy; what goes to the AI with each scan (the photo, location, saved permit types); notice photos; weekly push reminders kept only while they're on.
+10. **Open privacy policy**. Expected to find: ParkProof works without an account and the server signs details without keeping a copy; what goes to the AI with each scan (the photo, location, saved permit types, and the language ParkProof is set to); notice photos; weekly push reminders kept only while they're on.
 
 **Per-browser settings (Samsung)**
 11. Samsung: open Settings. Expected: no name and no permits. They live in each browser, not the account.
@@ -142,9 +142,9 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 
 **Partly obscured (iPhone, 3 min)**
 1. Scan, **From library**, photo 2 (thumb over the sign), Translate.
-   - Expected: the answer card still answers, using the strictest reading.
-   - Expected banner: "Part of this sign is hard to read", "The answer above uses the most restrictive reading. Check the sign yourself before you leave the car." and "A sign that can't be read clearly is worth keeping a record of."
-   - Expected: "What the AI noticed" lists what was hidden. The "On the sign" text describes the sign only, not the AI's complaints.
+   - Expected: the answer card still answers, using the strictest reading. Where that reading lets you park, the headline says "You can probably park here", the time shows as "Probably until 5:06 pm" with a dashed underline, and the card says why ("Part of this sign is hard to read") and "Check the end time on the sign before you leave the car." (with no time: "Check the sign before you leave the car."). A "Don't park here" answer stays as it is.
+   - Expected banner under the card: "Part of this sign is hard to read", "The answer above uses the most restrictive reading. Check the sign yourself before you leave the car.", what the AI noticed was hidden as a list, and "A sign that can't be read clearly is worth keeping a record of."
+   - Expected: the "On the sign" text describes the sign only, not the AI's complaints.
    - If the AI calls it readable, cover more and try once more. Then move on.
 2. **Scan another sign**. Don't save this one.
 
@@ -161,12 +161,13 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 
 **Permit zone (iPhone, 4 min)**
 7. Scan, library, photo 4 (permit zone), Translate.
-   - Expected: the main answer card is the standard answer. Your permit doesn't change it.
-   - Expected: "Permit Area 25 only right now" and "Your saved permit for Area 25 matches this zone."
-   - Expected question: "Is this permit for this car, and displayed or registered to it?" Nothing is ticked for you.
-   - If the sign prints "permit holders excepted", expected: a separate "With your permit" block that quotes the sign, then "ParkProof only reads what the sign prints. Check the conditions on your permit too."
-8. Answer **No**. Expected: "Then the permit can't be used for this park. Don't park in this permit zone without a valid permit for it." Save stays blocked.
-9. Answer **Yes**, tick the permit acknowledgement, **Save & remind me**.
+   - Expected: the answer card's headline names the condition, "Permit Area 25 holders only". There's no "Standard answer" label and no "You can park here" headline. Under it, two answers, each labelled with whom it's for: "Without a permit: Don't park here" and "With your permit, Resident parking permit · Area 25: You can park here".
+   - Expected: a time only if the sign sets a time limit for permit holders too, and then only on the "With your permit" line. A permit zone with no time limit shows no time anywhere in the card.
+   - Expected in the card, under the two answers: "You can park here only if you hold a valid permit for Permit Area 25..." and "Your saved permit for Area 25 matches this zone."
+   - Expected question, also in the card: "Is this permit for this car, and displayed or registered to it?" Nothing is ticked for you.
+   - If the sign prints "permit holders excepted", expected: a separate "With your permit" block under the card that quotes the sign, then "ParkProof only reads what the sign prints. Check the conditions on your permit too."
+8. Answer **No**. Expected: "Then the permit can't be used for this park. Don't park in this permit zone without a valid permit for it." The card's two answers turn into one red line, "Don't park here without a permit.", with no time, and the "With your permit" block under the card, if there was one, goes. A fresh unticked box for another valid permit shows. Save stays blocked.
+9. Answer **Yes**. Expected: the two labelled answers come back. With your saved area matching the sign's, Yes alone unlocks the save button: there's no box to tick. **Save & remind me**.
    - Expected in the logger: **Who's driving? (optional)** filled with your name (T7 adds this field; without T7 the name still goes into the record unseen). The proof section shows "Add a photo of your ticket or permit (optional)".
 10. Take the proof photo (anything will do). Expected: the type choice appears only now, with **Permit displayed** already picked. **Save record**. This is **Record P**. On the reminder screen, go Home.
 11. Open Record P. Tap **Add a photo of your ticket or permit**. Expected: **Permit displayed** preselected again, the same as on the save screen. Cancel.
@@ -174,22 +175,22 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 **Weekly restriction (iPhone, 4 min)**
 12. Scan, library, photo 5 (clearway or street sweeping), Translate.
     - Expected: "This sign has a weekly restriction. You can set a reminder after you save."
-    - If the answer is "You can park" with a time limit, expected also: "Your permit may allow more time under Victoria rules. ParkProof doesn't calculate that. Check the conditions on your permit or with your council." (Your resident permit is saved.)
+    - Expected: no "Your permit may allow more time under Victoria rules..." line, even with your resident permit saved and a "You can park here" answer with an "Until" time. That time is when the clearway or the sweeping starts, and no permit lets a car stay into a clearway, a no stopping or no parking time, street sweeping or a tow-away area.
 13. **Save & remind me** (or **Log it anyway** if the answer is "Don't park here"), skip the photos, **Save record**. This is **Record W**.
     - Expected on the reminder screen: "Weekly restriction on this sign", a line saying what and when, and **Remind me every week**.
 14. Tap **Remind me every week**. Expected: a sheet with "Check these days and times against the sign", the editor filled in with the kind, days, start and end from the sign, and "The sign also says: ..." if it has exceptions.
 15. Compare the days and times with photo 5. Fix anything wrong (note what). **Save**.
     - Expected: "Weekly reminder saved." The offer now says "You already have a weekly reminder for this."
 
-**Optional (2 min): accessible bay.** Only if you kept the accessible permit and there's a bay nearby. Scan it. Expected question: "The permit holder is in the car with me and getting out here, and their permit is displayed." Answer No. Expected: "Then the permit can't be used for this park. Don't park in the accessible bay."
+**Optional (2 min): accessible bay.** Only if you kept the accessible permit and there's a bay nearby. Scan it. Expected: the headline "Accessible permit holders only", then "Without a permit: Don't park here" and "With your permit, Accessible parking permit: You can park here". Expected question, in the card: "The permit holder is in the car with me and getting out here, and their permit is displayed." Answer No. Expected: "Then the permit can't be used for this park. Don't park in the accessible bay." and the two answers turn into "Don't park here without a permit."
 
 **Pass**
-- [ ] Obscured banner shown, answer still the strictest one
+- [ ] Obscured banner shown, answer still the strictest one, saying "probably" with the reason where it lets you park
 - [ ] No-readable-sign screen, Retake, and Log without a sign all work; Record N saved with its caption
 - [ ] Backup prompt once on Android 2, never on the iPhone or Samsung
-- [ ] Area match line, permit question not pre-ticked, "No" blocks the save
+- [ ] Permit zone headline "Permit Area 25 holders only" with the two labelled answers; area match line, permit question not pre-ticked; "No" turns the card to "Don't park here without a permit." and blocks the save
 - [ ] Driver name prefilled; "Permit displayed" preselected on save and on the record screen
-- [ ] Weekly hint shown; the weekly rule prefilled from the sign and saved
+- [ ] Weekly hint shown, with no "may allow more time" line; the weekly rule prefilled from the sign and saved
 
 ---
 
@@ -198,7 +199,7 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 Makes: **Record A** (the main record, iPhone), **Record S** (Samsung), **Record D** (desktop). Sets the reminders in the ledger (section 5).
 
 **Record A with photos (iPhone, 8 min)**
-1. At the car, scan the real sign (photo 1 or live). Tick any gate that applies to you, such as "I've paid".
+1. At the car, scan the real sign (photo 1 or live). Tick any gate that applies to you, such as "I've paid" (the tick boxes are in the answer card, under its headline).
 2. **Save & remind me**. Expected section order: Location, Car at the spot, Who's driving? (your name), **Record the car's condition (optional)** (closed), Proof of payment or permit, Save record.
 3. Allow location. Take the car photo.
 4. Open **Record the car's condition (optional)**. Tap **Front**.
