@@ -17,6 +17,7 @@ import {
   answerConditionsOf,
   answerHeadlineFor,
   answerStateFor,
+  permitConditionWithoutHolder,
   unsureCheckKey,
   unsureReasonOf,
   type AnswerState,
@@ -506,6 +507,7 @@ describe("the driver's answer to the permit's question", () => {
   it('No takes the holder away: the card says not to park without a permit, with no time', () => {
     expect(answerStateFor(zone, [RESIDENT_25], 'no')).toEqual(state({ kind: 'condition', conditions: ['permitZone'], time: 'none' }))
     expect(answerStateFor(bay, [ACCESSIBLE], 'no')).toEqual(state({ kind: 'condition', conditions: ['accessible'], time: 'none' }))
+    expect(permitConditionWithoutHolder(answerStateFor(zone, [RESIDENT_25], 'no'))).toBe(true)
   })
 
   it('Yes, or no answer yet, keeps the holder and the time on their line', () => {
@@ -521,6 +523,17 @@ describe("the driver's answer to the permit's question", () => {
     const excepted = answer({ permit_exception: [exception('resident')] })
     expect(answerStateFor(excepted, [RESIDENT_25], 'no')).toEqual(answerStateFor(excepted, [RESIDENT_25]))
     expect(answerStateFor(answer({ requires_ticket: true }), [], 'no').time).toBe('pill')
+  })
+})
+
+describe('permitConditionWithoutHolder: the card says not to park without a permit', () => {
+  it('a permit condition with no holder, and nothing else', () => {
+    expect(permitConditionWithoutHolder(state({ kind: 'condition', conditions: ['accessible'] }))).toBe(true)
+    expect(permitConditionWithoutHolder(state({ kind: 'condition', conditions: ['permitZone', 'pay'] }))).toBe(true)
+    expect(permitConditionWithoutHolder(state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone' }))).toBe(false)
+    expect(permitConditionWithoutHolder(state({ kind: 'condition', conditions: ['pay'] }))).toBe(false)
+    expect(permitConditionWithoutHolder(state({ kind: 'go' }))).toBe(false)
+    expect(permitConditionWithoutHolder(state({ kind: 'stop', time: 'none' }))).toBe(false)
   })
 })
 

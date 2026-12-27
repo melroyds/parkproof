@@ -20,7 +20,13 @@ import {
   type PermitCheck,
   type ResultAnswers,
 } from '../lib/permit-answer'
-import { UNSURE_REASON_KEYS, answerHeadlineFor, answerStateFor, unsureCheckKey } from '../lib/answer-state'
+import {
+  UNSURE_REASON_KEYS,
+  answerHeadlineFor,
+  answerStateFor,
+  permitConditionWithoutHolder,
+  unsureCheckKey,
+} from '../lib/answer-state'
 import { PERMIT_TYPE_KEYS, STATE_NAME_KEYS } from '../lib/profile'
 import { submitFeedback } from '../lib/feedback'
 import { PARKING_APPS, launchUrlFor, type ParkingApp } from '../lib/parking-apps'
@@ -431,7 +437,9 @@ export default function ParkingResult({
   // The driver's answer to the permit's question goes in too: after No,
   // the card no longer says "With your permit: You can park here".
   const answerState = useMemo(() => answerStateFor(result, permits, permitCheck), [result, permits, permitCheck])
-  const mayAllowMore = showsMayAllowMore(result, permits)
+  // "Your permit may allow more time", never under a card that says not to
+  // park without a permit (answer-state.ts, permitConditionWithoutHolder).
+  const mayAllowMore = showsMayAllowMore(result, permits) && !permitConditionWithoutHolder(answerState)
   const headline = answerHeadlineFor(answerState, result)
   const headlineId = useId()
   const linesId = useId()

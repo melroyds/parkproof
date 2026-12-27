@@ -261,6 +261,20 @@ export function answerHeadlineFor(state: AnswerState, result: Pick<ParkingRules,
   }
 }
 
+/**
+ * The headline is a permit condition with no holder: the card says "Don't
+ * park here without a permit." Then nothing below it may suggest the
+ * driver's saved permit gets them more time ("Your permit may allow more
+ * time"): it can't meet the condition in force (a resident permit at an
+ * accessible bay, an accessible permit at a permit zone, a zone permit
+ * whose area isn't the sign's or couldn't be compared), or they have just
+ * said it can't be used here.
+ */
+export function permitConditionWithoutHolder(state: Pick<AnswerState, 'conditions' | 'holder'>): boolean {
+  const first = state.conditions[0]
+  return (first === 'accessible' || first === 'permitZone') && state.holder === null
+}
+
 /** The line that says why an unsure answer is unsure. */
 export const UNSURE_REASON_KEYS: Readonly<Record<UnsureReason, string>> = {
   obscured: 'unclearSign.obscuredTitle',

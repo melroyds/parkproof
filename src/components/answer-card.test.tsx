@@ -366,6 +366,7 @@ describe('the rest of the screen', () => {
 describe('who the card tells "With your permit: You can park here"', () => {
   const RESIDENT_NO_AREA: SavedPermit = { ...RESIDENT_25, id: 'p-res-x', area: null }
   const BUSINESS_25: SavedPermit = { id: 'p-bus', type: 'business', state: 'VIC', area: 'Zone 25', expires_on: null }
+  const mayAllowMore = () => screen.queryByText(/^Your permit may allow more time/)
 
   /** The card's red line in place of the two labelled answers: no "You can park here", no time. */
   function expectRedLine(c: HTMLElement) {
@@ -414,6 +415,8 @@ describe('who the card tells "With your permit: You can park here"', () => {
     fireEvent.click(save())
     expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
     expect(onLogSession.mock.calls[0][0].permit_context?.type).toBe('resident')
+    // No "may allow more time" under a card that says not to park without a permit.
+    expect(mayAllowMore()).toBeNull()
   })
 
   it('a zone that names no area, with a saved permit for Zone 25: nothing to compare, so the red line', () => {
@@ -436,4 +439,22 @@ describe('who the card tells "With your permit: You can park here"', () => {
     expect(screen.getByText(/^Heads up/i)).toBeTruthy()
   })
 
+  // The code review's R4: "may allow more time" under "Don't park here without a permit."
+  it('"Your permit may allow more time" never follows the red line', () => {
+    show(answer({ is_permit_zone: true }), [ACCESSIBLE])
+    expect(within(card(t('result.answer.permitHoldersOnly'))).getByText(t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(mayAllowMore()).toBeNull()
+    cleanup()
+    show(answer({ requires_disabled_permit: true }), [RESIDENT_12])
+    expect(within(card(t('result.answer.accessibleOnly'))).getByText(t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(mayAllowMore()).toBeNull()
+  })
+
+  it('a holder keeps it, until they answer No', () => {
+    show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_25])
+    expect(mayAllowMore()).not.toBeNull()
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    fireEvent.click(within(within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })).getByRole('radio', { name: 'No' }))
+    expect(mayAllowMore()).toBeNull()
+  })
 })
