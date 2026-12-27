@@ -226,11 +226,15 @@ describe('focus ring', () => {
   // one after a key press, and Safari has its own ideas after a tap.
   it('is off for what only the app itself puts focus on', () => {
     const css = read('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
-    // Same layer, same specificity: the later rule wins.
-    const ring = css.indexOf('[tabindex]:focus-visible')
+    // Same layer, same specificity: the later rule wins. So the rule that
+    // turns the ring off comes after every rule that draws or changes it
+    // (the ring itself is :is(..., [tabindex], ...):focus-visible).
+    const ring = css.search(/:is\([^)]*\[tabindex\][^)]*\):focus-visible/)
     const none = css.search(/\[tabindex='-1'\]:focus-visible\s*\{\s*outline:\s*none;/)
+    const focusRules = [...css.matchAll(/[^{}]*:focus-visible[^{}]*\{/g)].map((m) => m.index)
     expect(ring).toBeGreaterThan(-1)
     expect(none).toBeGreaterThan(ring)
+    expect(Math.max(...focusRules)).toBeLessThanOrEqual(none)
   })
 
   it('stays on every control: none has tabindex -1', () => {
