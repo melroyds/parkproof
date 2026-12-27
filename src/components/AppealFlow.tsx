@@ -10,6 +10,7 @@ import BrandMark from './BrandMark'
 import BackButton from './ui/BackButton'
 import Button from './ui/Button'
 import Card from './ui/Card'
+import Textarea from './ui/Textarea'
 
 interface Props {
   /**
@@ -243,12 +244,16 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
               {t('appeal.resetDraft')}
             </button>
           </div>
-          <textarea
+          {/* ParkProof drafts the letter in English, for the council, in any
+              app language: lang="en" has a screen reader voice set to the
+              driver's language read it as English (WCAG 3.1.2). */}
+          <Textarea
             value={editedLetter}
             onChange={(e) => setEditedLetter(e.target.value)}
             rows={16}
+            lang="en"
             aria-labelledby="appeal-letter-label"
-            className="w-full text-sm text-ink-900 bg-paper-50 border border-paper-300 rounded-xl p-3 leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-y"
+            className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-y"
           />
         </Card>
 
@@ -272,14 +277,19 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
             </button>
           )}
         </div>
-        {pdfError && (
-          <div className="gf-card mt-3 bg-accent-50 p-3 text-sm">
-            <p className="font-display font-bold text-ink-900 mb-1">
-              {t('session.pdfErrorHeader')}
-            </p>
-            <p className="text-xs text-ink-700 leading-relaxed mt-1">{t('session.pdfErrorHelp')}</p>
-          </div>
-        )}
+        {/* The PDF's failure, in an alert region that is here before it
+            (audit A11Y-04), so a screen reader says it. Empty, it takes no
+            room. */}
+        <div role="alert">
+          {pdfError && (
+            <div className="gf-card mt-3 bg-accent-50 p-3 text-sm">
+              <p className="font-display font-bold text-ink-900 mb-1">
+                {t('session.pdfErrorHeader')}
+              </p>
+              <p className="text-xs text-ink-700 leading-relaxed mt-1">{t('session.pdfErrorHelp')}</p>
+            </div>
+          )}
+        </div>
 
         <p className="text-xs mt-4 text-center leading-relaxed" style={{ color: '#A9CFBE' }}>
           {t('appeal.reviewDisclaimer')}

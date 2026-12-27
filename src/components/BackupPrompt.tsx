@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { backupPromptShown, markBackupPromptShown, shouldOfferBackup } from '../lib/backup-prompt'
 import { isAndroid, isAndroidWebView, isIos, isSamsungInternet, isStandalone } from '../lib/platform'
 import { useOpenWhenBackCanClose } from '../lib/use-back-nav'
@@ -122,13 +122,14 @@ function BackupDialog({
   useEffect(() => {
     openedAt.current = Date.now()
   }, [])
+  // A completed click outside closes it (audit A11Y-08), counted as seen
+  // once the grace time has passed.
+  const backdrop = useBackdropClose(() => onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS))
   const [homeScreen] = useState(homeScreenKey)
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e)) onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
-      }}
+      {...backdrop}
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"

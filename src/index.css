@@ -177,13 +177,7 @@ h1, h2, h3, h4, .font-display {
   filter: drop-shadow(0 6px 14px rgba(11, 26, 20, 0.22));
 }
 .gf-btn:hover { filter: drop-shadow(0 9px 20px rgba(11, 26, 20, 0.28)); }
-/* The clip-path eats the global focus outline's offset (and a brand-on-brand
-   ring would vanish on the pine button). Swap to a high-contrast inset
-   double-ring that renders inside the clip and stays visible. */
-.gf-btn:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--color-brand-800);
-}
+/* Its focus ring is drawn inside the clip: see "Focus ring" below. */
 
 /* ─── Landing-hero animation ───────────────────────────────────────────
    One-time sequence: the scan sweeps the sign, the verdict record rises in,
@@ -215,21 +209,55 @@ h1, h2, h3, h4, .font-display {
 .gf-hero-seal { animation: gf-hero-stamp 0.45s ease-out 0.95s both; transform-box: fill-box; transform-origin: center; }
 .gf-hero-pulse { animation: gf-hero-pulse 0.75s ease-out 0.98s both; transform-box: fill-box; transform-origin: center; }
 
-/* ─── Focus ring ──────────────────────────────────────────────────── */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible,
-[role="button"]:focus-visible {
-  outline: 2px solid var(--color-brand-500);
+/* ─── Focus ring ──────────────────────────────────────────────────────
+   Keyboard focus shows on whatever the control sits on (WCAG 2.4.7, and
+   3:1 for the ring, 1.4.11). Pine (brand-500) was 1.57:1 on the vault, and
+   a chamfer's clip-path cut the ring off its own box (audit A11Y-01, -02).
+   - On the vault: mint. 8.05:1 on brand-800, 7.21:1 on its guilloché stripe,
+     6.85:1 on a glass row (6.19:1 where a stripe shows through the glass),
+     3.20:1 on the live card's amber-700 and 4.09:1 on its red-700.
+   - Inside a light surface (a white card or sheet, paper-50 to -200,
+     brand-50, accent-50, amber-50, red-50): brand-800, 10.58:1 or more.
+     A new light surface class goes in both lists below.
+   - A chamfered box (.gf-card, .gf-card-lg) draws its own ring inside, 2 to
+     4 px in from its edge, because its clip-path removes anything outside
+     the cut shape. Brand-800 when the box itself is light. .gf-btn keeps
+     its inset double ring.
+   No border-radius: a ring follows its control's own shape. Unlayered, so
+   it beats Tailwind's utilities, and between these rules the later one wins
+   at equal specificity, so the order matters: the overrides set only
+   outline-color or outline-offset, and the tabindex -1 rule stays last
+   (src/lib/focus-ring-static.test.ts, focus-ring-contrast.test.ts). */
+:is(a, button, input, textarea, select, summary, [tabindex], [role="button"]):focus-visible {
+  outline: 2px solid var(--color-mint);
   outline-offset: 2px;
-  border-radius: 4px;
+}
+:where(.bg-white, .bg-paper-50, .bg-paper-100, .bg-paper-200, .bg-brand-50, .bg-accent-50, .bg-amber-50, .bg-red-50)
+  :is(a, button, input, textarea, select, summary, [tabindex], [role="button"]):focus-visible {
+  outline-color: var(--color-brand-800);
+}
+:is(.gf-card, .gf-card-lg):focus-visible {
+  outline-offset: -4px;
+}
+:is(.gf-card, .gf-card-lg):is(.bg-white, .bg-paper-50, .bg-paper-100, .bg-paper-200, .bg-brand-50, .bg-accent-50, .bg-amber-50, .bg-red-50):focus-visible {
+  outline-color: var(--color-brand-800);
+}
+/* A summary fills its details, so a details that clips its overflow (the
+   result's "View the photo") would cut a ring drawn outside it. */
+details.overflow-hidden > summary:focus-visible {
+  outline-offset: -4px;
+}
+/* The primary button's chamfer (.gf-btn) clips any outline, and a pine ring
+   would vanish on the pine button: a white and brand-800 inset double ring
+   instead, drawn inside the clip. */
+.gf-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--color-brand-800);
 }
 /* tabindex -1 is where the app itself puts focus (a title, a photo, a status
    line). None of them is a control, so none shows the ring. Here and not only
-   as outline-none, because the rule above is unlayered and beats utilities. */
+   as outline-none, because the rules above are unlayered and beat utilities.
+   Last, so it wins over each of them. */
 [tabindex='-1']:focus-visible {
   outline: none;
 }

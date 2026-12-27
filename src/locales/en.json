@@ -554,7 +554,11 @@
     "emptyHelp": "Scan a sign and log a park. It'll appear here.",
     "expired": "Expired",
     "noExpiry": "No expiry",
-    "noSignBadge": "No posted restrictions captured"
+    "noSignBadge": "No posted restrictions captured",
+    "storageEvicted_one": "On {{when}}, your device storage was full, so {{count}} older parking record was deleted to make space.",
+    "storageEvicted_other": "On {{when}}, your device storage was full, so {{count}} older parking records were deleted to make space.",
+    "storagePhotos_one": "On {{when}}, your device storage was full, so the photo from {{count}} older parking record was removed to make space.",
+    "storagePhotos_other": "On {{when}}, your device storage was full, so photos from {{count}} older parking records were removed to make space."
   },
   "session": {
     "header": "Parking record",

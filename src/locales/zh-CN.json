@@ -398,7 +398,11 @@
     "emptyHelp": "扫一个标志、记一次停车,它就会出现在这里。",
     "expired": "已过期",
     "noExpiry": "无到期时间",
-    "noSignBadge": "未记录已张贴的限制"
+    "noSignBadge": "未记录已张贴的限制",
+    "storageEvicted_one": "在 {{when}},你的设备存储已满,因此为了腾出空间,删除了 {{count}} 条较旧的停车记录。",
+    "storageEvicted_other": "在 {{when}},你的设备存储已满,因此为了腾出空间,删除了 {{count}} 条较旧的停车记录。",
+    "storagePhotos_one": "在 {{when}},你的设备存储已满,因此为了腾出空间,移除了 {{count}} 条较旧停车记录中的照片。",
+    "storagePhotos_other": "在 {{when}},你的设备存储已满,因此为了腾出空间,移除了 {{count}} 条较旧停车记录中的照片。"
   },
   "session": {
     "header": "停车记录",

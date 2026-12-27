@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { submitUserFeedback } from '../lib/user-feedback'
 import type { UserFeedbackContext } from '../lib/user-feedback'
 import { useBackLayer } from '../lib/use-back-nav'
+import Textarea from './ui/Textarea'
 
 interface Props {
   open: boolean
@@ -35,7 +36,9 @@ export default function FeedbackModal({ open, onClose, context }: Props) {
  *   - On error, shows the message inline and keeps the form populated so the
  *     user can retry without retyping
  *   - Esc closes when not loading; closes after success-state delay
- *   - Backdrop click closes (same rules)
+ *   - A completed click on the backdrop closes (same rules), but not once
+ *     a message or an email is typed, which it would throw away (audit
+ *     A11Y-08): Cancel, the close button and Esc still do
  */
 function FeedbackModalBody({
   onClose,
@@ -127,6 +130,10 @@ function FeedbackModalBody({
     return () => window.removeEventListener('keydown', onKey)
   }, [submitting, success, onClose])
 
+  const backdrop = useBackdropClose(onClose, {
+    blocked: () => submitting || success || message.trim() !== '' || email.trim() !== '',
+  })
+
   // Auto-close after success — 2 second pause to read the thank-you copy.
   useEffect(() => {
     if (!success) return
@@ -168,9 +175,7 @@ function FeedbackModalBody({
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e) && !submitting && !success) onClose()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4 sm:safe-p-6"
       role="dialog"
       aria-modal="true"
@@ -225,7 +230,7 @@ function FeedbackModalBody({
               {t('feedback.messageLabel')}
               <span className="text-red-500" aria-hidden="true">*</span>
             </label>
-            <textarea
+            <Textarea
               id="feedback-message"
               ref={textareaRef}
               value={message}
@@ -233,7 +238,7 @@ function FeedbackModalBody({
               disabled={submitting}
               placeholder={t('feedback.messagePlaceholder')}
               rows={6}
-              className="w-full border border-paper-300 rounded-lg px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-paper-50 disabled:opacity-60 resize-none"
+              className="rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 disabled:bg-paper-50 disabled:opacity-60 resize-none"
               maxLength={MAX_LEN}
               aria-required="true"
               aria-invalid={error ? true : undefined}
@@ -260,7 +265,7 @@ function FeedbackModalBody({
               onChange={(e) => setEmail(e.target.value)}
               disabled={submitting}
               placeholder={t('feedback.emailPlaceholder')}
-              className="w-full border border-paper-300 rounded-lg px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-paper-50 disabled:opacity-60"
+              className="w-full border border-ink-400 rounded-lg px-3 py-2 text-sm text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-paper-50 disabled:opacity-60"
               maxLength={254}
             />
             <p className="text-xs text-ink-600 mt-1 leading-relaxed">

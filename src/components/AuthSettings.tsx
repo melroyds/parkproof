@@ -164,9 +164,13 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         >
           {exportStatus === 'busy' ? t('settings.exportBuilding') : t('settings.exportCta')}
         </Button>
-        {exportError && (
-          <p className="text-xs text-accent-700 mt-2 break-words">{exportError}</p>
-        )}
+        {/* In an alert region that is here before the failure (audit
+            A11Y-04), so a screen reader says it. Empty, it takes no room. */}
+        <div role="alert">
+          {exportError && (
+            <p className="text-xs text-accent-700 mt-2 break-words">{exportError}</p>
+          )}
+        </div>
       </Card>
 
       <Card className="mb-3">
@@ -229,7 +233,7 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 disabled={deleteStage === 'busy'}
-                className="mt-1 w-full border border-paper-300 rounded-lg px-3 py-2 text-sm font-mono focus:border-accent-500 focus:outline-none"
+                className="mt-1 w-full border border-ink-400 rounded-lg px-3 py-2 text-sm font-mono focus:border-accent-500 focus:outline-none"
               />
             </label>
             <div className="flex gap-2">
@@ -243,16 +247,22 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
               <button
                 onClick={handleDelete}
                 disabled={deleteStage === 'busy' || deleteConfirmText !== 'DELETE'}
-                className="flex-1 bg-accent-600 hover:bg-accent-700 disabled:opacity-60 text-ink-900 font-semibold py-3 min-h-[44px] rounded-lg text-sm"
+                className="flex-1 bg-accent-600 hover:bg-accent-700 disabled:opacity-60 text-white font-semibold py-3 min-h-[44px] rounded-lg text-sm"
               >
                 {deleteStage === 'busy' ? t('settings.deleting') : t('settings.deleteForever')}
               </button>
             </div>
-            {deleteError && (
-              <p className="text-xs text-accent-700 leading-relaxed break-words">
-                {deleteError}
-              </p>
-            )}
+            {/* In an alert region that is here from the confirm step on,
+                before the failure (audit A11Y-04), so a screen reader says
+                it. Empty, it would still be spaced from the buttons above:
+                empty:-mt-2 takes that space back. */}
+            <div role="alert" className="empty:-mt-2">
+              {deleteError && (
+                <p className="text-xs text-accent-700 leading-relaxed break-words">
+                  {deleteError}
+                </p>
+              )}
+            </div>
           </div>
         )}
       </section>

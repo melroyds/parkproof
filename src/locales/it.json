@@ -398,7 +398,11 @@
     "emptyHelp": "Scansiona un cartello e registra un parcheggio. Comparirà qui.",
     "expired": "Scaduta",
     "noExpiry": "Senza scadenza",
-    "noSignBadge": "Nessuna restrizione affissa registrata"
+    "noSignBadge": "Nessuna restrizione affissa registrata",
+    "storageEvicted_one": "In data {{when}}, lo storage del dispositivo era pieno, quindi {{count}} vecchio record di parcheggio è stato eliminato per fare spazio.",
+    "storageEvicted_other": "In data {{when}}, lo storage del dispositivo era pieno, quindi {{count}} vecchi record di parcheggio sono stati eliminati per fare spazio.",
+    "storagePhotos_one": "In data {{when}}, lo storage del dispositivo era pieno, quindi la foto di {{count}} vecchio record di parcheggio è stata rimossa per fare spazio.",
+    "storagePhotos_other": "In data {{when}}, lo storage del dispositivo era pieno, quindi le foto di {{count}} vecchi record di parcheggio sono state rimosse per fare spazio."
   },
   "session": {
     "header": "Record di parcheggio",

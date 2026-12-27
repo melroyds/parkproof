@@ -517,7 +517,11 @@
     "emptyHelp": "표지판을 스캔하고 주차를 기록해보세요. 여기에 나타납니다.",
     "expired": "만료됨",
     "noExpiry": "만료 없음",
-    "noSignBadge": "표시된 제한 없음 캡처됨"
+    "noSignBadge": "표시된 제한 없음 캡처됨",
+    "storageEvicted_one": "{{when}}에 기기 저장 공간이 가득 차서, 공간 확보를 위해 오래된 주차 기록 {{count}}개가 삭제되었습니다.",
+    "storageEvicted_other": "{{when}}에 기기 저장 공간이 가득 차서, 공간 확보를 위해 오래된 주차 기록 {{count}}개가 삭제되었습니다.",
+    "storagePhotos_one": "{{when}}에 기기 저장 공간이 가득 차서, 공간 확보를 위해 오래된 주차 기록 {{count}}개의 사진이 삭제되었습니다.",
+    "storagePhotos_other": "{{when}}에 기기 저장 공간이 가득 차서, 공간 확보를 위해 오래된 주차 기록 {{count}}개의 사진이 삭제되었습니다."
   },
   "session": {
     "header": "주차 기록",

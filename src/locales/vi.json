@@ -398,7 +398,11 @@
     "emptyHelp": "Quét một biển báo và ghi lại một lần đỗ. Bản ghi sẽ hiện ở đây.",
     "expired": "Đã hết hạn",
     "noExpiry": "Không có giờ hết hạn",
-    "noSignBadge": "Không có hạn chế nào được ghi nhận"
+    "noSignBadge": "Không có hạn chế nào được ghi nhận",
+    "storageEvicted_one": "Vào {{when}}, bộ nhớ thiết bị của bạn đã đầy, nên {{count}} bản ghi đỗ xe cũ đã bị xoá để lấy chỗ trống.",
+    "storageEvicted_other": "Vào {{when}}, bộ nhớ thiết bị của bạn đã đầy, nên {{count}} bản ghi đỗ xe cũ đã bị xoá để lấy chỗ trống.",
+    "storagePhotos_one": "Vào {{when}}, bộ nhớ thiết bị của bạn đã đầy, nên ảnh từ {{count}} bản ghi đỗ xe cũ đã bị xoá để lấy chỗ trống.",
+    "storagePhotos_other": "Vào {{when}}, bộ nhớ thiết bị của bạn đã đầy, nên ảnh từ {{count}} bản ghi đỗ xe cũ đã bị xoá để lấy chỗ trống."
   },
   "session": {
     "header": "Bản ghi đỗ xe",

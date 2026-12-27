@@ -13,6 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import i18n from '../lib/i18n'
 import { BACKUP_PROMPT_KEY, backupPromptShown, shouldOfferBackup } from '../lib/backup-prompt'
 import { saveSession, setArrivalSignature } from '../lib/storage'
+import { clickOn } from '../lib/test-support/click-on'
 import type { ParkingSession, SignatureBundle } from '../types'
 import BackupPrompt from './BackupPrompt'
 
@@ -103,7 +104,7 @@ describe('BackupPrompt', () => {
   it.each([
     ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
     ['Sign in to back up', () => fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.signIn') }))],
-    ['a tap outside, a second after it opened', () => fireEvent.mouseDown(screen.getByRole('dialog'))],
+    ['a tap outside, a second after it opened', () => clickOn(screen.getByRole('dialog'))],
   ])('%s closes it and counts it as shown', (_name, closeIt) => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
     saveSession(record({ signature: LINK0 }))
@@ -154,17 +155,19 @@ describe('BackupPrompt', () => {
   })
 
   // A browser moves focus itself once a mousedown has been handled, to what
-  // was pressed: the page, because the prompt has gone by then. happy-dom
-  // doesn't, so this checks that the prompt stops it (fireEvent returns false
-  // when the default was prevented).
+  // was pressed: the backdrop can't take it, so focus would go to the page,
+  // and the prompt closing on the click would give it back from there.
+  // happy-dom doesn't move it, so this checks that the prompt stops it
+  // (fireEvent returns false when the default was prevented).
   it('a tap outside: focus goes to returnFocus, and the browser is stopped from taking it to the page', () => {
     saveSession(record({ signature: LINK0 }))
     const target = document.createElement('button')
     document.body.append(target)
     render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} returnFocus={() => target} />)
     // On the card itself nothing is stopped, and nothing closes.
-    expect(fireEvent.mouseDown(screen.getByText(i18n.t('backupPrompt.body')))).toBe(true)
-    expect(fireEvent.mouseDown(screen.getByRole('dialog'))).toBe(false)
+    expect(clickOn(screen.getByText(i18n.t('backupPrompt.body')))).toBe(true)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(clickOn(screen.getByRole('dialog'))).toBe(false)
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(target)
     target.remove()
@@ -193,7 +196,7 @@ describe('BackupPrompt', () => {
     saveSession(record({ signature: LINK0 }))
     const first = render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
     now.mockReturnValue(1_000_000 + 100)
-    fireEvent.mouseDown(screen.getByRole('dialog'))
+    clickOn(screen.getByRole('dialog'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(backupPromptShown()).toBe(false)
     first.unmount()

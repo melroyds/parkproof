@@ -16,10 +16,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from './lib/i18n'
 import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
-import { appendAddendum, getSession, saveSession, setArrivalSignature } from './lib/storage'
+import { STORAGE_RECOVERED_EVENT, appendAddendum, getSession, saveSession, setArrivalSignature } from './lib/storage'
+import { loadStorageNotice } from './lib/storage-notice'
 import { ORPHAN_PHOTO_AGE_MS, createMemoryPhotoBackend, putPhoto, setPhotoBackendForTests } from './lib/photo-store'
 import { endedStatusTime } from './lib/record-status'
 import { SYNC_ON_RETURN_INTERVAL_MS } from './lib/sync'
+import { clickOn } from './lib/test-support/click-on'
 import type { PushCancelResult } from './lib/push'
 import { buildArrivalContext } from './lib/evidence-chain'
 import type { AddendumKind, GateAcks, LogDraft, ParkingRules, ParkingSession, SignatureBundle, SignedAddendum } from './types'
@@ -505,7 +507,7 @@ describe('App.handleEndSession — one end path', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     open()
-    fireEvent.mouseDown(screen.getByRole('dialog'))
+    clickOn(screen.getByRole('dialog'))
     expect(screen.queryByRole('dialog')).toBeNull()
 
     expect(getSession('rec-1')?.ended_at).toBeUndefined()
@@ -1159,6 +1161,19 @@ describe('App and the photo store (T0b2)', () => {
 // automatic re-sync, so the banner was always accurate until Retry. Now a
 // later pull can reach the cloud by itself, and the banner must go then.
 describe("The 'couldn't load your records' banner", () => {
+  // Audit A11Y-04: a region that arrives with its text isn't read out, so the
+  // banner's status region is on Home while a sync can run, before it fails.
+  it('lands in a status region that was on Home before the sync failed, so a screen reader says it', async () => {
+    let answer!: (result: { uploaded: number; pulled: number; alreadyInSync: number; listFailed: boolean }) => void
+    mocks.performInitialSync.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    renderApp(true)
+    await waitFor(() => expect(mocks.performInitialSync).toHaveBeenCalledTimes(1))
+    const before = screen.queryAllByRole('status')
+    await act(async () => answer({ uploaded: 0, pulled: 0, alreadyInSync: 0, listFailed: true }))
+    const banner = await screen.findByText(i18n.t('errors.syncFailed'))
+    expect(before).toContain(banner.closest('[role="status"]'))
+  })
+
   it('clears once a later pull on return reaches the cloud', async () => {
     const result = { uploaded: 0, pulled: 0, alreadyInSync: 0, merged: 0 }
     mocks.performInitialSync
@@ -1180,6 +1195,66 @@ describe("The 'couldn't load your records' banner", () => {
     } finally {
       now.mockRestore()
     }
+  })
+})
+
+// Audit A11Y-09: the notice that records were deleted to make space used to
+// vanish after 7 seconds, and the loss was recorded nowhere.
+describe('Save-time notices', () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const evicted = () => i18n.t('errors.storageEvicted', { count: 2 })
+  /** Quota recovery made space during a write, as storage.ts reports it. */
+  const recovered = (report: { evicted: number; trimmedPhotosFrom: number }) =>
+    act(() => {
+      window.dispatchEvent(new CustomEvent(STORAGE_RECOVERED_EVENT, { detail: report }))
+    })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('records deleted to make space: the toast stays until it is closed, and History keeps the news', async () => {
+    saveSession(makeSession())
+    renderApp(false)
+    await screen.findByRole('button', { name: i18n.t('active.iveLeftAria') })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    recovered({ evicted: 2, trimmedPhotosFrom: 1 })
+    const toast = screen.getByText(evicted()).closest<HTMLElement>('[role="alert"]')!
+    expect(loadStorageNotice()).toEqual({ at: expect.any(String), evicted: 2, trimmedPhotosFrom: 1 })
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000)
+    })
+    expect(toast.isConnected).toBe(true)
+    vi.useRealTimers()
+    fireEvent.click(within(toast).getByRole('button', { name: i18n.t('common.close') }))
+    expect(screen.queryByText(evicted())).toBeNull()
+    // Closing the toast leaves the news for History, until it is closed there.
+    expect(loadStorageNotice()).toMatchObject({ evicted: 2, trimmedPhotosFrom: 1 })
+  })
+
+  it("a photo that didn't back up never replaces a storage notice still showing", async () => {
+    mocks.mirrorSessionToCloud.mockResolvedValueOnce({ photoFailed: true })
+    saveSession(makeSession())
+    renderApp(true)
+    recovered({ evicted: 2, trimmedPhotosFrom: 0 })
+    click(i18n.t('home.scanAnother'))
+    click('Fake no sign')
+    click('Fake save')
+    expect(await screen.findByText('Fake reminders')).toBeTruthy()
+    await waitFor(() => expect(mocks.mirrorSessionToCloud).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(screen.getByText(evicted())).toBeTruthy()
+    expect(screen.queryByText(i18n.t('errors.photoSyncFailed'))).toBeNull()
+  })
+
+  it("on its own, the photo that didn't back up is said", async () => {
+    mocks.mirrorSessionToCloud.mockResolvedValueOnce({ photoFailed: true })
+    saveSession(makeSession())
+    renderApp(true)
+    click(i18n.t('home.scanAnother'))
+    click('Fake no sign')
+    click('Fake save')
+    expect(await screen.findByText(i18n.t('errors.photoSyncFailed'))).toBeTruthy()
   })
 })
 
