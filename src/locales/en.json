@@ -323,12 +323,25 @@
       "accessibleNo": "Then the permit can't be used for this park. Don't park in the accessible bay.",
       "forThisCarQuestion": "Is this permit for this car, and displayed or registered to it?",
       "forThisCarNo": "Then the permit can't be used for this park. Don't park in this permit zone without a valid permit for it.",
-      "noStandardApplies": "Then the permit can't be used for this park. Only the standard answer applies.",
+      "noStandardApplies": "Then the permit can't be used for this park. Only the answer without a permit applies.",
       "timeToggle": "Does the sign give your permit a later time?",
       "timeLabel": "Your permit time on this sign ends at",
       "timeHint": "Read it from the sign. ParkProof doesn't work out permit times.",
       "timeSet": "Your reminders will count down to {{time}}, the time you entered, with one more when the standard limit ends.",
       "timeNotLater": "That time isn't later than the standard limit, so your reminders stay with the standard limit."
+    },
+    "answer": {
+      "accessibleOnly": "Accessible permit holders only",
+      "permitHoldersOnly": "Permit holders only",
+      "permitAreaOnly": "Permit Area {{area}} holders only",
+      "noPermitDontPark": "Don't park here without a permit.",
+      "withoutPermit": "Without a permit",
+      "payToPark": "You can park if you pay",
+      "probably": "You can probably park here",
+      "probablyUntil": "Probably until {{when}}",
+      "checkEndTime": "Check the end time on the sign before you leave the car.",
+      "checkSign": "Check the sign before you leave the car.",
+      "reasonLowConfidence": "ParkProof isn't sure it read this sign right."
     }
   },
   "logger": {

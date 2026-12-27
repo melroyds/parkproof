@@ -193,12 +193,25 @@
       "accessibleNo": "那么这次停车不能使用该许可证。请不要停在无障碍车位。",
       "forThisCarQuestion": "这张许可证是给这辆车的吗?它是否展示在车上,或登记在这辆车名下?",
       "forThisCarNo": "那么这次停车不能使用该许可证。没有适用于这个许可证区域的有效许可证,请不要在这里停车。",
-      "noStandardApplies": "那么这次停车不能使用该许可证。只适用标准答复。",
+      "noStandardApplies": "那么这次停车不能使用该许可证。只适用没有许可证时的答复。",
       "timeToggle": "标志是否给你的许可证更晚的时限?",
       "timeLabel": "按这块标志,你的许可证时间截止于",
       "timeHint": "请从标志上读取。ParkProof 不计算许可证时间。",
       "timeSet": "你的提醒会以你输入的 {{time}} 为准,并在标准时限结束时再提醒一次。",
       "timeNotLater": "这个时间不晚于标准时限,所以提醒仍按标准时限设置。"
+    },
+    "answer": {
+      "accessibleOnly": "仅限无障碍停车许可证持有者",
+      "permitHoldersOnly": "仅限许可证持有者",
+      "permitAreaOnly": "仅限许可证区域 {{area}} 持有者",
+      "noPermitDontPark": "没有许可证,请不要在此停车。",
+      "withoutPermit": "没有许可证",
+      "payToPark": "付费后可以在此停车",
+      "probably": "大概可以在此停车",
+      "probablyUntil": "大概到 {{when}}",
+      "checkEndTime": "离开车之前,请你在标志上核对结束时间。",
+      "checkSign": "离开车之前,请你看一下标志。",
+      "reasonLowConfidence": "ParkProof 不确定是否正确读取了这个标志。"
     }
   },
   "logger": {

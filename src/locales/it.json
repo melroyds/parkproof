@@ -193,12 +193,25 @@
       "accessibleNo": "Allora il permesso non può essere usato per questo parcheggio. Non parcheggiare nel posto accessibile.",
       "forThisCarQuestion": "Questo permesso è per quest'auto, ed è esposto o registrato per quest'auto?",
       "forThisCarNo": "Allora il permesso non può essere usato per questo parcheggio. Non parcheggiare in questa zona a permesso senza un permesso valido per la zona.",
-      "noStandardApplies": "Allora il permesso non può essere usato per questo parcheggio. Vale solo la risposta standard.",
+      "noStandardApplies": "Allora il permesso non può essere usato per questo parcheggio. Vale solo la risposta senza permesso.",
       "timeToggle": "Il cartello dà al tuo permesso un orario più tardo?",
       "timeLabel": "Il tempo del tuo permesso su questo cartello finisce alle",
       "timeHint": "Leggilo sul cartello. ParkProof non calcola gli orari dei permessi.",
       "timeSet": "I tuoi promemoria faranno il conto alla rovescia fino alle {{time}}, l'orario che hai inserito, con uno in più quando finisce il limite standard.",
       "timeNotLater": "Quell'orario non è più tardo del limite standard, quindi i promemoria restano sul limite standard."
+    },
+    "answer": {
+      "accessibleOnly": "Solo titolari di permesso di parcheggio accessibile",
+      "permitHoldersOnly": "Solo titolari di permesso",
+      "permitAreaOnly": "Solo titolari di permesso per l'Area Permesso {{area}}",
+      "noPermitDontPark": "Non parcheggiare qui senza un permesso.",
+      "withoutPermit": "Senza permesso",
+      "payToPark": "Puoi parcheggiare qui se paghi",
+      "probably": "Probabilmente puoi parcheggiare qui",
+      "probablyUntil": "Probabilmente fino alle {{when}}",
+      "checkEndTime": "Controlla l'orario di fine sul cartello prima di lasciare l'auto.",
+      "checkSign": "Controlla il cartello prima di lasciare l'auto.",
+      "reasonLowConfidence": "ParkProof non è sicuro di aver letto bene questo cartello."
     }
   },
   "logger": {

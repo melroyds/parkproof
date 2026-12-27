@@ -193,12 +193,25 @@
       "accessibleNo": "Vậy thì không thể dùng giấy phép cho lần đỗ xe này. Đừng đỗ vào chỗ đỗ xe tiếp cận.",
       "forThisCarQuestion": "Giấy phép này có dành cho chiếc xe này không, và có đang được hiển thị trên xe này hoặc đã đăng ký cho xe này không?",
       "forThisCarNo": "Vậy thì không thể dùng giấy phép cho lần đỗ xe này. Đừng đỗ trong khu vực giấy phép này nếu không có giấy phép hợp lệ cho khu vực đó.",
-      "noStandardApplies": "Vậy thì không thể dùng giấy phép cho lần đỗ xe này. Chỉ câu trả lời tiêu chuẩn được áp dụng.",
+      "noStandardApplies": "Vậy thì không thể dùng giấy phép cho lần đỗ xe này. Chỉ áp dụng câu trả lời cho trường hợp không có giấy phép.",
       "timeToggle": "Biển báo có cho giấy phép của bạn thời hạn muộn hơn không?",
       "timeLabel": "Thời gian theo giấy phép của bạn trên biển này kết thúc lúc",
       "timeHint": "Hãy đọc thời gian này trên biển báo. ParkProof không tính thời gian theo giấy phép.",
       "timeSet": "Lời nhắc của bạn sẽ đếm ngược đến {{time}}, thời gian bạn đã nhập, và có thêm một lời nhắc khi hết giới hạn tiêu chuẩn.",
       "timeNotLater": "Thời gian đó không muộn hơn giới hạn tiêu chuẩn, nên lời nhắc vẫn theo giới hạn tiêu chuẩn."
+    },
+    "answer": {
+      "accessibleOnly": "Chỉ dành cho người có giấy phép đỗ xe tiếp cận",
+      "permitHoldersOnly": "Chỉ dành cho người có giấy phép",
+      "permitAreaOnly": "Chỉ dành cho người có giấy phép cho Khu vực Giấy phép {{area}}",
+      "noPermitDontPark": "Đừng đỗ ở đây nếu không có giấy phép.",
+      "withoutPermit": "Không có giấy phép",
+      "payToPark": "Bạn có thể đỗ xe ở đây nếu trả phí",
+      "probably": "Có lẽ bạn có thể đỗ xe ở đây",
+      "probablyUntil": "Có lẽ đến {{when}}",
+      "checkEndTime": "Hãy kiểm tra giờ kết thúc trên biển báo trước khi rời xe.",
+      "checkSign": "Hãy kiểm tra biển báo trước khi rời xe.",
+      "reasonLowConfidence": "ParkProof không chắc đã đọc đúng biển báo này."
     }
   },
   "logger": {

@@ -312,12 +312,25 @@
       "accessibleNo": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Jangan parkir di tempat parkir aksesibel.",
       "forThisCarQuestion": "Apakah izin ini untuk mobil ini, dan dipajang di mobil atau terdaftar untuk mobil ini?",
       "forThisCarNo": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Jangan parkir di zona izin ini tanpa izin yang berlaku untuk zona ini.",
-      "noStandardApplies": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Hanya jawaban standar yang berlaku.",
+      "noStandardApplies": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Hanya jawaban tanpa izin yang berlaku.",
       "timeToggle": "Apakah rambu ini memberi izinmu batas waktu yang lebih lama?",
       "timeLabel": "Waktu izinmu di rambu ini berakhir pukul",
       "timeHint": "Baca dari rambunya. ParkProof tidak menghitung waktu izin.",
       "timeSet": "Pengingatmu akan menghitung mundur ke {{time}}, waktu yang kamu isi, ditambah satu pengingat saat batas standar berakhir.",
       "timeNotLater": "Waktu itu tidak melewati batas standar, jadi pengingatmu tetap mengikuti batas standar."
+    },
+    "answer": {
+      "accessibleOnly": "Hanya pemegang izin parkir aksesibel",
+      "permitHoldersOnly": "Hanya pemegang izin",
+      "permitAreaOnly": "Hanya pemegang izin untuk Area Izin {{area}}",
+      "noPermitDontPark": "Jangan parkir di sini tanpa izin.",
+      "withoutPermit": "Tanpa izin",
+      "payToPark": "Kamu bisa parkir di sini kalau membayar",
+      "probably": "Kemungkinan besar kamu bisa parkir di sini",
+      "probablyUntil": "Kemungkinan sampai {{when}}",
+      "checkEndTime": "Periksa jam berakhirnya di rambu sebelum kamu meninggalkan mobil.",
+      "checkSign": "Periksa rambunya sebelum kamu meninggalkan mobil.",
+      "reasonLowConfidence": "ParkProof tidak yakin sudah membaca rambu ini dengan benar."
     }
   },
   "logger": {
