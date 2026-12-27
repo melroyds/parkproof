@@ -881,6 +881,11 @@ describe('/sign-translate handler (T3 item 3)', () => {
 // ─── The app's language (design audit F4) ───────────────────────────────
 
 describe("the app's language (audit F4)", () => {
+  // translateSign logs its timings; these tests make many calls.
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
   /** Every code the app can send, with the name the user message gives it. */
   const NAMES = {
     'zh-CN': 'Simplified Chinese',
@@ -1018,6 +1023,92 @@ describe("the app's language (audit F4)", () => {
     expect(SYSTEM_PROMPT).toMatch(/change: at most 80 characters, plain words, in the language LANGUAGE says \}/)
     expect(SYSTEM_PROMPT).not.toMatch(/plain-English description/)
     expect(SYSTEM_PROMPT).toMatch(/'scope' names which part of the sign the items refer to\. Use one of these, in English and exactly as written: "← Left arrow"/)
+  })
+})
+
+// ─── Prompt rules from the design audit (F1, F23, F24) ──────────────────
+
+describe('prompt rules from the design audit (F1, F23, F24)', () => {
+  const EM_DASH = ch(0x2014)
+  /** The prompt from one section heading to the next blank line. */
+  const section = (start) => {
+    const from = SYSTEM_PROMPT.indexOf(start)
+    expect(from, start).toBeGreaterThan(-1)
+    const end = SYSTEM_PROMPT.indexOf('\n\n', from + start.length)
+    return SYSTEM_PROMPT.slice(from, end === -1 ? undefined : end)
+  }
+
+  it('leaves RESPONSE_SCHEMA byte for byte as it was: prompt rules add nothing to the grammar', async () => {
+    const { createHash } = await import('node:crypto')
+    // JSON.stringify(RESPONSE_SCHEMA) on main at 192f5f3, before the audit's prompt pass.
+    expect(createHash('sha256').update(JSON.stringify(RESPONSE_SCHEMA)).digest('hex')).toBe(
+      'a5cd6e79acf4b9cc12aa23068acf5ed7a317964451a4c658cf5fa2cea138085f',
+    )
+  })
+
+  describe('F24: no em-dashes, sentence case', () => {
+    it('has a WRITING STYLE section: no em-dash or spaced en-dash as punctuation, ranges keep their dash', () => {
+      expect(SYSTEM_PROMPT).toMatch(/^WRITING STYLE\. /m)
+      const style = section('WRITING STYLE. ')
+      expect(style).toContain(
+        "In every text field, don't use an em-dash, or an en-dash with spaces around it, as punctuation: use a comma or a full stop.",
+      )
+      expect(style).toContain("A range such as Mon–Fri or 8am–6pm keeps its dash, and words copied from the sign keep the sign's own punctuation.")
+      expect(style).toMatch(/plain words in sentence case, e\.g\. "Bottom plate faded", not "Bottom Plate Faded"/)
+      expect(style).not.toContain(EM_DASH)
+    })
+
+    it('gives next_transition examples without em-dashes, in sentence case', () => {
+      const transition = section("Examples of good 'change' strings:")
+      expect(transition.split('\n').slice(1)).toEqual([
+        '- "2P limit ends, then free parking until 8am tomorrow"',
+        '- "Clearway starts, move the car by then"',
+        '- "Permit zone ends, then anyone can park"',
+        '- "1P starts, a 1-hour limit applies"',
+        "Examples of bad 'change' strings (too verbose, not actionable, or duplicate of 'until'):",
+        '- "The restriction described above will conclude at this time, after which..." (verbose)',
+        '- "Same as until" (duplicates existing field)',
+        '- "Things change" (not actionable)',
+      ])
+      expect(transition).not.toContain(EM_DASH)
+    })
+
+    it("the rules field's WRONG example has no em-dash either", () => {
+      expect(SYSTEM_PROMPT).toContain('WRONG: "2P Mon–Fri 8am–6pm. Currently outside hours, free until 10am Friday".')
+      expect(SYSTEM_PROMPT).not.toMatch(/WRONG: [^\n]*\u2014/)
+    })
+  })
+
+  describe('F23: one way to write the accessible parking symbol', () => {
+    it('in observation items: exactly [accessible parking symbol], other symbols in plain words, rules in words', () => {
+      expect(SYSTEM_PROMPT).toContain(
+        '  - Symbols in items: write the accessible parking symbol (the wheelchair) as exactly [accessible parking symbol], e.g. "[accessible parking symbol] ONLY". Describe any other symbol in plain words, without brackets. rules says what a symbol means in words, e.g. "Accessible parking only".',
+      )
+    })
+
+    it('in permit_exception_text the same way', () => {
+      expect(SYSTEM_PROMPT).toContain(
+        '  - permit_exception_text: the sign\'s own exception words for that type, copied as printed. Write the accessible parking symbol as exactly [accessible parking symbol], e.g. "[accessible parking symbol] ONLY", and any other symbol in plain words, without brackets. "" when permit_exception_type is "none".',
+      )
+      expect(SYSTEM_PROMPT).not.toMatch(/Describe a symbol in square brackets/)
+    })
+  })
+
+  describe("F1: a permit window's end is never a leave-by time", () => {
+    it("says so in HOW TO COMPUTE 'until', before the MIN rule", () => {
+      const rule =
+        "- Permit zone or accessible-only window in force now (is_permit_zone or requires_disabled_permit is true): the END of that window is never a leave-by time. Inside it, until and duration_minutes come only from a time limit that also applies to permit holders, or from the start of a later restriction, each worked out as above. With neither, until and duration_minutes are null. Put the window's end in next_transition instead, when it is within ~3 hours."
+      const how = SYSTEM_PROMPT.indexOf("HOW TO COMPUTE 'until'")
+      const at = SYSTEM_PROMPT.indexOf(rule)
+      expect(at).toBeGreaterThan(how)
+      expect(at).toBeLessThan(SYSTEM_PROMPT.indexOf("'until' = MIN(leave-by for every rule on the sign)."))
+    })
+
+    it('and points there from the until field', () => {
+      expect(SYSTEM_PROMPT).toMatch(
+        /^- until: [^\n]*null if can_park_now is false\. Never the end of a permit zone or accessible-only window \(see HOW TO COMPUTE 'until'\)\.$/m,
+      )
+    })
   })
 })
 
