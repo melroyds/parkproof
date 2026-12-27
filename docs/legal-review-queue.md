@@ -402,9 +402,9 @@ Added or rewritten by `scripts/_i18n_inject_t0a.mjs`, `_t1a.mjs`, `_t1b.mjs`, `_
 
 ## Permits (T4)
 
-**Why it needs a lawyer.** Accessible parking permit status is health information (build spec N3). These lines decide what a driver is told about using a permit, and they must never suggest ParkProof worked out a concession: the answer card is always the sign's standard answer, a permit answer is only what the sign itself prints, and a later permit time is only one the driver read off the sign and typed in. No line may tell a driver they can use an accessible bay without the permit holder.
+**Why it needs a lawyer.** Accessible parking permit status is health information (build spec N3). These lines decide what a driver is told about using a permit, and they must never suggest ParkProof worked out a concession: the answer card's headline names the sign's own permit condition when one is in force ("Permit Area 25 holders only", "Accessible permit holders only") and otherwise gives the answer for a driver without a permit, a permit answer is only what the sign itself prints, and a later permit time is only one the driver read off the sign and typed in. No line may tell a driver they can use an accessible bay without the permit holder.
 
-Added by `scripts/_i18n_inject_t4.mjs` (`legal` in its `--list`). Its privacy keys are in the privacy section.
+Added by `scripts/_i18n_inject_t4.mjs` (`legal` in its `--list`). Its privacy keys are in the privacy section. The answer card's keys (design audit F1, December 2026) are added by `scripts/_i18n_inject_audit_answers.mjs`, which also rewrites `result.permit.noStandardApplies` (`legal` in its `--list` too).
 
 ### Settings
 
@@ -423,11 +423,23 @@ Added by `scripts/_i18n_inject_t4.mjs` (`legal` in its `--list`). Its privacy ke
 | `result.permit.accessibleNo` | After No to that question | Then the permit can't be used for this park. Don't park in the accessible bay. | Not reviewed |
 | `result.permit.forThisCarQuestion` | The question for a saved resident or business permit in a permit zone | Is this permit for this car, and displayed or registered to it? | Not reviewed |
 | `result.permit.forThisCarNo` | After No to that question in a permit zone | Then the permit can't be used for this park. Don't park in this permit zone without a valid permit for it. | Not reviewed |
-| `result.permit.noStandardApplies` | After No to either question, when the sign prints an exception for that permit: only the standard answer applies | Then the permit can't be used for this park. Only the standard answer applies. | Not reviewed |
+| `result.permit.noStandardApplies` | After No to the question in the "With your permit" card, when the sign prints an exception for that permit and no gate asks it: only the answer without a permit applies. Rewritten by the audit F1 script: it said "Only the standard answer applies", and the card no longer says "Standard answer" | Then the permit can't be used for this park. Only the answer without a permit applies. | Not reviewed |
 | `result.permit.checkConditions` | Under the permit answer the sign prints | ParkProof only reads what the sign prints. Check the conditions on your permit too. | Not reviewed |
 | `result.permit.timeHint` | Under the field for a later permit time the driver reads off the sign | Read it from the sign. ParkProof doesn't work out permit times. | Not reviewed |
 | `result.permit.mayAllowMore` | A saved permit, and the sign prints nothing for it, with the state known | Your permit may allow more time under {{state}} rules. ParkProof doesn't calculate that. Check the conditions on your permit or with your council. | Not reviewed |
 | `result.permit.mayAllowMoreNoState` | The same, when the state isn't known | Your permit may allow more time under the rules where you've parked. ParkProof doesn't calculate that. Check the conditions on your permit or with your council. | Not reviewed |
+
+### The answer card (audit F1, Dec 2026)
+
+The result screen's headline used to say "You can park here" at a permit zone or an accessible bay in force, because the sign reader's `can_park_now` is true there for a permit holder, sometimes with an "Until" time that was really when the permit zone ends. The headline now names the condition, and the card says who each answer is for. Which line shows when is in `src/lib/answer-state.ts` (see the behaviour list below).
+
+| Key | Where it shows | English | Status |
+|---|---|---|---|
+| `result.answer.accessibleOnly` | The answer card's headline when parking is allowed now only with an accessible parking permit (an accessible bay in force) | Accessible permit holders only | Not reviewed |
+| `result.answer.permitHoldersOnly` | The headline when a residential or business permit zone is in force and the sign names no area | Permit holders only | Not reviewed |
+| `result.answer.permitAreaOnly` | The same, when the sign names the area | Permit Area {{area}} holders only | Not reviewed |
+| `result.answer.noPermitDontPark` | Under those headlines, in red, when the driver has no usable saved permit for the condition (none saved, or one for another area). No leave-by time shows anywhere in the card then | Don't park here without a permit. | Not reviewed |
+| `result.answer.withoutPermit` | The label for the answer that applies to anyone without a permit, which replaced "Standard answer": over the headline when the sign prints an exception for a saved permit type, and on the first of the two labelled lines under a permit headline when the driver has a usable saved permit (the second is "With your permit", `result.permit.kicker`, with the permit's type and area and "You can park here") | Without a permit | Not reviewed |
 
 ### Reminders on a record that used a permit
 
@@ -443,7 +455,8 @@ Added by `scripts/_i18n_inject_t4.mjs` (`legal` in its `--list`). Its privacy ke
 
 - **What is sent with a scan** (`src/lib/profile.ts`, `lambda/sign-reading.js`): at most 3 saved permits, each as its type (`accessible`, `resident` or `business`), plus the area or zone label of a resident or business permit, and only while the permit hasn't expired. Never the issuing state, the expiry or the driver's name. The Lambda never logs them.
 - **What the sign reader may say** (`lambda/index.js`, PERMIT EXCEPTIONS): only whether the sign itself prints an exception for one of the listed types, quoting the sign. It never works out a concession from state law or council policy.
-- **What the app works out itself** (`src/lib/permit-answer.ts`): the area match is a plain comparison of the two labels (case, punctuation, leading zeros and words such as Area, Zone and Permit are ignored). Nothing ticks a gate: the driver answers every question. After "No", the permit isn't used and the standard answer stands.
+- **What the app works out itself** (`src/lib/permit-answer.ts`): the area match is a plain comparison of the two labels (case, punctuation, leading zeros and words such as Area, Zone and Permit are ignored). Nothing ticks a gate: the driver answers every question. After "No", the permit isn't used and the answer without a permit stands.
+- **What the answer card says** (`src/lib/answer-state.ts`, audit F1): an accessible bay or a permit zone in force is the headline, the accessible bay first when both are. A driver whose saved permit the gate asks about sees "Without a permit: Don't park here" and "With your permit: You can park here", and the leave-by time only on that second line. Any other driver sees "Don't park here without a permit." and no leave-by time or countdown in the card, because nothing in the sign reader's answer tells a time limit from the end of the permit window. The question or tick box for each condition sits in the card, and Save waits on the same answers as before. Nothing saved or signed changed: `expires_at` is still the sign reader's `until`, and the reminders count down to it.
 - **What a saved record keeps**: `permit_context` (type, area, the holder-present answer for an accessible permit, whether the sign prints an exception, the standard and permit end times, a note) and `permit_salt`, on the phone and in the driver's own cloud copy when signed in. Only `permit_commitment` is signed.
 - **What the feedback log holds**: the driver's yes or no to the accessible permit question (`disabled_permit_acknowledged`), with the sign's accessible bay flag. See the privacy section: N3 allows a `permit_used` boolean at most, and keeping this field is an open decision for the owner.
 
