@@ -424,12 +424,14 @@ export default function ParkingResult({
   const permitTimeEligible = !!permitException && can_park_now && typeof until === 'string'
   const permitUntilPreview =
     permitTimeEligible && permitTime ? laterPermitTime(permitTime, until, timeZone, new Date(now)) : null
-  const mayAllowMore = showsMayAllowMore(result, permits)
   // The answer card's state (audit F1, F2 and F6, src/lib/answer-state.ts):
   // stop, go, unsure, or go with a condition the headline names. The gates
   // above read the same flags, so a condition's block shows exactly when
   // its gate asks; the gates and what they hand the logger are unchanged.
-  const answerState = useMemo(() => answerStateFor(result, permits), [result, permits])
+  // The driver's answer to the permit's question goes in too: after No,
+  // the card no longer says "With your permit: You can park here".
+  const answerState = useMemo(() => answerStateFor(result, permits, permitCheck), [result, permits, permitCheck])
+  const mayAllowMore = showsMayAllowMore(result, permits)
   const headline = answerHeadlineFor(answerState, result)
   const headlineId = useId()
   const linesId = useId()
@@ -594,11 +596,13 @@ export default function ParkingResult({
     return { tone: 'bg-amber-50 text-amber-700', glyph: <Icon name="warning" className="w-12 h-12" strokeWidth={2.5} /> }
   })()
 
-  // Under the headline. In a permit condition: with a usable saved permit,
-  // the two answers labelled with whom each is for (audit F2: this replaces
-  // "Standard answer"), the time only on the holder's line; without one, the
-  // red line and no time anywhere. Otherwise the time pill, as "Probably
-  // until" with a dashed line when the answer is unsure.
+  // Under the headline. In a permit condition: with a holder (the gate's
+  // saved permit, for a zone permit one whose area matches the sign's, and
+  // no No to its question), the two answers labelled with whom each is for
+  // (audit F2: this replaces "Standard answer"), the time only on the
+  // holder's line; without one, the red line and no time anywhere. So No
+  // turns the labelled answers into the red line. Otherwise the time pill,
+  // as "Probably until" with a dashed line when the answer is unsure.
   const permitHeadline = primaryCondition === 'accessible' || primaryCondition === 'permitZone'
   const answerLines: ReactNode = permitHeadline ? (
     holderPermit ? (

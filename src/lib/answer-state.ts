@@ -32,10 +32,19 @@
 // time is at worst earlier than they need, and it is the time the saved
 // record and its reminders use. Paying and go keep the time pill.
 //
+// A holder is a driver the card can say "With your permit: You can park
+// here" to (the reviews of December 2026): their saved permit is the one
+// the headline's gate asks about, a zone permit's area is the sign's (the
+// code compared the two labels; an area it couldn't compare, because the
+// sign or the saved permit names none, is no match), and they haven't
+// answered No to the permit's question. Anyone else gets "Don't park here
+// without a permit." The gate itself still asks its question and ticks
+// nothing, and Save waits on the same answers.
+//
 // Nothing here changes what is saved or signed: the gates, gate_acks,
 // permit_context, expires_at (until) and the reminders stay as they were.
 import type { ParkingRules, SavedPermit } from '../types'
-import { permitAnswerFor, printedExceptions } from './permit-answer'
+import { permitAnswerFor, printedExceptions, type PermitAnswer, type PermitCheck } from './permit-answer'
 import { signStatusOf } from './sign-result'
 
 export type AnswerKind = 'stop' | 'go' | 'unsure' | 'condition'
@@ -62,9 +71,10 @@ export interface AnswerState {
   /** Set for 'unsure', and as a note on 'condition'. Null for 'go' and 'stop'. */
   unsure: UnsureReason | null
   /**
-   * The headline's permit condition has a usable saved permit: the gate
-   * asks that permit's question (permitAnswerFor). Null otherwise, and for
-   * any headline that isn't a permit condition.
+   * The headline's permit condition has a holder: a usable saved permit
+   * whose question the gate asks (permitAnswerFor), for a zone one whose
+   * area matches the sign's, and no "No" to that question. Null otherwise,
+   * and for any headline that isn't a permit condition.
    */
   holder: 'accessible' | 'permitZone' | null
   time: AnswerTime
@@ -126,16 +136,37 @@ function hasLeaveByTime(until: unknown): boolean {
 }
 
 /**
- * The answer card's state for an answer and the driver's usable saved
- * permits (in saved order). Every row of the state table in the audit plan:
+ * Who the headline's permit condition has as a holder: the saved permit
+ * the condition's gate asks about, a zone permit only when its area
+ * matches the sign's, and nobody once the driver has answered No to that
+ * permit's question (it isn't for this car, or the holder isn't here).
+ * Without these two checks, a resident permit saved with no area was told
+ * "You can park here" at a Permit Area 25 zone, and after No the card kept
+ * saying it, with the red answer to No below the fold.
+ */
+function holderFor(
+  condition: 'accessible' | 'permitZone',
+  answer: PermitAnswer | null,
+  check: PermitCheck,
+): AnswerState['holder'] {
+  if (!answer || check === 'no') return null
+  if (condition === 'accessible') return answer.gate === 'accessible' ? 'accessible' : null
+  return answer.gate === 'permit_zone' && answer.areaMatch === 'match' ? 'permitZone' : null
+}
+
+/**
+ * The answer card's state for an answer, the driver's usable saved permits
+ * (in saved order) and their answer so far to the permit's question (null
+ * until they answer). Every row of the state table in the audit plan:
  *
  * | When                                           | kind      | time                  |
  * |------------------------------------------------|-----------|-----------------------|
  * | can_park_now false                             | stop      | none                  |
- * | accessible bay, usable accessible permit       | condition | holderLine with until |
- * | accessible bay, no usable accessible permit    | condition | none                  |
- * | permit zone (no accessible), usable permit     | condition | holderLine with until |
- * | permit zone, no usable permit (or wrong area)  | condition | none                  |
+ * | accessible bay, a holder                       | condition | holderLine with until |
+ * | accessible bay, no holder                      | condition | none                  |
+ * | permit zone (no accessible), a holder          | condition | holderLine with until |
+ * | permit zone, no holder (no permit, wrong or    | condition | none                  |
+ * |   unchecked area, or No to its question)       |           |                       |
  * | pay only                                       | condition | pill (probably)       |
  * | nothing else, unsure                           | unsure    | probably with until   |
  * | nothing else, sure                             | go        | pill with until       |
@@ -143,7 +174,11 @@ function hasLeaveByTime(until: unknown): boolean {
  * A condition can carry an unsure reason too: the card adds the reason and
  * a line to check the sign, and a pay-only pill becomes "Probably until".
  */
-export function answerStateFor(result: ParkingRules, permits: readonly SavedPermit[]): AnswerState {
+export function answerStateFor(
+  result: ParkingRules,
+  permits: readonly SavedPermit[],
+  check: PermitCheck = null,
+): AnswerState {
   const exceptions = printedExceptions(result, permits).length > 0
   if (!result.can_park_now) {
     return { kind: 'stop', conditions: [], unsure: null, holder: null, time: 'none', withoutPermitKicker: exceptions }
@@ -153,15 +188,7 @@ export function answerStateFor(result: ParkingRules, permits: readonly SavedPerm
   const conditions = answerConditionsOf(result)
   const headline = conditions[0]
   if (headline === 'accessible' || headline === 'permitZone') {
-    const gate = permitAnswerFor(result, permits)?.gate ?? null
-    const holder =
-      headline === 'accessible'
-        ? gate === 'accessible'
-          ? 'accessible'
-          : null
-        : gate === 'permit_zone'
-          ? 'permitZone'
-          : null
+    const holder = holderFor(headline, permitAnswerFor(result, permits), check)
     return {
       kind: 'condition',
       conditions,

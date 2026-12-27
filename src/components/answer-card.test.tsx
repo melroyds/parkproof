@@ -360,3 +360,66 @@ describe('the rest of the screen', () => {
     expect(document.activeElement).toBe(headline())
   })
 })
+
+// From the reviews of December 2026: who the card tells "With your permit:
+// You can park here", and what may follow it.
+describe('who the card tells "With your permit: You can park here"', () => {
+  const RESIDENT_NO_AREA: SavedPermit = { ...RESIDENT_25, id: 'p-res-x', area: null }
+  const BUSINESS_25: SavedPermit = { id: 'p-bus', type: 'business', state: 'VIC', area: 'Zone 25', expires_on: null }
+
+  /** The card's red line in place of the two labelled answers: no "You can park here", no time. */
+  function expectRedLine(c: HTMLElement) {
+    expect(within(c).getByText(t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(c).queryByText(t('result.permit.kicker'))).toBeNull()
+    expect(within(c).queryByText(t('result.canPark'))).toBeNull()
+    expect(within(c).queryByText(/Until/)).toBeNull()
+    expect(within(c).queryByText(COUNTDOWN)).toBeNull()
+  }
+
+  // The UI review's must-2: the holder line stayed after No.
+  it('No at a permit zone turns the labelled answers into the red line, and Yes brings them back', () => {
+    show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_25])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    const question = within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })
+    expect(within(c).getByText(t('result.canPark'))).toBeTruthy()
+    fireEvent.click(within(question).getByRole('radio', { name: 'No' }))
+    expectRedLine(c)
+    expect(description()!.textContent).toBe(t('result.answer.noPermitDontPark'))
+    expect(within(question).getByRole('alert').textContent).toBe(t('result.permit.forThisCarNo'))
+    fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    expect(within(c).getByText(t('result.canPark'))).toBeTruthy()
+    expect(within(c).getAllByText(/^Until /)).toHaveLength(1)
+  })
+
+  it('No at an accessible bay does the same', () => {
+    show(answer({ requires_disabled_permit: true }), [ACCESSIBLE])
+    const c = card(t('result.answer.accessibleOnly'))
+    const question = within(c).getByRole('group', { name: t('result.permit.accessibleQuestion') })
+    fireEvent.click(within(question).getByRole('radio', { name: 'No' }))
+    expectRedLine(c)
+    expect(within(question).getByRole('alert').textContent).toBe(t('result.permit.accessibleNo'))
+  })
+
+  // The code review's R3: a permit saved with no area was told it may park at Permit Area 25.
+  it('a resident permit saved with no area, at Permit Area 25: the red line, and the zone still asks', () => {
+    const { onLogSession } = show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_NO_AREA])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expectRedLine(c)
+    // The gate is as it was: the tick box for Area 25 and the permit's question, both needed.
+    const tick = within(c).getByRole('checkbox', { name: t('result.permitZone.ackWithArea', { area: '25' }) })
+    const question = within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })
+    fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    expect(save().disabled).toBe(true)
+    fireEvent.click(tick)
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
+    expect(onLogSession.mock.calls[0][0].permit_context?.type).toBe('resident')
+  })
+
+  it('a zone that names no area, with a saved permit for Zone 25: nothing to compare, so the red line', () => {
+    show(answer({ is_permit_zone: true }), [BUSINESS_25])
+    expectRedLine(card(t('result.answer.permitHoldersOnly')))
+  })
+
+
+})

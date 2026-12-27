@@ -436,17 +436,22 @@ test('[F7][F8][F9][F10][F11] a permit zone with a saved Area 25 permit: the stan
   await expect(zoneTick).toHaveCount(0)
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermitZone')).toBeDisabled()
 
-  // F8: No. A fresh unticked box for another valid permit, left alone; Save stays blocked.
+  // F8: No. A fresh unticked box for another valid permit, left alone; Save stays blocked. The answer card
+  // stops saying "With your permit: You can park here" and says not to park without a permit.
   await question.getByText(exactly('common.no')).click()
   await expect(no).toBeChecked()
   await expect(question.getByRole('alert')).toHaveText(exactly('result.permit.forThisCarNo'))
+  await expect(card.getByText(exactly('result.answer.noPermitDontPark'))).toBeVisible()
+  await expect(card.getByText(exactly('result.canPark'))).toHaveCount(0)
   await expect(zoneTick).toBeVisible()
   await expect(zoneTick).not.toBeChecked()
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermitZone')).toBeDisabled()
 
-  // F9: Yes alone unlocks Save & remind me (the area match line is showing, so no tick box).
+  // F9: Yes alone unlocks Save & remind me (the area match line is showing, so no tick box), and the card
+  // says "You can park here" with the permit again.
   await question.getByText(exactly('common.yes')).click()
   await expect(yes).toBeChecked()
+  await expect(card.getByText(exactly('result.canPark'))).toBeVisible()
   await expect(zoneTick).toHaveCount(0)
   await expect(resultSaveButton(page, 'result.logCta')).toBeEnabled()
   await resultSaveButton(page, 'result.logCta').click()
@@ -639,9 +644,11 @@ test('[F16][E8] an accessible bay with a saved accessible permit: the holder que
   await expect(question.getByRole('radio', { name: exactly('common.no') })).not.toBeChecked()
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermit')).toBeDisabled()
 
-  // No: the permit can't be used here, and Save stays blocked.
+  // No: the permit can't be used here, the card says not to park without a permit, and Save stays blocked.
   await question.getByText(exactly('common.no')).click()
   await expect(question.getByRole('alert')).toHaveText(exactly('result.permit.accessibleNo'))
+  await expect(card.getByText(exactly('result.answer.noPermitDontPark'))).toBeVisible()
+  await expect(card.getByText(exactly('result.canPark'))).toHaveCount(0)
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermit')).toBeDisabled()
 
   // Then E8's delete, in Settings: the accessible permit goes, the resident one stays.
