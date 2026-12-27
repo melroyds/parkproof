@@ -190,6 +190,17 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       await app.pickClarifyOption(recordA.side)
       expect(await app.waitForScanOutcome(10_000)).toBe('result')
       expect((await app.answer()).canPark).toBe(true)
+      // When this side's permit zone is in force, the zone is the answer (audit F1). With no saved permit, the
+      // card says not to park without one and gives no leave-by time: the recorded "until" is when the zone ends.
+      if (recordA.permitGate) {
+        await expect(app.verdict()).toHaveText(
+          recordA.option.permit_area
+            ? exactly('result.answer.permitAreaOnly', { area: recordA.option.permit_area })
+            : exactly('result.answer.permitHoldersOnly'),
+        )
+        await expect(app.answerCard().getByText(exactly('result.answer.noPermitDontPark'))).toBeVisible()
+        await expect(app.answerCard().getByText(containing('result.until'))).toHaveCount(0)
+      }
       const card = onTheSignCard(app)
       const chip = card.getByText(recordA.side, { exact: true })
       await expect(chip).toBeVisible()

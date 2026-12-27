@@ -45,6 +45,8 @@ export interface SignOption {
   observations?: Array<{ scope: string; items: string[] }>
   can_park_now: boolean
   is_permit_zone?: boolean
+  /** The area code a permit zone names, null when it names none. */
+  permit_area?: string | null
   requires_ticket?: boolean
   requires_disabled_permit?: boolean
 }

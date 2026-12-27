@@ -14,6 +14,41 @@ import { SIGNING_LIMIT_PER_MINUTE, heldBack, watchSigningCalls } from './signing
 /** Where a sign scan ended up. */
 export type ScanOutcome = 'result' | 'clarify' | 'noReadableSign' | 'error'
 
+/**
+ * The answer card's state, from its headline (src/lib/answer-state.ts):
+ * go, stop, unsure, or go with a condition the headline names.
+ */
+export type AnswerKind = 'go' | 'stop' | 'unsure' | 'condition'
+
+/**
+ * Every headline the answer card can show, and the state each one means.
+ * A permit area is any text ("Permit Area 25 holders only").
+ */
+const HEADLINES: ReadonlyArray<readonly [string, AnswerKind]> = [
+  ['result.canPark', 'go'],
+  ['result.cantPark', 'stop'],
+  ['result.answer.probably', 'unsure'],
+  ['result.answer.payToPark', 'condition'],
+  ['result.answer.accessibleOnly', 'condition'],
+  ['result.answer.permitHoldersOnly', 'condition'],
+  ['result.answer.permitAreaOnly', 'condition'],
+]
+
+/** A headline's text as a pattern: the words exactly, a {{var}} (the area) as any text. */
+const headlinePattern = (key: string) =>
+  escapeRegExp(t(key)).replace(/\\\{\\\{\s*\w+\s*\\\}\\\}/g, '.+?')
+
+/** The answer card's headline, any of them, as one pattern. */
+export const VERDICT = new RegExp(`^\\s*(?:${HEADLINES.map(([key]) => headlinePattern(key)).join('|')})\\s*$`)
+
+/** The state a headline means, or null for text that is no headline. */
+export function answerKindOf(headline: string): AnswerKind | null {
+  for (const [key, kind] of HEADLINES) {
+    if (new RegExp(`^\\s*${headlinePattern(key)}\\s*$`).test(headline)) return kind
+  }
+  return null
+}
+
 export interface ScanOptions {
   /**
    * The AI recording to answer this read with (e2e/recordings/sign-translate/<name>.json).
@@ -273,11 +308,19 @@ export class ParkProofApp {
 
   // ── Reading a sign ──
 
-  /** The answer's verdict: "You can park here" or "Don't park here". */
+  /**
+   * The answer card's headline: "You can park here", "Don't park here",
+   * "You can probably park here", or the condition parking depends on now
+   * ("Permit Area 25 holders only", "Accessible permit holders only",
+   * "Permit holders only", "You can park if you pay").
+   */
   verdict(): Locator {
-    return this.page.getByRole('heading', {
-      name: new RegExp(`^\\s*(?:${escapeRegExp(t('result.canPark'))}|${escapeRegExp(t('result.cantPark'))})\\s*$`),
-    })
+    return this.page.getByRole('heading', { name: VERDICT })
+  }
+
+  /** The answer card: a region named by its headline. */
+  answerCard(): Locator {
+    return this.page.getByRole('region', { name: VERDICT })
   }
 
   /**
@@ -344,12 +387,19 @@ export class ParkProofApp {
     await options.nth(option).click()
   }
 
-  /** The answer screen's verdict, once it shows. */
-  async answer(): Promise<{ canPark: boolean; verdict: string }> {
+  /**
+   * The answer screen's headline, once it shows, and what it means.
+   * `canPark` is "not Don't park here": true for go, unsure and every
+   * condition (a permit zone, an accessible bay, paying), whose gates a test
+   * still has to answer before Save opens.
+   */
+  async answer(): Promise<{ canPark: boolean; verdict: string; state: AnswerKind }> {
     const verdict = this.verdict()
     await expect(verdict).toBeVisible({ timeout: ANSWER_TIMEOUT })
     const text = ((await verdict.textContent()) ?? '').trim()
-    return { canPark: text === t('result.canPark'), verdict: text }
+    const state = answerKindOf(text)
+    if (state === null) throw new Error(`"${text}" is no answer card headline`)
+    return { canPark: state !== 'stop', verdict: text, state }
   }
 
   // ── Records ──

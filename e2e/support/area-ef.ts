@@ -113,6 +113,8 @@ export interface SignAnswer {
   sign_issues?: string[]
   can_park_now: boolean
   until: string | null
+  confidence?: string
+  requires_ticket?: boolean
   requires_disabled_permit?: boolean
   is_permit_zone?: boolean
   permit_area?: string | null

@@ -173,7 +173,7 @@ test('[F12][F13] a clearway sign saves a record', async ({ app, ai }) => {
 | `takePhotoNow(locator, file)` (also exported on its own) | a photo taken now through any button: `await app.takePhotoNow(tile, photos.conditionFront)` |
 | `scanSign(photo, { recording, via?, pick?, timeout? })` returns `'result'`, `'clarify'`, `'noReadableSign'` or `'error'` | `await app.scanSign(photos.sign2pThumb, { recording: 'sign-2p-thumb' })` |
 | `waitForScanOutcome(timeout?)`, `pickClarifyOption(indexOrLabel)` | `await app.scanSign(photos.parkingSign, { recording: 'parking-sign', pick: 'Right side' })` |
-| `verdict()`, `answer()` returns `{ canPark, verdict }` | `expect((await app.answer()).canPark).toBe(true)` |
+| `verdict()` (the answer card's headline, any of them: `VERDICT`), `answerCard()` (the card, a region named by its headline), `answer()` returns `{ canPark, verdict, state }`: `state` is `go`, `stop`, `unsure` or `condition` (`answerKindOf`), and `canPark` means not "Don't park here", so it is true for a permit zone, an accessible bay or paying too | `expect((await app.answer()).state).toBe('condition')` |
 | `saveRecord({ carPhoto? })` (ends on the reminder screen), `doneWithReminders()` | `await app.saveRecord({ carPhoto: photos.car })` |
 | `activeCard()`, `openActiveRecord()` | `await app.openActiveRecord()` |
 | `waitForSignedParts(count, within?, since?)`, `nudgeSigning()`, `nudgingSigning(promise)`, `checkSignatures()` | `await app.waitForSignedParts(2)` waits up to 3 minutes, nudging ParkProof's signing sweep when the server's limit held a part back |
