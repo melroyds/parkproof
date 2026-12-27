@@ -213,6 +213,30 @@ describe('"Your permit may allow more time under {{state}} rules"', () => {
     const printed = answer({ permit_area: '25', permit_exception: [exception('resident', true, 'AREA 25 EXCEPTED')] })
     expect(showsMayAllowMore(printed, [permit({ area: 'Area 12' }), ACCESSIBLE])).toBe(true)
   })
+
+  // The UI review of December 2026: the recorded clearway reading (ef-clearway-resident) says "You can park
+  // here, Until 7:00 am", the clearway's start, and with a resident permit saved this line showed under it.
+  it("doesn't show at a clearway, a no stopping time, street sweeping or a tow-away area: no permit gives more time there", () => {
+    const weekly = (kind: NonNullable<ParkingRules['recurring_restrictions']>[number]['kind']) => ({
+      kind,
+      days: ['MO' as const],
+      start: '07:00',
+      end: '09:00',
+      week_of_month: [],
+      exceptions_text: '',
+      label: '',
+    })
+    const clearway = answer({ rules: 'Clearway 7-9am Mon-Fri; Tow Away Area', recurring_restrictions: [weekly('clearway')] })
+    expect(showsMayAllowMore(clearway, [RESIDENT])).toBe(false)
+    expect(showsMayAllowMore(answer({ recurring_restrictions: [weekly('no_stopping')] }), [RESIDENT, ACCESSIBLE])).toBe(false)
+    expect(showsMayAllowMore(answer({ recurring_restrictions: [weekly('street_cleaning')] }), [ACCESSIBLE])).toBe(false)
+    // The rules' own words, when the reader listed no weekly restriction.
+    expect(showsMayAllowMore(answer({ rules: 'No Stopping 7am-9am Mon-Fri; 2P 9am-6pm' }), [RESIDENT])).toBe(false)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm; Tow-away zone' }), [RESIDENT])).toBe(false)
+    // Another kind of weekly restriction, or a plain time limit, leaves it as it was.
+    expect(showsMayAllowMore(answer({ recurring_restrictions: [weekly('other')] }), [RESIDENT])).toBe(true)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm Mon-Fri' }), [RESIDENT])).toBe(true)
+  })
 })
 
 describe('the permit time typed in from the sign', () => {

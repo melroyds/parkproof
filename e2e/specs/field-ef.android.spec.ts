@@ -506,7 +506,7 @@ test('[F7][F8][F9][F10][F11] a permit zone with a saved Area 25 permit: the stan
 test('[F12][F13][F14][F15][F17][F18] a weekly restriction: the hint, Record W, its weekly reminder from the sign, and Home with records', async ({ app, page, context }) => {
   const pushRequests = watchPushRequests(context)
   await app.open()
-  // E7's permit: F12 expects its "may allow more time" line.
+  // E7's permit: F12 checks the "may allow more time" line against it.
   await setUpSettings(app, { residentArea: PERMIT_AREA })
 
   const answer = nextSignAnswer(page)
@@ -515,14 +515,19 @@ test('[F12][F13][F14][F15][F17][F18] a weekly restriction: the hint, Record W, i
   const weekly = read.recurring_restrictions ?? []
   expect(weekly.length, 'the AI read a weekly restriction').toBeGreaterThan(0)
 
-  // F12: the hint, and with "You can park here" and an "Until ..." time, the permit's "may allow more time" line.
+  // F12: the hint. With "You can park here" and an "Until ..." time, the permit's "may allow more time" line,
+  // but not on a sign with a clearway, a no stopping time, street sweeping or a tow-away area, as this one is:
+  // the time is the clearway's start, and no permit gives more time there (UI review, Dec 2026).
   await expect(page.getByText(exactly('result.weeklyRestrictionHint'))).toBeVisible()
   const { canPark } = await app.answer()
   const untilShown = await page.getByText(exactly('result.until')).isVisible()
+  const noPermitTime =
+    weekly.some((r) => r.kind === 'clearway' || r.kind === 'no_stopping' || r.kind === 'street_cleaning') ||
+    /\b(?:clearway|no stopping|tow[ -]?away)\b/i.test(read.rules ?? '')
   const mayAllowMore = page.getByText(
     anyOf(exactly('result.permit.mayAllowMore', { state: t('prefs.state.VIC') }), exactly('result.permit.mayAllowMoreNoState')),
   )
-  if (canPark && untilShown) await expect(mayAllowMore).toBeVisible()
+  if (canPark && untilShown && !noPermitTime) await expect(mayAllowMore).toBeVisible()
   else await expect(mayAllowMore).toHaveCount(0)
 
   // F13: Save & remind me (or Log it anyway), no photos, Save record. This is Record W.
