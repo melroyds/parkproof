@@ -5,11 +5,13 @@
 // prior_sign_issues, prior_is_area_sign) only when the record has them, so
 // records saved before T3 send the same body as before; the optional
 // user_permits and parking_state (T4 fills them) go out only when given, in
-// the exact shape the server accepts. The appeal drafter gets the record's
-// sign condition and no-sign state.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+// the exact shape the server accepts. Every reading carries the app's
+// language (design audit F4). The appeal drafter gets the record's sign
+// condition and no-sign state.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ParkingSession } from '../types'
 import { validateTranslateExtras } from '../../lambda/sign-reading.js'
+import i18n from './i18n'
 
 const { postJsonAndPoll } = vi.hoisted(() => ({ postJsonAndPoll: vi.fn(async () => ({})) }))
 vi.mock('./api', () => ({ postJsonAndPoll, endpointUrl: (p: string) => `/api${p}` }))
@@ -65,10 +67,47 @@ describe('refreshInterpretation', () => {
     })
   })
 
-  it('a record saved before T3 sends the same body as before (no T3 echoes, no permits)', async () => {
+  it('a record saved before T3 sends the same body as before (no T3 echoes, no permits), plus the app language', async () => {
     const old = record()
     await refreshInterpretation(refreshPriorOf(old), old.location)
-    expect(Object.keys(lastBody()).sort()).toEqual(['lat', 'lng', 'prior_observations', 'prior_rules'])
+    expect(Object.keys(lastBody()).sort()).toEqual(['app_language', 'lat', 'lng', 'prior_observations', 'prior_rules'])
+  })
+})
+
+describe("the app's language (design audit F4)", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('goes with every fresh reading and every re-check', async () => {
+    await i18n.changeLanguage('en')
+    await translateSign('AAAA', 'image/jpeg', null)
+    expect(lastBody().app_language).toBe('en')
+    await refreshInterpretation(refreshPriorOf(record()), null)
+    expect(lastBody().app_language).toBe('en')
+  })
+
+  it('follows the language the app is switched to, as one of its 9 codes', async () => {
+    for (const code of ['hi', 'ko', 'el', 'pa', 'vi', 'id', 'it', 'en']) {
+      await i18n.changeLanguage(code)
+      await translateSign('AAAA', 'image/jpeg', null)
+      expect(lastBody().app_language, code).toBe(code)
+      await refreshInterpretation(refreshPriorOf(record()), null)
+      expect(lastBody().app_language, code).toBe(code)
+    }
+  })
+
+  it('sends zh-CN exactly, which is the code the server knows', async () => {
+    await i18n.changeLanguage('zh-CN')
+    await translateSign('AAAA', 'image/jpeg', null)
+    expect(lastBody().app_language).toBe('zh-CN')
+    expect(validateTranslateExtras(lastBody()).app_language).toBe('zh-CN')
+  })
+
+  it('the same language the page is marked with, so the answer and the screen agree', async () => {
+    await i18n.changeLanguage('hi')
+    await translateSign('AAAA', 'image/jpeg', null)
+    expect(lastBody().app_language).toBe(document.documentElement.lang)
   })
 })
 

@@ -29,6 +29,7 @@ import { formatCountdownLocalized } from '../lib/countdown'
 import { formatExpiryAbsolute, hourInZone } from '../lib/time-format'
 import { timezoneForCoords } from '../lib/timezone'
 import { hasWeeklyRestriction, isUnclearSign, signIssuesOf, signReadingTelemetry, signStatusOf } from '../lib/sign-result'
+import { isWholeSign, scopeLabel } from '../lib/model-text'
 
 interface Props {
   result: ParkingRules
@@ -149,6 +150,25 @@ function PermitAreaLine({
       <Icon name="warning" className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2.25} />
       <span>{t('result.permit.areaMismatch', { area, zone: zone ?? '' })}</span>
     </p>
+  )
+}
+
+/**
+ * The heading over a group of rule chips (design audit F4). The sign reader
+ * writes each scope in English from a fixed list ("← Left arrow", "Whole
+ * sign", "Bay 12"), and the app shows the arrow (hidden from screen
+ * readers, which hear the words) and the words in the app's language. A
+ * scope off the list is shown as the reader wrote it, marked as English.
+ */
+function ScopeHeading({ scope }: { scope: string }) {
+  const { t } = useTranslation()
+  const label = scopeLabel(scope)
+  if (!label) return <span lang="en">{scope}</span>
+  return (
+    <>
+      {label.arrow && <span aria-hidden="true">{label.arrow} </span>}
+      {t(label.key, label.vars)}
+    </>
   )
 }
 
@@ -984,9 +1004,9 @@ export default function ParkingResult({
         <div className="space-y-4">
           {observations.map((group, gi) => (
             <div key={gi}>
-              {(observations.length > 1 || group.scope !== 'Whole sign') && (
+              {(observations.length > 1 || !isWholeSign(group.scope)) && (
                 <h4 className="text-xs font-semibold text-ink-600 uppercase tracking-wide mb-1.5">
-                  {group.scope}
+                  <ScopeHeading scope={group.scope} />
                 </h4>
               )}
               {/* Square-ish chips so each observation reads like a field on a

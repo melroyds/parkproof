@@ -9,8 +9,21 @@ import type {
   UserPermitType,
 } from '../types'
 import { postJsonAndPoll, type ErrorCopy } from './api'
+import i18n, { supportedLanguageFor } from './i18n'
 import { appealEvidence, deviceRecordContext } from './record-times'
 import { signIssuesOf, signStatusOf } from './sign-result'
+
+/**
+ * The language the app shows, as one of its 9 codes ('zh-CN' stays
+ * 'zh-CN'), the same one <html lang> carries (applyDocumentLanguage). Every
+ * sign reading sends it (design audit F4): the side question, its options,
+ * the notes on what stops the sign being read and the heads-up come back
+ * in it, while what describes the sign stays English. A server that doesn't
+ * know the field, or the code, answers in English as before.
+ */
+function appLanguage(): string {
+  return supportedLanguageFor(i18n.resolvedLanguage ?? i18n.language)
+}
 
 /**
  * What the sign reader may be told besides the photo (build spec T3 item 3;
@@ -95,6 +108,7 @@ export async function translateSign(
     body.lng = coords.lng
   }
   addExtras(body, extras)
+  body.app_language = appLanguage()
   const devTime = readDevTimeFromUrl()
   if (devTime) body.current_datetime = devTime
   return postJsonAndPoll<ParkingRules>('/sign-translate', body)
@@ -143,6 +157,9 @@ export async function refreshInterpretation(
     body.lng = coords.lng
   }
   addExtras(body, extras)
+  // A re-check's heads-up comes back in it too. The notes and the side are
+  // the record's own, echoed as recorded.
+  body.app_language = appLanguage()
   const devTime = readDevTimeFromUrl()
   if (devTime) body.current_datetime = devTime
   const fresh = await postJsonAndPoll<ParkingRules>('/sign-translate', body)
