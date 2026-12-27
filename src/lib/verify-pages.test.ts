@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ParkingSession, SignatureBundle } from '../types'
 import { buildEvidenceFile } from './evidence-bundle'
+import { contrast, cssRules, declared, inertDocument, pageCss, paint, parseColour, resolveVars, rootVars, type Rgba } from './test-support/static-page'
 
 const LOCALES = ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa'] as const
 const VERIFY_DIR = 'migrations/two-app-architecture/landing-from-claude-design/verify'
@@ -204,6 +205,55 @@ describe('the generated /verify pages', () => {
     expect(file.photos[0].bytes).toBe('not_on_this_device')
     expect(await page('en')).toContain('<code>not_on_this_device</code>')
   })
+
+  // WCAG AA, 4.5:1, for the text a reader follows. The page is sage, and the
+  // command blocks are dark: the comments in them carry the numbered steps and
+  // what to expect ('# 4. Check the signature. Expect "Verified OK".').
+  const READ_ON_THE_PAGE = ['nav.top a.back', '.eyebrow', 'nav.locale-switcher', 'nav.locale-switcher a', 'nav.locale-switcher .active', 'footer', 'footer a', 'p.small']
+
+  /** A page's colours: what a selector declares, var(--x) resolved from its own :root. */
+  function pageColours(html: string) {
+    const rules = cssRules(pageCss(html))
+    const vars = rootVars(rules)
+    return (selector: string, property = 'color'): Rgba => {
+      const value = declared(rules, selector, property)
+      if (value === undefined) throw new Error(`${selector} declares no ${property}`)
+      return parseColour(resolveVars(value, vars))
+    }
+  }
+
+  for (const locale of LOCALES) {
+    it(`${locale}: the step comments, back link, eyebrow, language list, footer and small print clear 4.5:1`, async () => {
+      const colour = pageColours(await page(locale))
+      const sage = colour('body', 'background')
+      const block = colour('pre', 'background')
+      expect([sage.alpha, block.alpha]).toEqual([1, 1])
+      const ratio = (text: Rgba, bg: Rgba) => contrast(paint(text, bg.rgb), bg.rgb)
+      expect(ratio(colour('pre .comment'), block), 'pre .comment').toBeGreaterThanOrEqual(4.5)
+      for (const selector of READ_ON_THE_PAGE) expect(ratio(colour(selector), sage), selector).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+
+  it('the colours they had really failed (the bug this fixes)', async () => {
+    const colour = pageColours(await page('en'))
+    const sage = colour('body', 'background').rgb
+    // The old comment colour on the block, and brand-500 and ink-500 on the page.
+    expect(contrast(parseColour('#5C6680').rgb, colour('pre', 'background').rgb)).toBeLessThan(3)
+    expect(contrast(colour(':root', '--brand-500').rgb, sage)).toBeLessThan(4.5)
+    expect(contrast(colour(':root', '--ink-500').rgb, sage)).toBeLessThan(4.5)
+  })
+
+  for (const locale of LOCALES) {
+    it(`${locale}: each language name carries its own lang, and the globe is hidden from screen readers`, async () => {
+      const doc = inertDocument(await page(locale))
+      const list = doc.querySelector('nav.locale-switcher')
+      expect(list?.querySelector('.marker')?.getAttribute('aria-hidden')).toBe('true')
+      const names = [...(list?.querySelectorAll('a, .active') ?? [])]
+      expect(names.map((el) => el.getAttribute('lang'))).toEqual([...LOCALES])
+      for (const link of list?.querySelectorAll('a') ?? []) expect(link.getAttribute('hreflang')).toBe(link.getAttribute('lang'))
+      expect(list?.querySelector('.active')?.getAttribute('lang')).toBe(locale)
+    })
+  }
 
   it('the pages on disk are what the generator renders (python --check)', async () => {
     const cp = (await import('node:child_process' as string)) as ChildProcess

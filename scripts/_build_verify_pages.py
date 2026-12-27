@@ -728,18 +728,19 @@ def render_locale_switcher(current_locale, asset_prefix):
     """
     Inline list of native language names. Current locale is bold + dark;
     others are brand-blue links. Each link points at /verify/{locale}/
-    (or /verify/ for English).
+    (or /verify/ for English). Each name carries its own lang, so a screen
+    reader says it in that language, and the globe is hidden from it.
     """
     items = []
     for loc in LOCALES:
         native = NATIVE_NAMES[loc]
         url = '/verify/' if loc == 'en' else f'/verify/{loc}/'
         if loc == current_locale:
-            items.append(f'<span class="active">{native}</span>')
+            items.append(f'<span class="active" lang="{loc}">{native}</span>')
         else:
-            items.append(f'<a href="{url}" hreflang="{loc}">{native}</a>')
+            items.append(f'<a href="{url}" hreflang="{loc}" lang="{loc}">{native}</a>')
     inner = ' <span class="sep">·</span> '.join(items)
-    return f'<nav class="locale-switcher" aria-label="Language"><span class="marker">🌏</span> {inner}</nav>'
+    return f'<nav class="locale-switcher" aria-label="Language"><span class="marker" aria-hidden="true">🌏</span> {inner}</nav>'
 
 
 TEMPLATE = '''<!doctype html>
@@ -805,8 +806,10 @@ TEMPLATE = '''<!doctype html>
     letter-spacing: -0.01em;
   }}
   nav.top .sep {{ color: var(--ink-500); font-size: 14px; }}
+  /* Text on the sage page uses brand-700 (6.14:1) and ink-700 (8.24:1):
+     brand-500 is 3.62:1 there, and ink-500 3.98:1. */
   nav.top a.back {{
-    color: var(--brand-500);
+    color: var(--brand-700);
     text-decoration: none;
     font-size: 13px;
     font-weight: 600;
@@ -821,7 +824,7 @@ TEMPLATE = '''<!doctype html>
     flex-wrap: wrap;
     gap: 4px 8px;
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     align-items: center;
   }}
   nav.locale-switcher .marker {{ color: var(--brand-500); margin-right: 6px; }}
@@ -842,7 +845,7 @@ TEMPLATE = '''<!doctype html>
     letter-spacing: 0.12em;
     font-size: 12px;
     font-weight: 600;
-    color: var(--brand-500);
+    color: var(--brand-700);
     margin-bottom: 14px;
   }}
   h1 {{
@@ -881,7 +884,7 @@ TEMPLATE = '''<!doctype html>
     margin-bottom: 10px;
   }}
   p {{ margin-bottom: 14px; color: var(--ink-700); }}
-  p.small {{ font-size: 14px; color: var(--ink-500); }}
+  p.small {{ font-size: 14px; color: var(--ink-700); }}
 
   ol, ul {{ padding-left: 22px; margin-bottom: 18px; }}
   li {{ margin-bottom: 10px; color: var(--ink-700); }}
@@ -914,7 +917,9 @@ TEMPLATE = '''<!doctype html>
     padding: 0;
     font-size: inherit;
   }}
-  pre .comment {{ color: #5C6680; }}
+  /* The comments carry the numbered steps and what to expect: 5.30:1 on the
+     block (#5C6680 was 2.78:1). */
+  pre .comment {{ color: #8B95AD; }}
 
   .callout {{
     background: white;
@@ -970,7 +975,7 @@ TEMPLATE = '''<!doctype html>
     padding-top: 24px;
     border-top: 1px solid var(--paper-300);
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
