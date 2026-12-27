@@ -1107,6 +1107,15 @@ describe('prompt rules from the design audit (F1, F23, F24)', () => {
       expect(SYSTEM_PROMPT).toContain('WRONG: "2P Mon–Fri 8am–6pm. Currently outside hours, free until 10am Friday".')
       expect(SYSTEM_PROMPT).not.toMatch(/WRONG: [^\n]*\u2014/)
     })
+
+    // The code review of the audit fixes: the prompt banned the em-dash and used 34 itself, in its field
+    // definitions and headings, which shows the model the punctuation it asks it not to write.
+    it('uses no em-dash anywhere itself', () => {
+      expect(SYSTEM_PROMPT).not.toContain(EM_DASH)
+      expect(SYSTEM_PROMPT).toContain("HOW TO COMPUTE 'until': read carefully.")
+      expect(SYSTEM_PROMPT).toMatch(/^NEXT_TRANSITION: the rule-of-thumb advice/m)
+      expect(SYSTEM_PROMPT).toMatch(/^- rules: string\. A short FACTUAL description/m)
+    })
   })
 
   describe('F23: one way to write the accessible parking symbol', () => {
