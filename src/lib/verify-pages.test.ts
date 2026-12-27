@@ -406,6 +406,25 @@ describe("the language chip, run in this test's document as a browser runs it", 
     expect(next.chip.hidden).toBe(true)
   })
 
+  // The code review and the UI review of the audit fixes: Close hid the chip it sits in, focus fell to the
+  // page, and the next Tab started from the top.
+  it('Close from the keyboard hands focus on to the language list, not to the page', async () => {
+    const { close } = await open('el', ['en-AU'])
+    close.focus()
+    close.click()
+    const first = document.querySelector('nav.locale-switcher a')
+    expect(first).not.toBeNull()
+    expect(document.activeElement).toBe(first)
+  })
+
+  it('a click that left focus elsewhere moves nothing (Safari focuses no button on a click)', async () => {
+    const { close } = await open('el', ['en-AU'])
+    const back = document.querySelector<HTMLAnchorElement>('nav.top a.back')!
+    back.focus()
+    close.click()
+    expect(document.activeElement).toBe(back)
+  })
+
   it("stays hidden when the browser speaks the page's language, or none of the 9", async () => {
     expect((await open('el', ['el-GR', 'en'])).chip.hidden).toBe(true)
     expect((await open('en', ['en-US'])).chip.hidden).toBe(true)

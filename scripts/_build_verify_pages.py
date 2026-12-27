@@ -1275,9 +1275,17 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
     link.textContent = TARGETS[target].text;
     chip.hidden = false;
 
+    // Close hides the chip it sits in. When focus was on it (a key press, or
+    // a click that focused it), it would drop to the page and the next Tab
+    // would start from the top, so it goes on to the language list.
     close.addEventListener('click', function() {{
+      var hadFocus = document.activeElement === close;
       chip.hidden = true;
       try {{ sessionStorage.setItem('pp-verify-chip-dismissed', '1'); }} catch(e) {{}}
+      if (hadFocus) {{
+        var next = document.querySelector('nav.locale-switcher a');
+        if (next) next.focus();
+      }}
     }});
   }})();
 </script>
