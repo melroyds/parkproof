@@ -562,7 +562,10 @@ export default function SessionDetail({
                   {noSignRead ? t('unclearSign.recordNoSignRead') : t('session.noSignBadgeLong')}
                 </span>
               ) : (
-                session.rules
+                // The sign reader's description of the sign, in English in
+                // every language and signed as written: marked as English, so
+                // a screen reader reads it with an English voice (audit A11Y-06).
+                <span lang="en">{session.rules}</span>
               )}
             </dd>
           </div>

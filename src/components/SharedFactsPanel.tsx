@@ -152,7 +152,10 @@ export default function SharedFactsPanel({ facts, now, showDirections, devKey = 
             {rules && (
               <div>
                 <dt className={FIELD_LABEL}>{t('share.field.rules')}</dt>
-                <dd className="mt-1 text-ink-900 break-words">{rules}</dd>
+                {/* The sign reader's English description of the sign (audit A11Y-06). */}
+                <dd lang="en" className="mt-1 text-ink-900 break-words">
+                  {rules}
+                </dd>
               </div>
             )}
             {standard_until && (

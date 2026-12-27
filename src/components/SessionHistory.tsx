@@ -205,8 +205,13 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                     {s.location?.address && (
                       <p className="text-xs text-ink-700 mt-0.5 truncate">{s.location.address}</p>
                     )}
+                    {/* The sign's rules are the reader's English (audit A11Y-06). */}
                     <p className="text-xs text-ink-600 mt-0.5 line-clamp-2">
-                      {s.no_sign ? t(isNoSignReadRecord(s) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge') : s.rules}
+                      {s.no_sign ? (
+                        t(isNoSignReadRecord(s) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge')
+                      ) : (
+                        <span lang="en">{s.rules}</span>
+                      )}
                     </p>
                     <p className={`text-xs font-semibold mt-1 ${status.color}`}>{status.label}</p>
                   </div>

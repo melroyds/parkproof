@@ -62,7 +62,8 @@ export default function ReuseCard({ session, distanceMeters, onReuse, onDismiss 
         {bulletItems.map((item, i) => (
           <li key={i} className="flex gap-2 text-sm text-ink-900">
             <span className="text-brand-500 select-none">•</span>
-            <span>{item}</span>
+            {/* The sign's words, which the reader writes in English (audit A11Y-06). */}
+            <span lang="en">{item}</span>
           </li>
         ))}
       </ul>

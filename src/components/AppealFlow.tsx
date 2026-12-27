@@ -202,7 +202,12 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
         <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-2">
           {t('appeal.reviewHeader')}
         </h2>
-        <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>{stage.draft.ticket_summary}</p>
+        {/* The draft is written in English for the council, whatever the
+            app's language: its summary, notes and subject are marked as
+            English for screen readers (audit A11Y-06). */}
+        <p lang="en" className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
+          {stage.draft.ticket_summary}
+        </p>
 
         {/* No verdict label: the model's evidence_strength ("strong
             evidence" and the like) is never shown. ParkProof doesn't rate a
@@ -212,14 +217,16 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
           <h3 className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-2">
             {t('appeal.strategy')}
           </h3>
-          <p className="text-sm text-ink-800 leading-relaxed">{stage.draft.notes}</p>
+          <p lang="en" className="text-sm text-ink-800 leading-relaxed">
+            {stage.draft.notes}
+          </p>
         </Card>
 
         <Card className="mb-4">
           <h3 className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-2">
             {t('appeal.subjectLine')}
           </h3>
-          <p className="font-display text-base font-bold text-ink-900">
+          <p lang="en" className="font-display text-base font-bold text-ink-900">
             {stage.draft.appeal_subject}
           </p>
         </Card>

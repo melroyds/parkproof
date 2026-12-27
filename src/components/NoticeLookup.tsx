@@ -299,7 +299,10 @@ function NoticeReview({ snapshot, onChange, onRetake, onBack, onDraftAppeal }: R
             .map(([key, value]) => (
               <div key={key}>
                 <dt className={FIELD_LABEL}>{t(key)}</dt>
-                <dd className="text-sm text-ink-900 mt-0.5 break-words">{value}</dd>
+                {/* Copied from the notice, which is in English (audit A11Y-06). */}
+                <dd lang="en" className="text-sm text-ink-900 mt-0.5 break-words">
+                  {value}
+                </dd>
               </div>
             ))}
         </dl>
@@ -449,8 +452,13 @@ function MatchCard({
         {formatInZone(arrived, match.zone)}
       </p>
       {session.location?.address && <p className="text-xs text-ink-700 mt-0.5 break-words">{session.location.address}</p>}
+      {/* The sign's rules are the reader's English (audit A11Y-06). */}
       <p className="text-xs text-ink-600 mt-0.5 line-clamp-2">
-        {session.no_sign ? t(isNoSignReadRecord(session) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge') : session.rules}
+        {session.no_sign ? (
+          t(isNoSignReadRecord(session) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge')
+        ) : (
+          <span lang="en">{session.rules}</span>
+        )}
       </p>
       {match.far && match.distance_m !== null && (
         <p className="text-xs text-accent-800 mt-2">
