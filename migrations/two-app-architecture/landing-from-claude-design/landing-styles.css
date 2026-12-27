@@ -868,6 +868,17 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   color: var(--ink-700);
   max-width: 540px;
 }
+/* The link to the signature check, on the dark section: mint and underlined,
+   at body size. 9.88:1 on --vault-deep, 6.51:1 where both of the section's
+   glows overlap. It was an inline --brand-700 written for a light section,
+   1.23:1 here, and close to invisible. */
+.evidence-link {
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+  font-size: 1rem;
+}
 .evidence-features {
   list-style: none;
   margin: 32px 0 0;

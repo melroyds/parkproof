@@ -676,7 +676,7 @@ These are places where the policy and the code may not say the same thing. None 
 
 ### The /verify pages (all 9 languages)
 
-Built by `scripts/_build_verify_pages.py` from its `TRANSLATIONS` and `STEPS` into `migrations/two-app-architecture/landing-from-claude-design/verify/` (English at `/verify/`, the other 8 at `/verify/<locale>/`). `python scripts/_build_verify_pages.py --check` confirms the pages on disk match the script. The app links here from the record screen and the privacy policy, and the landing page's evidence section does too. The English is quoted from the script, and the first column is the script's key for it. The other 8 languages carry the same meaning and need a reader of that language. The T10 review rewrote 44 of their translations (`docs/build/translation-human-review.md`).
+Built by `scripts/_build_verify_pages.py` from its `TRANSLATIONS` and `STEPS` into `migrations/two-app-architecture/landing-from-claude-design/verify/` (English at `/verify/`, the other 8 at `/verify/<locale>/`). `python scripts/_build_verify_pages.py --check` confirms the pages on disk match the script. The app links here from the record screen and the privacy policy, and the landing page's evidence section and footer do too. The English is quoted from the script, and the first column is the script's key for it. The other 8 languages carry the same meaning and need a reader of that language. The T10 review rewrote 44 of their translations (`docs/build/translation-human-review.md`).
 
 | String | Where it shows | English | Status |
 |---|---|---|---|
@@ -720,7 +720,7 @@ The rest of each page is headings, labels and the steps themselves (`p_steps`, `
 | Evidence, the record picture's labels | SIGNED RECORD · Tamper-evident | Not reviewed |
 | Privacy (read with the privacy policy, section 7) | Anonymous-first. Local-first. / Saved records and reminders work offline. There's no account and no sign-up. Your photos and records are stored on your phone unless you turn on cloud sync. / Open the URL, take a photo, get an answer. No email, no phone number, no Apple/Google sign-in required. / Records, photos and answers are saved on your phone. To read a sign, the photo goes to the AI. To look up an address, your location goes to OpenStreetMap. To sign a record, its details (not its photos) go to ParkProof's server. To send a push reminder, its time and text are kept on ParkProof's server until it's sent, cancelled or expires. / Want your records on all your devices? Sign in with email, Apple or Google and we sync them via Cognito. Delete your account and your synced records and photos are deleted. | Not reviewed |
 | Closing line | Free, anonymous, and faster than reading the sign yourself. Next time you're staring at six signs on one pole, let us read them. | Not reviewed |
-| Footer (also on the accuracy page) | ParkProof is an independent tool, not affiliated with, endorsed by, or operated by any council, government body, or parking authority. | Not reviewed |
+| Footer (its last line is also on the accuracy page) | Privacy · Accuracy · Check a signature (the link to the /verify pages) · Send feedback · Case study · Buy me a coffee / ParkProof is an independent tool, not affiliated with, endorsed by, or operated by any council, government body, or parking authority. | Not reviewed |
 
 ### The accuracy page (English only)
 
