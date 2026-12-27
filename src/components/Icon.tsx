@@ -15,6 +15,7 @@ export type IconName =
   | 'share'
   | 'key'
   | 'briefcase'
+  | 'accessible'
 
 interface Props {
   name: IconName
@@ -132,5 +133,14 @@ const PATHS: Record<IconName, ReactNode> = {
       <rect x="3.5" y="7.5" width="17" height="12" rx="2.5" />
       <path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.5h17" />
     </>
+  ),
+  // The accessible parking symbol, a person in a wheelchair, filled rather
+  // than outlined: the answer card's accessible bay headline, and wherever
+  // a sign's words show the symbol (SignWords, design audit F23).
+  accessible: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="11" cy="5.5" r="2" />
+      <path d="M9 9.5h2.5L13 14h3.5l1.5 5h-2l-1-3.5h-4L9.5 12V21h-2v-9.5l-3 1V19h-1.5v-9l4.5-1.5z" />
+    </g>
   ),
 }

@@ -1,11 +1,15 @@
-// The sign reader's own words, made ready for the screen (design audit F4).
+// The sign reader's own words, made ready for the screen (design audit F4
+// and F23).
 //
 // The reader writes some of its words in English on purpose, because the
 // app and the records rely on them: each observation group's scope comes
 // from a fixed list ("← Left arrow", "Whole sign", "Bay 12"), and the
-// refresh prompt and the "Whole sign" rule read it. This module turns
-// those into what the driver should read, in the app's language. Pure, with
-// no React and no i18n of its own, so the e2e helpers can import it too.
+// refresh prompt and the "Whole sign" rule read it. It writes the
+// accessible parking symbol as "[accessible parking symbol]". This module
+// turns those into what the driver should read, in the app's language. Pure,
+// with no React and no i18n of its own, so the e2e helpers can import it
+// too. Only for words shown before a record is saved: a record's signed
+// text is shown as signed.
 
 /** The arrow the app draws before a scope's words. */
 export type ScopeArrow = '\u2190' | '\u2192' | '\u2191' | '\u2193' | '\u2194'
@@ -63,4 +67,42 @@ export function scopeLabel(scope: string): ScopeLabel | null {
 /** The reader's "Whole sign" scope, in whatever case or spacing it came. */
 export function isWholeSign(scope: string): boolean {
   return scopeLabel(scope)?.key === 'result.scope.wholeSign'
+}
+
+/** A piece of a sign's words: plain text, or the accessible parking symbol. */
+export type SignTextPart = { kind: 'text'; text: string } | { kind: 'accessibleSymbol' }
+
+/**
+ * The accessible parking symbol in the reader's words: exactly "[accessible
+ * parking symbol]", as the prompt asks since audit F23, the close variants
+ * older readings and a straying model write ("[disabled symbol]",
+ * "[Wheelchair icon]", "[accessibility pictogram]"), and the symbol's own
+ * character, with or without brackets.
+ */
+const ACCESSIBLE_SYMBOL =
+  /\[\s*(?:accessible|accessibility|disabled|disability|wheelchair)(?:\s+(?:parking|access))?\s+(?:symbol|pictogram|sign|icon|logo)\s*\]|\[\s*\u267F\uFE0F?\s*\]|\u267F\uFE0F?/gi
+
+/** Any other words in square brackets: the brackets go, the words stay. */
+const BRACKETED = /\[([^[\]]*)\]/g
+
+/**
+ * A sign's words, as the reader wrote them, in the pieces the screen draws:
+ * the text, with the brackets taken off any other bracketed words, and the
+ * accessible parking symbol wherever the reader wrote it, which the screen
+ * shows as an icon with its name in the app's language (SignWords).
+ */
+export function signTextParts(text: string): SignTextPart[] {
+  const parts: SignTextPart[] = []
+  const pushText = (piece: string) => {
+    const plain = piece.replace(BRACKETED, '$1')
+    if (plain) parts.push({ kind: 'text', text: plain })
+  }
+  let last = 0
+  for (const match of text.matchAll(ACCESSIBLE_SYMBOL)) {
+    pushText(text.slice(last, match.index))
+    parts.push({ kind: 'accessibleSymbol' })
+    last = match.index + match[0].length
+  }
+  pushText(text.slice(last))
+  return parts
 }

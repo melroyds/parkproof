@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { useTranslation } from 'react-i18next'
 import type { Jurisdiction, ParkingRules, SavedPermit } from '../types'
 import Icon from './Icon'
+import SignWords from './SignWords'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
@@ -571,21 +572,9 @@ export default function ParkingResult({
       return { tone: 'bg-red-50 text-red-600', glyph: <Icon name="warning" className="w-12 h-12" strokeWidth={2.5} /> }
     }
     if (primaryCondition === 'accessible') {
-      return {
-        tone: 'bg-amber-50 text-amber-700',
-        glyph: (
-          // Wheelchair-style accessibility glyph, drawn inline rather than
-          // through an icon font so it renders the same in every locale and
-          // on every platform.
-          <svg viewBox="0 0 24 24" className="w-12 h-12" aria-hidden="true">
-            <circle cx="11" cy="5.5" r="2" fill="currentColor" />
-            <path
-              d="M9 9.5h2.5L13 14h3.5l1.5 5h-2l-1-3.5h-4L9.5 12V21h-2v-9.5l-3 1V19h-1.5v-9l4.5-1.5z"
-              fill="currentColor"
-            />
-          </svg>
-        ),
-      }
+      // The accessible parking symbol, from Icon (it was drawn inline here),
+      // as in the sign's words below (audit F23).
+      return { tone: 'bg-amber-50 text-amber-700', glyph: <Icon name="accessible" className="w-12 h-12" /> }
     }
     if (primaryCondition === 'permitZone') {
       return {
@@ -900,7 +889,7 @@ export default function ParkingResult({
             <p className="text-sm text-ink-700 mt-2 leading-relaxed">{t('result.permit.signPrints')}</p>
             {exception.text && (
               <blockquote className="mt-2 border-l-4 border-brand-500 bg-brand-50 rounded-r px-3 py-2 text-sm font-semibold text-ink-900 break-words">
-                {exception.text}
+                <SignWords text={exception.text} />
               </blockquote>
             )}
             {/* With no gate showing, the card of the permit this park may use asks its question. */}
@@ -1010,14 +999,15 @@ export default function ParkingResult({
                 </h4>
               )}
               {/* Square-ish chips so each observation reads like a field on a
-                  parking ticket. */}
+                  parking ticket. The sign's words, in English as on the sign,
+                  with the accessible parking symbol as its icon. */}
               <ul className="flex flex-wrap gap-1.5">
                 {group.items.map((item, ii) => (
                   <li
                     key={ii}
                     className="bg-brand-50 border border-brand-200 text-ink-900 text-sm rounded px-2.5 py-1"
                   >
-                    {item}
+                    <SignWords text={item} />
                   </li>
                 ))}
               </ul>

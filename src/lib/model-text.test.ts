@@ -1,11 +1,16 @@
 // @vitest-environment node
 //
-// The sign reader's own words, made ready for the screen (design audit F4):
-// the scopes it writes in English from a fixed list become an arrow and
-// translated words, whatever case or spacing they came in, and anything off
-// the list is left for the screen to show as written.
+// The sign reader's own words, made ready for the screen (design audit F4
+// and F23): the scopes it writes in English from a fixed list become an
+// arrow and translated words, whatever case or spacing they came in, and
+// anything off the list is left for the screen to show as written. The
+// accessible parking symbol, however the reader wrote it, becomes a piece
+// the screen draws as an icon, and other square brackets go.
 import { describe, expect, it } from 'vitest'
-import { isWholeSign, scopeLabel } from './model-text'
+import { isWholeSign, scopeLabel, signTextParts } from './model-text'
+
+const SYMBOL = { kind: 'accessibleSymbol' } as const
+const text = (t: string) => ({ kind: 'text', text: t }) as const
 
 describe('scopeLabel', () => {
   it.each([
@@ -46,5 +51,56 @@ describe('scopeLabel', () => {
     for (const scope of ['Sign', 'Left side', 'Bay', 'Top plate', '\u0926\u093E\u092F\u093E\u0901 \u0924\u0940\u0930', '', 'Left arrow plate']) {
       expect(scopeLabel(scope), scope).toBeNull()
     }
+  })
+})
+
+describe('signTextParts', () => {
+  it('splits out the symbol as the prompt writes it, keeping the words around it', () => {
+    expect(signTextParts('[accessible parking symbol] ONLY')).toEqual([SYMBOL, text(' ONLY')])
+    expect(signTextParts('[accessible parking symbol] ONLY AT ALL TIMES')).toEqual([SYMBOL, text(' ONLY AT ALL TIMES')])
+    expect(signTextParts('ALL OTHER TIMES [accessible parking symbol] ONLY')).toEqual([
+      text('ALL OTHER TIMES '),
+      SYMBOL,
+      text(' ONLY'),
+    ])
+  })
+
+  it('reads the close variants older readings and a straying model write, in any case', () => {
+    for (const variant of [
+      '[Accessible Parking Symbol]',
+      '[accessible symbol]',
+      '[accessibility symbol]',
+      '[disabled symbol]',
+      '[disabled parking sign]',
+      '[disability parking symbol]',
+      '[wheelchair symbol]',
+      '[Wheelchair icon]',
+      '[accessible parking pictogram]',
+      '[ accessible parking logo ]',
+      '[wheelchair access symbol]',
+      '\u267F',
+      '[\u267F]',
+      '\u267F\uFE0F',
+    ]) {
+      expect(signTextParts(`${variant} 4P`), variant).toEqual([SYMBOL, text(' 4P')])
+    }
+  })
+
+  it('takes the brackets off other bracketed words and keeps the words', () => {
+    expect(signTextParts('[tow truck symbol] TOW AWAY AREA')).toEqual([text('tow truck symbol TOW AWAY AREA')])
+    expect(signTextParts('Bay [12]')).toEqual([text('Bay 12')])
+    expect(signTextParts('[accessible parking symbol] [arrow] 2P')).toEqual([SYMBOL, text(' arrow 2P')])
+  })
+
+  it('leaves plain words alone, and gives nothing for nothing', () => {
+    expect(signTextParts('PERMIT ZONE AREA 25 AT ALL TIMES')).toEqual([text('PERMIT ZONE AREA 25 AT ALL TIMES')])
+    expect(signTextParts('Mon\u2013Fri 8am\u20136pm')).toEqual([text('Mon\u2013Fri 8am\u20136pm')])
+    expect(signTextParts('')).toEqual([])
+    expect(signTextParts('[accessible parking symbol]')).toEqual([SYMBOL])
+  })
+
+  it('treats other bracketed words as words, and leaves an unmatched bracket as written', () => {
+    expect(signTextParts('[accessible parking]')).toEqual([text('accessible parking')])
+    expect(signTextParts('2P [8am')).toEqual([text('2P [8am')])
   })
 })
