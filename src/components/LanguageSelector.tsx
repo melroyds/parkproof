@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import AU from 'country-flag-icons/react/3x2/AU'
 import CN from 'country-flag-icons/react/3x2/CN'
@@ -29,14 +29,25 @@ const FLAG_COMPONENTS: Record<string, typeof AU> = {
 
 /**
  * Dropdown language selector. Replaced the 5-flag strip when the language
- * list grew to 7 — flags-in-a-row wraps awkwardly on a 320px viewport at
- * that point. The trigger button shows the active language's flag + native
- * name; tapping opens a popover-styled list with all options, native name
- * + flag per row. Click anywhere outside the popover (or pick an option)
- * to close.
+ * list grew to 7: flags in a row wrap awkwardly on a 320px viewport at
+ * that point. The trigger button shows the active language's flag and
+ * native name; tapping opens a popover-styled list with all options,
+ * native name and flag per row. Click anywhere outside the popover (or
+ * pick an option) to close.
  *
- * Native names disambiguate Hindi vs Punjabi (both use the India flag —
+ * Native names disambiguate Hindi and Punjabi (both use the India flag:
  * Devanagari script for Hindi, Gurmukhi for Punjabi).
+ *
+ * For screen readers and speech control (audit A11Y-07) it is a disclosure:
+ * a button that says whether its list is open (aria-expanded) and which
+ * list it opens (aria-controls), and a plain list of buttons, the active
+ * one marked aria-current. Not a listbox: a listbox promises arrow keys
+ * and options, and this has buttons that Tab reaches. The button's name
+ * starts with the native name it shows, then a hidden "Language" in the
+ * app's language, so "tap English" (or "tap हिन्दी") works, and a screen
+ * reader says the language now in use. Each native name carries its own
+ * lang (A11Y-06), so a voice reads हिन्दी as Hindi on an English page. The
+ * flags are decoration: the names say it all.
  */
 export default function LanguageSelector() {
   const { t, i18n } = useTranslation()
@@ -49,6 +60,7 @@ export default function LanguageSelector() {
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const listId = useId()
 
   // Picking a language, Escape and system back close the list with this.
   // Closing it takes the options off the page, so when focus is on one of
@@ -97,14 +109,18 @@ export default function LanguageSelector() {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={t('language.title')}
+        // The list is on the page only while open.
+        aria-controls={open ? listId : undefined}
         className="inline-flex items-center gap-2 bg-white hover:bg-paper-50 border border-brand-900/10 rounded-full pl-1.5 pr-3 py-2.5 min-h-[44px] text-sm font-medium text-ink-900 transition-colors"
       >
-        <ActiveFlag className="block w-6 h-4 rounded-sm overflow-hidden" />
-        <span>{activeLang.native}</span>
-        {/* Chevron — flips when open for affordance. */}
+        <ActiveFlag aria-hidden="true" className="block w-6 h-4 rounded-sm overflow-hidden" />
+        <span lang={activeLang.code}>{activeLang.native}</span>
+        {/* The space keeps the two words apart in the button's name
+            ("English Language"). The flex box doesn't draw it. */}
+        {' '}
+        <span className="sr-only">{t('language.title')}</span>
+        {/* Chevron: flips when open for affordance. */}
         <svg
           className={`w-3 h-3 text-ink-600 transition-transform ${open ? 'rotate-180' : ''}`}
           viewBox="0 0 12 12"
@@ -118,7 +134,7 @@ export default function LanguageSelector() {
       {open && (
         <ul
           ref={listRef}
-          role="listbox"
+          id={listId}
           aria-label={t('language.title')}
           className="absolute left-1/2 -translate-x-1/2 mt-2 z-20 w-56 bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden"
         >
@@ -126,10 +142,11 @@ export default function LanguageSelector() {
             const Flag = FLAG_COMPONENTS[lang.country]
             const isActive = current === lang.code
             return (
-              <li key={lang.code} role="option" aria-selected={isActive}>
+              <li key={lang.code}>
                 <button
                   type="button"
                   onClick={() => handlePick(lang.code)}
+                  aria-current={isActive ? 'true' : undefined}
                   className={[
                     'w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-sm text-left transition-colors',
                     isActive
@@ -137,8 +154,8 @@ export default function LanguageSelector() {
                       : 'hover:bg-paper-50 text-ink-800',
                   ].join(' ')}
                 >
-                  <Flag className="block w-6 h-4 rounded-sm overflow-hidden shrink-0" />
-                  <span className="flex-1">{lang.native}</span>
+                  <Flag aria-hidden="true" className="block w-6 h-4 rounded-sm overflow-hidden shrink-0" />
+                  <span lang={lang.code} className="flex-1">{lang.native}</span>
                   {isActive && (
                     <svg className="w-4 h-4 text-brand-600 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden>
                       <path d="M3 8l3.5 3.5L13 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

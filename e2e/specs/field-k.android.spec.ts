@@ -57,6 +57,7 @@ import {
   emDashesIn,
   floorMinute,
   inZone,
+  languagePill,
   leading,
   leftovers,
   lt,
@@ -425,7 +426,10 @@ for (const lang of ['zh-CN', 'ko', 'hi', 'pa', 'vi'] as const) {
     const historyRow = page.getByRole('button', { name: leading(lt(lang, 'home.history')) })
     await expect(historyRow).toBeVisible()
     await expect(page.getByRole('button', { name: leading(lt(lang, 'home.settings')) })).toBeVisible()
-    await expect(page.getByRole('button', { name: whole(lt(lang, 'language.title')) })).toContainText(LANGUAGE_NAMES[lang])
+    // The pill is named by the language it now shows, then "Language" in that language (A11Y-07).
+    const pill = languagePill(page, lang)
+    await expect(pill).toContainText(LANGUAGE_NAMES[lang])
+    await expect(pill.getByText(LANGUAGE_NAMES[lang], { exact: true })).toHaveAttribute('lang', lang)
     await check('Home')
 
     // K10, K11: Record A from History (it has ended, so it has no card on Home).

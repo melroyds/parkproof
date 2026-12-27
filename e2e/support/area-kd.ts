@@ -627,10 +627,19 @@ export async function waitForHomeIn(page: Page, code: Lang): Promise<void> {
   await expect(page.getByRole('button', { name: leading(lt(code, 'home.settings')) })).toBeVisible({ timeout: 15_000 })
 }
 
-/** Tap the language pill on Home (it says "Language" in the current language) and pick `to`. */
+/**
+ * The language pill on Home. Its name is the language it shows, in that
+ * language's own words, then a hidden "Language" in the app's language
+ * (audit A11Y-07): "English Language", "हिन्दी भाषा".
+ */
+export function languagePill(page: Page, current: Lang): Locator {
+  return page.getByRole('button', { name: whole(`${LANGUAGE_NAMES[current]} ${lt(current, 'language.title')}`) })
+}
+
+/** Tap the language pill on Home and pick `to` from its list (a plain list of buttons, named "Language"). */
 export async function switchLanguage(page: Page, from: Lang, to: Lang): Promise<void> {
-  await page.getByRole('button', { name: whole(lt(from, 'language.title')) }).click()
-  const list = page.getByRole('listbox', { name: whole(lt(from, 'language.title')) })
+  await languagePill(page, from).click()
+  const list = page.getByRole('list', { name: whole(lt(from, 'language.title')) })
   await expect(list).toBeVisible()
   await list.getByRole('button', { name: whole(LANGUAGE_NAMES[to]) }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', to)
