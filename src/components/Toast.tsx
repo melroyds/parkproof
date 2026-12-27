@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 /** What the toast says, and whether it waits for the driver to close it. */
@@ -16,6 +16,16 @@ export interface ToastNotice {
 export const TOAST_MS = 7000
 
 /**
+ * The CSS custom property on <html> that holds how much of the bottom of
+ * the screen the toast covers while it shows: from its top edge to the
+ * bottom of the screen, plus TOAST_RING_ROOM_PX. index.css keeps that much
+ * room clear for focus and at the end of the page.
+ */
+export const TOAST_SPACE_VAR = '--toast-space'
+/** Room above the toast for a focus ring: 2 px drawn 2 px out, and a gap. */
+export const TOAST_RING_ROOM_PX = 8
+
+/**
  * Bottom-of-screen notice. Used for save-time events the user would
  * otherwise never learn about: a photo that failed to back up to the cloud,
  * or evidence photos stripped or older records deleted to recover storage.
@@ -27,6 +37,21 @@ export const TOAST_MS = 7000
  * after 7 seconds, but its timer stops while the pointer is over the toast
  * (a finger on it, on a phone) or focus is in it, and starts again from 7
  * seconds when both have left. A new notice starts afresh.
+ *
+ * A toast that stays could hide the control keyboard focus is on: it is
+ * fixed over the bottom of the screen, and Tab went on to the controls
+ * under it (WCAG 2.4.11, the UI review of the audit fixes). So while it
+ * shows, it puts the height it covers in TOAST_SPACE_VAR, and index.css
+ * keeps that room clear: a control that takes focus scrolls up clear of the
+ * toast, and the last ones on a screen can scroll above it. Escape closes
+ * it too, unless a sheet is open or a list or a section is expanded, where
+ * Escape may be meant for that.
+ *
+ * Its alert region is on the page before its text and stays there, empty
+ * while there is nothing to say (audit A11Y-04): a region that arrives with
+ * its text already in it isn't always read out. A toast that opens with a
+ * notice already set (the storage notice from a save, on the reminder
+ * screen) puts the text in a task after the empty region.
  */
 export default function Toast({ notice, onClose }: { notice: ToastNotice | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -40,6 +65,16 @@ export default function Toast({ notice, onClose }: { notice: ToastNotice | null;
     setHovered(false)
     setFocused(false)
   }
+  // The empty region first, then the text (see above). A toast that opens
+  // with nothing to say has its region ready at once; one that opens with
+  // a notice puts the words in a task later.
+  const [regionReady, setRegionReady] = useState(notice === null)
+  useEffect(() => {
+    if (regionReady) return
+    const id = setTimeout(() => setRegionReady(true), 0)
+    return () => clearTimeout(id)
+  }, [regionReady])
+  const shown = notice !== null && regionReady
   // The latest onClose: App passes a new one on every render, and a timer
   // that restarted on each of those could never run out.
   const close = useRef(onClose)
@@ -52,26 +87,65 @@ export default function Toast({ notice, onClose }: { notice: ToastNotice | null;
     return () => clearTimeout(id)
   }, [notice, hovered, focused])
 
-  if (!notice) return null
+  // The room the toast covers, kept up to date as its text wraps (a longer
+  // notice, a turned phone) and cleared as it goes.
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!shown || !el) return
+    const root = document.documentElement
+    const measure = () => {
+      const space = Math.ceil(window.innerHeight - el.getBoundingClientRect().top + TOAST_RING_ROOM_PX)
+      root.style.setProperty(TOAST_SPACE_VAR, `${Math.max(0, space)}px`)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    observer?.observe(el)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+      root.style.removeProperty(TOAST_SPACE_VAR)
+    }
+  }, [shown])
+
+  // Escape closes it. Read in the capture phase, before a sheet or the
+  // language list handles the same key and closes, so the page is as the
+  // driver saw it when they pressed it.
+  useEffect(() => {
+    if (!shown) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('[aria-modal="true"], [aria-expanded="true"]')) return
+      close.current()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [shown])
+
   return (
-    <div
-      role="alert"
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
-      }}
-      className="fixed safe-bottom-4 safe-inset-x-4 z-50 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
-    >
-      <p className="text-sm leading-relaxed flex-1">{notice.text}</p>
-      <button
-        onClick={onClose}
-        aria-label={t('common.close')}
-        className="text-white/70 hover:text-white text-sm font-semibold shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-2.5 -mr-2"
-      >
-        ✕
-      </button>
+    <div role="alert">
+      {notice && regionReady && (
+        <div
+          ref={box}
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={() => setFocused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
+          }}
+          className="fixed safe-bottom-4 safe-inset-x-4 z-50 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
+        >
+          <p className="text-sm leading-relaxed flex-1">{notice.text}</p>
+          <button
+            onClick={onClose}
+            aria-label={t('common.close')}
+            className="text-white/70 hover:text-white text-sm font-semibold shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-2.5 -mr-2"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   )
 }

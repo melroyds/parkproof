@@ -130,6 +130,14 @@ describe('safe areas (installed iPhone app)', () => {
     expect(rule).toMatch(/100vh - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)/)
   })
 
+  // The UI review of the audit fixes: the storage toast stays until it is closed, and Tab went on to
+  // controls under it (WCAG 2.4.11). Toast.tsx puts the room it covers in --toast-space.
+  it('keeps the room a toast covers clear: scroll padding for focus, and room at the end of the page', () => {
+    const code = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(code).toMatch(/\nhtml\s*\{[^}]*scroll-padding-bottom:\s*var\(--toast-space,\s*0px\)/)
+    expect(code).toMatch(/\nbody\s*\{[^}]*padding-bottom:\s*var\(--toast-space,\s*0px\)/)
+  })
+
   it('keeps the vault background on body, so it still draws under the status bar', () => {
     const body = css.match(/\nbody\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(body).toMatch(/background-color:\s*var\(--color-brand-800\)/)

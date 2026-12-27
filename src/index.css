@@ -144,6 +144,22 @@ body {
   max-width: calc(100vw - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 }
 
+/* ─── Room for the toast ─────────────────────────────────────────────
+   A toast (Toast.tsx) is fixed over the bottom of the screen, and the
+   storage notice stays there until it is closed. While one shows, Toast
+   puts the height it covers in --toast-space, and the page keeps that much
+   clear: a control that takes keyboard focus scrolls up clear of the toast
+   (the viewport's scroll padding), and the last controls on a screen can
+   scroll above it (room at the end of the page). WCAG 2.4.11, from the UI
+   review of the audit fixes: Tab went on to I've left, Delete record and
+   Settings under it. With no toast, both are 0, as before. */
+html {
+  scroll-padding-bottom: var(--toast-space, 0px);
+}
+body {
+  padding-bottom: var(--toast-space, 0px);
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
