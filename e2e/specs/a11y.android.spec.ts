@@ -25,10 +25,10 @@ import { quickNoSignRecord } from '../support/area-fixes'
 const RECORDS_DELETED = 2
 
 /** What quota recovery says once it has made space (STORAGE_RECOVERED_EVENT in src/lib/storage.ts). */
-async function storageWasFull(page: Page): Promise<void> {
+async function storageWasFull(page: Page, recordsDeleted = RECORDS_DELETED): Promise<void> {
   await page.evaluate((evicted) => {
     window.dispatchEvent(new CustomEvent('parkproof:storage-recovered', { detail: { evicted, trimmedPhotosFrom: 0 } }))
-  }, RECORDS_DELETED)
+  }, recordsDeleted)
 }
 
 /** The storage notice's words. */
@@ -117,6 +117,23 @@ async function tabRoundSheet(page: Page, times: number): Promise<SheetStop[]> {
   return stops
 }
 
+/**
+ * The room the page keeps clear for the toast (--toast-space), and the room
+ * the toast with these words covers where it is on the page: from its top
+ * edge to the bottom of the screen, plus 8 px for a focus ring
+ * (TOAST_RING_ROOM_PX in Toast.tsx).
+ */
+async function toastRoom(page: Page, noticeText: string): Promise<{ kept: string; covers: string }> {
+  return page.evaluate((text) => {
+    const words = [...document.querySelectorAll('p')].find((p) => p.textContent === text)
+    const top = words?.parentElement?.getBoundingClientRect().top
+    return {
+      kept: document.documentElement.style.getPropertyValue('--toast-space'),
+      covers: top === undefined ? '(no toast)' : `${Math.ceil(window.innerHeight - top + 8)}px`,
+    }
+  }, noticeText)
+}
+
 /** Whether the notice's Close is what shows at its own centre. */
 async function noticeCloseOnTop(page: Page): Promise<boolean> {
   return page.evaluate((noticeText) => {
@@ -171,6 +188,38 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
     await expect(sheet).toHaveCount(0)
     await expect(storageNotice(page)).toBeVisible()
     expect(await noticeCloseOnTop(page), 'the notice is on top again').toBe(true)
+  })
+
+  // The fourth review of the fixes (R4-C1, R4-UI-1): read out on Home, the notice shows on the record outside the
+  // alert region, so it isn't read out again. A new notice there moves into the region, where React makes a new
+  // box. The room the page kept stayed measured on the old box, off the page: the screen's height and 8 px more,
+  // so a screen of blank page and every Tab stop half off the top, and focus on the notice's Close dropped to the
+  // page.
+  test(`[a11y] a new notice over one that followed the driver keeps the room it covers and focus on its Close, on ${size}`, async ({ app, page }) => {
+    if (viewport) await page.setViewportSize(viewport)
+    await app.open()
+    await quickNoSignRecord(app)
+    expect(await app.waitForHome()).toBe('home')
+    await storageWasFull(page)
+    await expect(storageNotice(page)).toBeVisible()
+    await app.openActiveRecord()
+    await expect(page.getByText(NOTICE_TEXT)).toBeVisible()
+    await expect(storageNotice(page), 'read out on Home, so outside the alert region here').toHaveCount(0)
+    await page.getByText(NOTICE_TEXT).locator('..').getByRole('button', { name: t('common.close') }).focus()
+    const nextText = t('errors.storageEvicted', { count: RECORDS_DELETED + 1 })
+    await storageWasFull(page, RECORDS_DELETED + 1)
+    await expect(page.getByRole('alert').getByText(nextText), 'the new notice is read out').toBeVisible()
+    // Soft, so a run without the fix reports the room below as well.
+    await expect.soft(page.getByRole('alert').getByRole('button', { name: t('common.close') }), 'focus stays on Close').toBeFocused()
+    const room = await toastRoom(page, nextText)
+    expect(room.kept, 'the room the page keeps is the room the new notice covers').toBe(room.covers)
+    // The screen changes size (a turned phone, the keyboard): the room follows the box on the page.
+    const { width, height } = page.viewportSize()!
+    await page.setViewportSize({ width, height: height - 100 })
+    await expect.poll(async () => {
+      const after = await toastRoom(page, nextText)
+      return after.kept === after.covers ? 'the same' : `${after.kept} kept, ${after.covers} covered`
+    }, { message: 'after a resize, the room is still the new box\'s' }).toBe('the same')
   })
 
   // The delta review (UI-S2): on the welcome screen the language button sits at the right of the header, and

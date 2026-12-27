@@ -55,7 +55,9 @@ export const CLOSES_ON_ESCAPE = '[aria-modal="true"], [data-closes-on-escape]'
  * open sheet's backdrop covers it, and it is back when the sheet closes. It
  * sat over the bottom of the I've left, share, handover and add photos
  * sheets, on their Confirm and Cancel, where focus was trapped (the delta
- * review of the audit fixes). Escape closes it too, unless a sheet is open
+ * review of the audit fixes). A photo notice can run out its 7 seconds
+ * unseen under a sheet: the record keeps its own line for the photo, with
+ * a Retry (the fourth review). Escape closes it too, unless a sheet is open
  * or the language list is, which that Escape closes instead. Only what
  * closes on Escape counts (an aria-modal dialog, or anything marked
  * data-closes-on-escape): an expanded section such as the record's signed
@@ -74,7 +76,11 @@ export const CLOSES_ON_ESCAPE = '[aria-modal="true"], [data-closes-on-escape]'
  * it has read out (onAnnounced), App hands it to every toast (announced),
  * and a toast that opens with that same notice shows it outside its alert
  * region, where it isn't read out again. A new notice is read out as
- * before.
+ * before: it moves into the region, where React makes a new box. The room
+ * is measured on that box, and focus on the old box's Close goes to the
+ * new one. The room stayed measured on the old box, off the page, as if
+ * the toast covered the whole screen, and focus dropped to the page (the
+ * fourth review of the audit fixes).
  */
 export default function Toast({
   notice,
@@ -92,19 +98,25 @@ export default function Toast({
   const { t } = useTranslation()
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  // A new notice starts unpaused: the pointer or focus on the last one says
-  // nothing about this one (adjusted during render, not in an effect).
-  const [shownFor, setShownFor] = useState(notice)
-  if (shownFor !== notice) {
-    setShownFor(notice)
-    setHovered(false)
-    setFocused(false)
-  }
   // The notice this toast opened with, when another screen's toast already
   // read it out: it shows outside the alert region (see above). Fixed as the
   // toast opens, so the notice never moves out of the region while it shows.
   const [quietNotice] = useState(() => (notice !== null && announced === notice ? notice : null))
   const quiet = notice !== null && notice === quietNotice
+  // A new notice starts unpaused: the pointer or focus on the last one says
+  // nothing about this one (adjusted during render, not in an effect). One
+  // that moves the box into the alert region, or out of it, gets a new box
+  // from React: focus on the old box's Close would drop to the page, so the
+  // new Close takes it (refocusFor, below).
+  const [shownFor, setShownFor] = useState(notice)
+  const [refocusFor, setRefocusFor] = useState<ToastNotice | null>(null)
+  if (shownFor !== notice) {
+    const moves = shownFor !== null && notice !== null && (shownFor === quietNotice) !== quiet
+    setRefocusFor(focused && moves ? notice : null)
+    setShownFor(notice)
+    setHovered(false)
+    setFocused(false)
+  }
   // The empty region first, then the text (see above). A toast that opens
   // with nothing to say has its region ready at once, and so does one whose
   // notice is quiet; one that opens with a notice to read out puts the words
@@ -135,6 +147,18 @@ export default function Toast({
   // notice, a turned phone) and cleared as it goes.
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
+    if (!shown) return
+    const root = document.documentElement
+    return () => {
+      root.style.removeProperty(TOAST_SPACE_VAR)
+    }
+  }, [shown])
+  // Measured on the box that is on the page, and again on the new one when
+  // a notice moves the box into the alert region or out of it (quiet
+  // changes): the old box, off the page, measures as if the toast covered
+  // the whole screen. The room isn't cleared in between, so a page scrolled
+  // to its end stays where it is.
+  useLayoutEffect(() => {
     const el = box.current
     if (!shown || !el) return
     const root = document.documentElement
@@ -149,9 +173,18 @@ export default function Toast({
     return () => {
       observer?.disconnect()
       window.removeEventListener('resize', measure)
-      root.style.removeProperty(TOAST_SPACE_VAR)
     }
-  }, [shown])
+  }, [shown, quiet])
+  // Focus back on Close when React made the box anew while focus was in the
+  // old one (see above). Only from the page itself, where focus dropped:
+  // focus the driver has put somewhere else stays there.
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (refocusFor === null || refocusFor !== notice) return
+    const active = document.activeElement
+    if (active && active !== document.body && active.isConnected) return
+    closeButton.current?.focus({ preventScroll: true })
+  }, [refocusFor, notice])
 
   // Escape closes it. Read in the capture phase, before a sheet or the
   // language list handles the same key and closes, so the page is as the
@@ -181,6 +214,7 @@ export default function Toast({
     >
       <p className="text-sm leading-relaxed flex-1">{notice.text}</p>
       <button
+        ref={closeButton}
         onClick={onClose}
         aria-label={t('common.close')}
         className="text-white/70 hover:text-white text-sm font-semibold shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-2.5 -mr-2"

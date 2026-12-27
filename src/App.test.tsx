@@ -25,6 +25,7 @@ import { clickOn } from './lib/test-support/click-on'
 import type { PushCancelResult } from './lib/push'
 import { buildArrivalContext } from './lib/evidence-chain'
 import type { AddendumKind, GateAcks, LogDraft, ParkingRules, ParkingSession, SignatureBundle, SignedAddendum } from './types'
+import { TOAST_RING_ROOM_PX, TOAST_SPACE_VAR } from './components/Toast'
 import App from './App'
 
 const mocks = vi.hoisted(() => ({
@@ -1255,6 +1256,45 @@ describe('Save-time notices', () => {
     click('Fake no sign')
     click('Fake save')
     expect(await screen.findByText(i18n.t('errors.photoSyncFailed'))).toBeTruthy()
+  })
+
+  // The delta review (D5, UI-N3): each screen's toast read the storage notice out again, so App hands every toast
+  // the notice one has read out. The fourth review (R4-C1, R4-C4, R4-UI-1): nothing tested App's half of that, and
+  // a new notice on the next screen, moving into the alert region, left the room measured on its old box and
+  // dropped focus from its Close.
+  it('a notice read out on Home is not read out again on the next screen, and a new one there is, keeping focus and room', async () => {
+    const real = HTMLElement.prototype.getBoundingClientRect
+    // The toast's box as a browser measures it: 150 px above the bottom while on the page, 0 once off it.
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (!(this.classList.contains('fixed') && this.classList.contains('z-40'))) return real.call(this)
+      return this.isConnected ? new DOMRect(16, window.innerHeight - 150, 358, 134) : new DOMRect(0, 0, 0, 0)
+    })
+    try {
+      saveSession(makeSession())
+      renderApp(false)
+      await screen.findByRole('button', { name: i18n.t('active.iveLeftAria') })
+      recovered({ evicted: 2, trimmedPhotosFrom: 0 })
+      expect(screen.getByText(evicted()).closest('[role="alert"]')).not.toBeNull()
+      click(i18n.t('home.scanAnother'))
+      click('Fake no sign')
+      click('Fake save')
+      expect(await screen.findByText('Fake reminders')).toBeTruthy()
+      // On the reminder screen it shows, with its Close, outside the alert region: not read out again.
+      expect(screen.getByText(evicted()).closest('[role="alert"]')).toBeNull()
+      const close = screen.getByRole('button', { name: i18n.t('common.close') })
+      act(() => close.focus())
+      // A new notice there is read out, focus stays on Close, and the room is the new box's.
+      recovered({ evicted: 3, trimmedPhotosFrom: 0 })
+      const region = screen.getByText(i18n.t('errors.storageEvicted', { count: 3 })).closest<HTMLElement>('[role="alert"]')
+      expect(region).not.toBeNull()
+      expect(document.activeElement).toBe(within(region!).getByRole('button', { name: i18n.t('common.close') }))
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(document.documentElement.style.getPropertyValue(TOAST_SPACE_VAR)).toBe(`${150 + TOAST_RING_ROOM_PX}px`)
+    } finally {
+      rects.mockRestore()
+    }
   })
 })
 

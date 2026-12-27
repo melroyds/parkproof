@@ -214,6 +214,68 @@ describe('A notice that goes with the driver to the next screen', () => {
     act(() => vi.advanceTimersByTime(0))
     expect(region().textContent).toContain(STORAGE.text)
   })
+
+  // The fourth review of the audit fixes (R4-C1, R4-UI-1): a new notice moves into the alert region, where React
+  // makes a new box. The room stayed measured on the old box, off the page, which measures as if at the top of
+  // the screen: the page kept the screen's height and more clear, every Tab stop sat half off the top, and focus
+  // on the old box's Close dropped to the page.
+  describe('a new notice there', () => {
+    afterEach(() => vi.restoreAllMocks())
+    const NEXT: ToastNotice = { ...STORAGE, text: 'Your device storage was full, so 4 older parking records were deleted to make space.' }
+
+    it('keeps the room the toast covers, measured on its new box, and never cleared on the way', () => {
+      // As a browser measures: a box on the page sits 150 px above the bottom, and one taken off it measures 0.
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return this.isConnected ? new DOMRect(16, window.innerHeight - 150, 358, 134) : new DOMRect(0, 0, 0, 0)
+      })
+      const notice: ToastNotice = { ...STORAGE }
+      const view = render(<Toast notice={notice} onClose={() => {}} announced={notice} />)
+      expect(region().textContent).toBe('')
+      expect(space()).toBe(`${150 + TOAST_RING_ROOM_PX}px`)
+      const before: (string | null)[] = []
+      const watcher = new MutationObserver((list) => before.push(...list.map((m) => m.oldValue)))
+      watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style'], attributeOldValue: true })
+      view.rerender(<Toast notice={NEXT} onClose={() => {}} announced={notice} />)
+      expect(region().textContent).toContain(NEXT.text)
+      expect(space()).toBe(`${150 + TOAST_RING_ROOM_PX}px`)
+      // The phone turns, or the keyboard opens: the toast measures its box on the page again.
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(space()).toBe(`${150 + TOAST_RING_ROOM_PX}px`)
+      before.push(...watcher.takeRecords().map((m) => m.oldValue))
+      watcher.disconnect()
+      // Cleared and set again, the room would let a page scrolled to its end drop.
+      expect(before.filter((style) => !style?.includes(TOAST_SPACE_VAR))).toEqual([])
+    })
+
+    it('keeps focus on Close when it was there', () => {
+      const notice: ToastNotice = { ...STORAGE }
+      const view = render(<Toast notice={notice} onClose={() => {}} announced={notice} />)
+      act(() => closeButton().focus())
+      view.rerender(<Toast notice={NEXT} onClose={() => {}} announced={notice} />)
+      expect(region().textContent).toContain(NEXT.text)
+      expect(document.activeElement).toBe(closeButton())
+      expect(region().contains(document.activeElement)).toBe(true)
+    })
+
+    it('leaves focus the driver put elsewhere where it is', () => {
+      const notice: ToastNotice = { ...STORAGE }
+      const page = (n: ToastNotice) => (
+        <>
+          <Toast notice={n} onClose={() => {}} announced={notice} />
+          <button>Elsewhere</button>
+        </>
+      )
+      const view = render(page(notice))
+      const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+      act(() => closeButton().focus())
+      act(() => elsewhere.focus())
+      view.rerender(page(NEXT))
+      expect(region().textContent).toContain(NEXT.text)
+      expect(document.activeElement).toBe(elsewhere)
+    })
+  })
 })
 
 describe('While it shows, focus is never hidden under it', () => {
