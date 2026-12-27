@@ -528,4 +528,21 @@ describe("the headline's size and line breaks", () => {
     expect(classes).toContain('break-words')
     expect(classes.some((c) => c.startsWith('hyphens-'))).toBe(false)
   })
+
+  // The delta review (UI-S3): at a 1.05 line height, a Hindi or Punjabi line's marks above and below met the
+  // next line's: up to 8.8 px of overlap in Hindi, 6.1 in Punjabi and 3.1 in Vietnamese, in a real browser at
+  // 320 and 390 px. Measured again with these line heights: every gap positive, and the headline still fully
+  // on screen at 320 x 568 in all three, with and without the saved permit.
+  it('gives Hindi, Punjabi and Vietnamese taller lines, so stacked marks never meet the next line', () => {
+    show(answer({ requires_disabled_permit: true }))
+    const classes = headline().className.split(/\s+/)
+    expect(classes).toContain('leading-[1.05]')
+    const leadingFor = (lang: string) => {
+      const c = classes.find((x) => x.startsWith(`[&:lang(${lang})]:leading-[`))
+      return c ? Number(c.match(/leading-\[([\d.]+)\]$/)?.[1]) : null
+    }
+    expect(leadingFor('hi')).toBeGreaterThanOrEqual(1.4)
+    expect(leadingFor('pa')).toBeGreaterThanOrEqual(1.3)
+    expect(leadingFor('vi')).toBeGreaterThanOrEqual(1.2)
+  })
 })

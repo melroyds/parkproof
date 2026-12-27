@@ -854,13 +854,17 @@ export default function ParkingResult({
             between them; break-words is left only for a word too long for
             any line. No automatic hyphens: they split words that fit on the
             next line, "probably" in English among them (UI review of the
-            audit fixes). */}
+            audit fixes). Hindi, Punjabi and Vietnamese stack marks above
+            and below their letters, and at a 1.05 line height a line's
+            marks met the next line's (up to 8.8 px of overlap in Hindi, 6.1
+            in Punjabi and 3.1 in Vietnamese, measured in the delta review),
+            so they get taller lines. */}
         <h2
           id={headlineId}
           ref={verdictRef}
           tabIndex={-1}
           aria-describedby={hasAnswerLines ? linesId : undefined}
-          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] font-extrabold tracking-tight leading-[1.05] outline-none break-words [&:lang(ko)]:break-keep ${
+          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] font-extrabold tracking-tight leading-[1.05] [&:lang(hi)]:leading-[1.4] [&:lang(pa)]:leading-[1.3] [&:lang(vi)]:leading-[1.2] outline-none break-words [&:lang(ko)]:break-keep ${
             answerState.kind === 'stop' ? 'text-red-700' : 'text-ink-900'
           }`}
         >
