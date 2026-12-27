@@ -453,20 +453,28 @@ export default function SessionDetail({
           verifier). A read-only shared copy gets its own check (T7). */}
       {!session.shared_from && <ChainPanel session={session} timeZone={timeZone} />}
 
-      {/* #3 — silent photo-sync failure made visible, with a retry. */}
-      {photoSyncFailed && user && (
-        <div className="mb-4 flex items-center justify-between gap-3 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">
-          <span className="text-xs text-amber-800 font-medium inline-flex items-center gap-1.5 min-w-0">
-            <Icon name="warning" className="w-4 h-4 shrink-0" />
-            <span>{t('session.photoSyncFailed')}</span>
-          </span>
-          <button
-            onClick={retryPhotoSync}
-            disabled={retryingPhoto}
-            className="text-xs font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 disabled:opacity-60 min-h-[44px] inline-flex items-center -my-1.5"
-          >
-            {t('session.photoSyncRetry')}
-          </button>
+      {/* #3: silent photo-sync failure made visible, with a retry. The
+          upload runs in the background, so the line can come while this
+          screen is open: its status region is here whenever the driver is
+          signed in, ready before the line, and a screen reader says it
+          (audit A11Y-04). Empty, it takes no room. */}
+      {user && (
+        <div role="status">
+          {photoSyncFailed && (
+            <div className="mb-4 flex items-center justify-between gap-3 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">
+              <span className="text-xs text-amber-800 font-medium inline-flex items-center gap-1.5 min-w-0">
+                <Icon name="warning" className="w-4 h-4 shrink-0" />
+                <span>{t('session.photoSyncFailed')}</span>
+              </span>
+              <button
+                onClick={retryPhotoSync}
+                disabled={retryingPhoto}
+                className="text-xs font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 disabled:opacity-60 min-h-[44px] inline-flex items-center -my-1.5"
+              >
+                {t('session.photoSyncRetry')}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -913,16 +921,22 @@ export default function SessionDetail({
         <Button onClick={handleExportPdf} disabled={pdfBusy}>
           {pdfBusy ? t('session.buildingPdf') : t('session.exportAsPdf')}
         </Button>
-        {pdfError && (
-          <div className="bg-accent-50 border-2 border-accent-400 rounded-xl p-3 text-sm">
-            <p className="font-display font-bold text-ink-900 mb-1">
-              {t('session.pdfErrorHeader')}
-            </p>
-            <p className="text-xs text-ink-700 leading-relaxed mt-1">
-              {t('session.pdfErrorHelp')}
-            </p>
-          </div>
-        )}
+        {/* The export's failure, in an alert region that is here before it
+            (audit A11Y-04): a region that comes with its text isn't read
+            out. Empty, it would still take a gap in this column, so
+            empty:-mt-2 gives the gap back. */}
+        <div role="alert" className="empty:-mt-2">
+          {pdfError && (
+            <div className="bg-accent-50 border-2 border-accent-400 rounded-xl p-3 text-sm">
+              <p className="font-display font-bold text-ink-900 mb-1">
+                {t('session.pdfErrorHeader')}
+              </p>
+              <p className="text-xs text-ink-700 leading-relaxed mt-1">
+                {t('session.pdfErrorHelp')}
+              </p>
+            </div>
+          )}
+        </div>
         {/* #9 — say so when a cloud-pulled record's photo couldn't be
             loaded, so a blank-evidence PDF doesn't leave silently. */}
         {hasRemotePhoto && (

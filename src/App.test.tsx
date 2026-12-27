@@ -1159,6 +1159,19 @@ describe('App and the photo store (T0b2)', () => {
 // automatic re-sync, so the banner was always accurate until Retry. Now a
 // later pull can reach the cloud by itself, and the banner must go then.
 describe("The 'couldn't load your records' banner", () => {
+  // Audit A11Y-04: a region that arrives with its text isn't read out, so the
+  // banner's status region is on Home while a sync can run, before it fails.
+  it('lands in a status region that was on Home before the sync failed, so a screen reader says it', async () => {
+    let answer!: (result: { uploaded: number; pulled: number; alreadyInSync: number; listFailed: boolean }) => void
+    mocks.performInitialSync.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    renderApp(true)
+    await waitFor(() => expect(mocks.performInitialSync).toHaveBeenCalledTimes(1))
+    const before = screen.queryAllByRole('status')
+    await act(async () => answer({ uploaded: 0, pulled: 0, alreadyInSync: 0, listFailed: true }))
+    const banner = await screen.findByText(i18n.t('errors.syncFailed'))
+    expect(before).toContain(banner.closest('[role="status"]'))
+  })
+
   it('clears once a later pull on return reaches the cloud', async () => {
     const result = { uploaded: 0, pulled: 0, alreadyInSync: 0, merged: 0 }
     mocks.performInitialSync

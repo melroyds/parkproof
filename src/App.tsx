@@ -2101,20 +2101,28 @@ function App() {
             </button>
           </div>
         )}
-        {/* Only while signed in: signed out, no sync runs, and Retry would do nothing. */}
-        {syncError && userId && (
-          <div className="w-full mb-4 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-            <span className="text-sm text-amber-900 leading-snug">{t('errors.syncFailed')}</span>
-            {/* The same 44 px box as the account-deleted banner's Close. */}
-            <button
-              onClick={() => {
-                setSyncError(false)
-                runInitialSync()
-              }}
-              className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
-            >
-              {t('common.retry')}
-            </button>
+        {/* Only while signed in: signed out, no sync runs, and Retry would
+            do nothing. The banner comes when a sync in the background fails,
+            so its status region is on Home whenever a sync can run, ready
+            before the banner, and a screen reader says it (audit A11Y-04).
+            Empty, it takes no room. */}
+        {userId && (
+          <div role="status" className="w-full">
+            {syncError && (
+              <div className="w-full mb-4 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-sm text-amber-900 leading-snug">{t('errors.syncFailed')}</span>
+                {/* The same 44 px box as the account-deleted banner's Close. */}
+                <button
+                  onClick={() => {
+                    setSyncError(false)
+                    runInitialSync()
+                  }}
+                  className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
+                >
+                  {t('common.retry')}
+                </button>
+              </div>
+            )}
           </div>
         )}
         {/* Home layout (T4 item 9), first: the active card, or the workday

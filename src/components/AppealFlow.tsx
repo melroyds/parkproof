@@ -270,14 +270,19 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
             </button>
           )}
         </div>
-        {pdfError && (
-          <div className="gf-card mt-3 bg-accent-50 p-3 text-sm">
-            <p className="font-display font-bold text-ink-900 mb-1">
-              {t('session.pdfErrorHeader')}
-            </p>
-            <p className="text-xs text-ink-700 leading-relaxed mt-1">{t('session.pdfErrorHelp')}</p>
-          </div>
-        )}
+        {/* The PDF's failure, in an alert region that is here before it
+            (audit A11Y-04), so a screen reader says it. Empty, it takes no
+            room. */}
+        <div role="alert">
+          {pdfError && (
+            <div className="gf-card mt-3 bg-accent-50 p-3 text-sm">
+              <p className="font-display font-bold text-ink-900 mb-1">
+                {t('session.pdfErrorHeader')}
+              </p>
+              <p className="text-xs text-ink-700 leading-relaxed mt-1">{t('session.pdfErrorHelp')}</p>
+            </div>
+          )}
+        </div>
 
         <p className="text-xs mt-4 text-center leading-relaxed" style={{ color: '#A9CFBE' }}>
           {t('appeal.reviewDisclaimer')}

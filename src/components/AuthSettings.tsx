@@ -164,9 +164,13 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         >
           {exportStatus === 'busy' ? t('settings.exportBuilding') : t('settings.exportCta')}
         </Button>
-        {exportError && (
-          <p className="text-xs text-accent-700 mt-2 break-words">{exportError}</p>
-        )}
+        {/* In an alert region that is here before the failure (audit
+            A11Y-04), so a screen reader says it. Empty, it takes no room. */}
+        <div role="alert">
+          {exportError && (
+            <p className="text-xs text-accent-700 mt-2 break-words">{exportError}</p>
+          )}
+        </div>
       </Card>
 
       <Card className="mb-3">
@@ -248,11 +252,17 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
                 {deleteStage === 'busy' ? t('settings.deleting') : t('settings.deleteForever')}
               </button>
             </div>
-            {deleteError && (
-              <p className="text-xs text-accent-700 leading-relaxed break-words">
-                {deleteError}
-              </p>
-            )}
+            {/* In an alert region that is here from the confirm step on,
+                before the failure (audit A11Y-04), so a screen reader says
+                it. Empty, it would still be spaced from the buttons above:
+                empty:-mt-2 takes that space back. */}
+            <div role="alert" className="empty:-mt-2">
+              {deleteError && (
+                <p className="text-xs text-accent-700 leading-relaxed break-words">
+                  {deleteError}
+                </p>
+              )}
+            </div>
           </div>
         )}
       </section>
