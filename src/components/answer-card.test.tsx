@@ -545,4 +545,12 @@ describe("the headline's size and line breaks", () => {
     expect(leadingFor('pa')).toBeGreaterThanOrEqual(1.3)
     expect(leadingFor('vi')).toBeGreaterThanOrEqual(1.2)
   })
+
+  // The delta review (UI-N4): the zone's number alone on the last line in Vietnamese, Indonesian, Italian and
+  // Greek ("... Giấy phép / 25"), and one character in Chinese ("大概可以在此停 / 车"). With text-wrap: pretty a
+  // real browser put "phép 25", "Izin 25", "Permesso 25", "Άδειας 25" and "在此 / 停车" together.
+  it('keeps its last line from holding one word or character alone', () => {
+    show(answer({ is_permit_zone: true, permit_area: '25' }))
+    expect(headline().className.split(/\s+/)).toContain('text-pretty')
+  })
 })

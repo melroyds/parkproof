@@ -858,13 +858,16 @@ export default function ParkingResult({
             and below their letters, and at a 1.05 line height a line's
             marks met the next line's (up to 8.8 px of overlap in Hindi, 6.1
             in Punjabi and 3.1 in Vietnamese, measured in the delta review),
-            so they get taller lines. */}
+            so they get taller lines. text-wrap: pretty keeps the last line
+            from holding one word or character alone: the zone's number ("...
+            Giấy phép / 25") or a single Chinese character ("在此停 / 车").
+            A browser without it wraps as before. */}
         <h2
           id={headlineId}
           ref={verdictRef}
           tabIndex={-1}
           aria-describedby={hasAnswerLines ? linesId : undefined}
-          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] font-extrabold tracking-tight leading-[1.05] [&:lang(hi)]:leading-[1.4] [&:lang(pa)]:leading-[1.3] [&:lang(vi)]:leading-[1.2] outline-none break-words [&:lang(ko)]:break-keep ${
+          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] font-extrabold tracking-tight leading-[1.05] [&:lang(hi)]:leading-[1.4] [&:lang(pa)]:leading-[1.3] [&:lang(vi)]:leading-[1.2] outline-none break-words text-pretty [&:lang(ko)]:break-keep ${
             answerState.kind === 'stop' ? 'text-red-700' : 'text-ink-900'
           }`}
         >
