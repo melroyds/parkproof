@@ -185,6 +185,18 @@ describe('English parts are marked as English, in an app set to Greek (audit A11
     expect(langOf(exactly(SIDE))).toBe('el')
   })
 
+  // The code review of the audit fixes: the card showed "[accessible parking symbol] ONLY", brackets and all.
+  it('the re-check card: the accessible parking symbol shows as its icon, named in Greek for a screen reader', () => {
+    const observations = [{ scope: 'Whole sign', items: ['[accessible parking symbol] ONLY'] }]
+    render(<ReuseCard session={record({ observations })} distanceMeters={12} onReuse={() => {}} onDismiss={() => {}} />)
+    expect(screen.queryByText(/\[accessible parking symbol\]/)).toBeNull()
+    const name = exactly(i18n.t('result.symbol.accessible'))
+    expect(name.getAttribute('lang')).toBe('el')
+    const words = name.closest('[lang="en"]')!
+    expect(words.querySelector('svg')).not.toBeNull()
+    expect(words.textContent).toContain('ONLY')
+  })
+
   it('the appeal draft: its summary, notes and subject are English, the headings Greek', async () => {
     const draft: AppealDraft = {
       ticket_summary: 'Notice 123 from City of Melbourne for overstaying a 2P zone.',

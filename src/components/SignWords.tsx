@@ -12,9 +12,10 @@ import Icon from './Icon'
  * (design audit A11Y-06). The accessible parking symbol, which the reader
  * writes as "[accessible parking symbol]", shows as the wheelchair icon,
  * and a screen reader hears its name in the app's language instead of the
- * brackets read out (F23). Other square brackets are dropped. Only for
- * words shown before a record is saved: a record's signed text is shown as
- * signed.
+ * brackets read out (F23). Other square brackets are dropped. For words
+ * nothing signs: the reading before a record is saved, and the re-check
+ * card's items from a saved record (ReuseCard: no link signs observations).
+ * A record's signed text is shown as signed.
  */
 export default function SignWords({ text }: { text: string }) {
   const { t, i18n } = useTranslation()
