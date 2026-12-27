@@ -533,6 +533,10 @@ function App() {
   // the record keeps its own line for the photo, with a Retry.
   const [notice, setNotice] = useState<ToastNotice | null>(null)
   const showNotice = (next: ToastNotice) => setNotice((shown) => (shown?.sticky && !next.sticky ? shown : next))
+  // The notice a toast has read out, handed to the toast on each screen, so
+  // a notice that goes with the driver to the next screen isn't read out
+  // there again (Toast.tsx).
+  const [noticeAnnounced, setNoticeAnnounced] = useState<ToastNotice | null>(null)
   // The "I've left" departure sheet, open over home or the record screen.
   const [departureSheet, setDepartureSheet] = useState<DepartureSheetState | null>(null)
   // Set when Confirm I've left takes a record to its top (confirmDeparture),
@@ -1319,6 +1323,11 @@ function App() {
     />
   )
 
+  // The save-time notice, on the four screens that show it (each its own
+  // toast, sharing what was read out).
+  const toastView = (
+    <Toast notice={notice} onClose={() => setNotice(null)} announced={noticeAnnounced} onAnnounced={setNoticeAnnounced} />
+  )
   const departureSheetView = departureSheet ? (
     <DepartureSheet
       session={departureSheet.session}
@@ -1751,7 +1760,7 @@ function App() {
         <ReminderOptions session={view.session} onDone={() => setView({ name: 'home' })} />
         {/* Save-time notice (quota recovery / photo-sync failure) lands here —
             the reminder screen is the view shown immediately after save. */}
-        <Toast notice={notice} onClose={() => setNotice(null)} />
+        {toastView}
       </main>
     )
   }
@@ -1835,7 +1844,7 @@ function App() {
         {!departureSheet && !recordSheetOpen && backupPrompt}
         {/* Background writes (the departure after I've left) can free
             space while this screen is open. */}
-        <Toast notice={notice} onClose={() => setNotice(null)} />
+        {toastView}
       </main>
     )
   }
@@ -1964,7 +1973,7 @@ function App() {
         />
         {departureSheetView}
         {workdayEndDialog}
-        <Toast notice={notice} onClose={() => setNotice(null)} />
+        {toastView}
       </main>
     )
   }
@@ -2327,7 +2336,7 @@ function App() {
         />
       )}
       {!departureSheet && !feedbackOpen && !shareSheet && !workdayEndId && backupPrompt}
-      <Toast notice={notice} onClose={() => setNotice(null)} />
+      {toastView}
     </main>
   )
 }

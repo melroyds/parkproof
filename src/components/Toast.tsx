@@ -66,8 +66,29 @@ export const CLOSES_ON_ESCAPE = '[aria-modal="true"], [data-closes-on-escape]'
  * its text already in it isn't always read out. A toast that opens with a
  * notice already set (the storage notice from a save, on the reminder
  * screen) puts the text in a task after the empty region.
+ *
+ * App renders a toast on each of four screens, and a notice that stays goes
+ * with the driver from one to the next. Read out again in each new alert
+ * region, the storage notice was said, assertively, on every screen change
+ * until it was closed (the delta review). So a toast tells App the notice
+ * it has read out (onAnnounced), App hands it to every toast (announced),
+ * and a toast that opens with that same notice shows it outside its alert
+ * region, where it isn't read out again. A new notice is read out as
+ * before.
  */
-export default function Toast({ notice, onClose }: { notice: ToastNotice | null; onClose: () => void }) {
+export default function Toast({
+  notice,
+  onClose,
+  announced = null,
+  onAnnounced,
+}: {
+  notice: ToastNotice | null
+  onClose: () => void
+  /** The notice a toast (on this screen or one before) has read out. */
+  announced?: ToastNotice | null
+  /** Called with a notice once it is in the alert region, read out. */
+  onAnnounced?: (notice: ToastNotice) => void
+}) {
   const { t } = useTranslation()
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -79,16 +100,25 @@ export default function Toast({ notice, onClose }: { notice: ToastNotice | null;
     setHovered(false)
     setFocused(false)
   }
+  // The notice this toast opened with, when another screen's toast already
+  // read it out: it shows outside the alert region (see above). Fixed as the
+  // toast opens, so the notice never moves out of the region while it shows.
+  const [quietNotice] = useState(() => (notice !== null && announced === notice ? notice : null))
+  const quiet = notice !== null && notice === quietNotice
   // The empty region first, then the text (see above). A toast that opens
-  // with nothing to say has its region ready at once; one that opens with
-  // a notice puts the words in a task later.
-  const [regionReady, setRegionReady] = useState(notice === null)
+  // with nothing to say has its region ready at once, and so does one whose
+  // notice is quiet; one that opens with a notice to read out puts the words
+  // in a task later.
+  const [regionReady, setRegionReady] = useState(notice === null || quiet)
   useEffect(() => {
     if (regionReady) return
     const id = setTimeout(() => setRegionReady(true), 0)
     return () => clearTimeout(id)
   }, [regionReady])
   const shown = notice !== null && regionReady
+  useEffect(() => {
+    if (shown && !quiet && notice) onAnnounced?.(notice)
+  }, [shown, quiet, notice, onAnnounced])
   // The latest onClose: App passes a new one on every render, and a timer
   // that restarted on each of those could never run out.
   const close = useRef(onClose)
@@ -138,29 +168,31 @@ export default function Toast({ notice, onClose }: { notice: ToastNotice | null;
     return () => window.removeEventListener('keydown', onKey, true)
   }, [shown])
 
-  return (
-    <div role="alert">
-      {notice && regionReady && (
-        <div
-          ref={box}
-          onPointerEnter={() => setHovered(true)}
-          onPointerLeave={() => setHovered(false)}
-          onFocus={() => setFocused(true)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
-          }}
-          className="fixed safe-bottom-4 safe-inset-x-4 z-40 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
-        >
-          <p className="text-sm leading-relaxed flex-1">{notice.text}</p>
-          <button
-            onClick={onClose}
-            aria-label={t('common.close')}
-            className="text-white/70 hover:text-white text-sm font-semibold shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-2.5 -mr-2"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+  const toast = notice && regionReady && (
+    <div
+      ref={box}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
+      }}
+      className="fixed safe-bottom-4 safe-inset-x-4 z-40 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
+    >
+      <p className="text-sm leading-relaxed flex-1">{notice.text}</p>
+      <button
+        onClick={onClose}
+        aria-label={t('common.close')}
+        className="text-white/70 hover:text-white text-sm font-semibold shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-2.5 -mr-2"
+      >
+        ✕
+      </button>
     </div>
+  )
+  return (
+    <>
+      <div role="alert">{!quiet && toast}</div>
+      {quiet && toast}
+    </>
   )
 }

@@ -176,6 +176,46 @@ describe('Its alert region', () => {
   })
 })
 
+// The delta review of the audit fixes (D5, UI-N3): App renders a toast on each of four screens, and the storage
+// notice goes with the driver from one to the next. Each new toast put it into its own new alert region, so it
+// was read out again, assertively, on every screen change until it was closed.
+describe('A notice that goes with the driver to the next screen', () => {
+  it("isn't read out again there: App's toasts share which notice was read out", () => {
+    const onAnnounced = vi.fn<(n: ToastNotice) => void>()
+    const notice: ToastNotice = { ...STORAGE }
+    const first = render(<Toast notice={notice} onClose={() => {}} onAnnounced={onAnnounced} />)
+    act(() => vi.advanceTimersByTime(0))
+    expect(region().textContent).toContain(notice.text)
+    expect(onAnnounced).toHaveBeenLastCalledWith(notice)
+    first.unmount()
+
+    // The next screen's toast opens with the same notice: on screen, with its Close, but not in the alert region.
+    onAnnounced.mockClear()
+    const next = render(<Toast notice={notice} onClose={() => {}} announced={notice} onAnnounced={onAnnounced} />)
+    act(() => vi.advanceTimersByTime(0))
+    expect(region().textContent).toBe('')
+    expect(screen.getByText(notice.text)).toBeTruthy()
+    expect(closeButton()).toBeTruthy()
+    expect(onAnnounced).not.toHaveBeenCalled()
+
+    // A new notice on that screen is read out, in the region that was already there.
+    const r = region()
+    const photo: ToastNotice = { ...PHOTO }
+    next.rerender(<Toast notice={photo} onClose={() => {}} announced={notice} onAnnounced={onAnnounced} />)
+    expect(region()).toBe(r)
+    expect(r.textContent).toContain(photo.text)
+    expect(screen.queryByText(notice.text)).toBeNull()
+    expect(onAnnounced).toHaveBeenLastCalledWith(photo)
+  })
+
+  it('a notice no toast has read out yet is read out, as before', () => {
+    render(<Toast notice={STORAGE} onClose={() => {}} announced={{ ...PHOTO }} />)
+    expect(region().textContent).toBe('')
+    act(() => vi.advanceTimersByTime(0))
+    expect(region().textContent).toContain(STORAGE.text)
+  })
+})
+
 describe('While it shows, focus is never hidden under it', () => {
   afterEach(() => vi.restoreAllMocks())
 
