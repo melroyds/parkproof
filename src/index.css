@@ -263,6 +263,12 @@ h1, h2, h3, h4, .font-display {
 details.overflow-hidden > summary:focus-visible {
   outline-offset: -4px;
 }
+/* The same for a button that fills a list which clips its overflow: the
+   language list on Home, whose clip rounds the row of the language in use,
+   cut the ring's sides off. */
+ul.overflow-hidden > li > button:focus-visible {
+  outline-offset: -4px;
+}
 /* The primary button's chamfer (.gf-btn) clips any outline, and a pine ring
    would vanish on the pine button: a white and brand-800 inset double ring
    instead, drawn inside the clip. */

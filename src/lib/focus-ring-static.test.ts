@@ -99,6 +99,7 @@ const LIGHT = LIGHT_RULE ? listIn(LIGHT_RULE.selector, ':where') : []
 const CHAMFER = rule(':is(.gf-card, .gf-card-lg):focus-visible')
 const CHAMFER_LIGHT = rule(`:is(.gf-card, .gf-card-lg):is(${LIGHT.join(', ')}):focus-visible`)
 const SUMMARY = rule('details.overflow-hidden > summary:focus-visible')
+const LIST_BUTTON = rule('ul.overflow-hidden > li > button:focus-visible')
 const GF_BTN = rule('.gf-btn:focus-visible')
 const PROGRAMMATIC = rule("[tabindex='-1']:focus-visible")
 
@@ -109,10 +110,10 @@ const px = (value: string | undefined) => {
 }
 
 describe('the focus rules in index.css', () => {
-  it('are these seven, in this order', () => {
+  it('are these eight, in this order', () => {
     expect(LIGHT_RULE, 'the rule for controls inside a light surface').toBeDefined()
     expect(FOCUS_RULES.map((r) => r.selector)).toEqual(
-      [GLOBAL, LIGHT_RULE!, CHAMFER, CHAMFER_LIGHT, SUMMARY, GF_BTN, PROGRAMMATIC].map((r) => r.selector),
+      [GLOBAL, LIGHT_RULE!, CHAMFER, CHAMFER_LIGHT, SUMMARY, LIST_BUTTON, GF_BTN, PROGRAMMATIC].map((r) => r.selector),
     )
   })
 
@@ -139,7 +140,7 @@ describe('the focus rules in index.css', () => {
 
   it('override only the colour or the offset, never through the outline shorthand', () => {
     // The shorthand would reset the colour or the style a rule before it set.
-    for (const r of [LIGHT_RULE!, CHAMFER, CHAMFER_LIGHT, SUMMARY]) {
+    for (const r of [LIGHT_RULE!, CHAMFER, CHAMFER_LIGHT, SUMMARY, LIST_BUTTON]) {
       for (const prop of r.decls.keys()) expect(['outline-color', 'outline-offset'], `${r.selector}: ${prop}`).toContain(prop)
       expect(r.order, `${r.selector} comes after the ring it changes`).toBeGreaterThan(GLOBAL.order)
     }
@@ -147,7 +148,7 @@ describe('the focus rules in index.css', () => {
 
   it('draw the ring inside a box that clips it: wholly inside, for a 2 px ring', () => {
     const width = px(GLOBAL.decls.get('outline')!.split(' ')[0])
-    for (const r of [CHAMFER, SUMMARY]) {
+    for (const r of [CHAMFER, SUMMARY, LIST_BUTTON]) {
       const offset = px(r.decls.get('outline-offset'))
       expect(-offset, `${r.selector}: the ring's outer edge stays inside the box`).toBeGreaterThanOrEqual(width)
     }
@@ -165,6 +166,16 @@ describe('the focus rules in index.css', () => {
   it('leave the tabindex -1 rule last, so nothing the app focuses itself shows a ring', () => {
     expect(PROGRAMMATIC.order).toBe(Math.max(...FOCUS_RULES.map((r) => r.order)))
     expect([...PROGRAMMATIC.decls]).toEqual([['outline', 'none']])
+  })
+
+  // The code review of the audit fixes: the open language list's buttons fill a list that clips its
+  // overflow, which cut the left and right of their ring away. Their ring is drawn inside them.
+  it('draw the ring inside the buttons of a list that clips: the language list', () => {
+    const src = fs.readFileSync(new URL('components/LanguageSelector.tsx', SRC), 'utf8')
+    const list = src.match(/<ul\b[\s\S]*?className="([^"]*)"/)?.[1] ?? ''
+    expect(list.split(/\s+/), 'the list clips its overflow').toContain('overflow-hidden')
+    expect(src, 'its items are buttons').toMatch(/<li\b[^>]*>\s*<button\b/)
+    expect(LIST_BUTTON.decls.get('outline-offset')).toBe('-4px')
   })
 
   it('cover every clipped shape: each clip-path class draws its ring inside the clip', () => {
