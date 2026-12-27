@@ -6,6 +6,9 @@
 //   the permit is for this car, logs the park, and the saved record has the
 //   gate answers, the permit context and a permit salt, while link 1 is
 //   given only the commitment sha256(salt + canonicalize(permit_context));
+// - a reading whose side question offers one position: that position's
+//   permit zone shows with its tick box, and the gate answer is saved
+//   (audit F1: the whole sign's flags are false in such a reading);
 // - the home screen: History and Settings as glass rows (the weekly
 //   reminders row, the workday link and the fine link wait for their
 //   branches), Settings open without an account, and the returning-user
@@ -28,6 +31,8 @@ const mocks = vi.hoisted(() => ({
     throw new Error('set per test')
   }),
   signNewRecord: vi.fn<(id: string, draft: LogDraft, extras?: { permit_commitment?: string | null }) => void>(),
+  /** The reading each render of the logger was given. */
+  loggerRules: [] as unknown[],
 }))
 
 vi.mock('./lib/push', async (importOriginal) => ({
@@ -77,25 +82,28 @@ vi.mock('./components/SignScanner', () => ({
   ),
 }))
 vi.mock('./components/SessionLogger', () => ({
-  default: (p: { onComplete: (s: ParkingSession) => void }) => (
-    <button
-      onClick={() =>
-        p.onComplete({
-          id: 'rec-permit',
-          arrived_at: new Date().toISOString(),
-          location: { lat: -37.8136, lng: 144.9631, address: '1 Test St' },
-          sign_photo: null,
-          car_photo: null,
-          rules: 'PERMIT ZONE AREA 25',
-          observations: [],
-          expires_at: null,
-          confidence: 'high',
-        })
-      }
-    >
-      Fake save
-    </button>
-  ),
+  default: (p: { rules: unknown; onComplete: (s: ParkingSession) => void }) => {
+    mocks.loggerRules.push(p.rules)
+    return (
+      <button
+        onClick={() =>
+          p.onComplete({
+            id: 'rec-permit',
+            arrived_at: new Date().toISOString(),
+            location: { lat: -37.8136, lng: 144.9631, address: '1 Test St' },
+            sign_photo: null,
+            car_photo: null,
+            rules: 'PERMIT ZONE AREA 25',
+            observations: [],
+            expires_at: null,
+            confidence: 'high',
+          })
+        }
+      >
+        Fake save
+      </button>
+    )
+  },
 }))
 vi.mock('./components/ReminderOptions', () => ({ default: () => <p>Fake reminders</p> }))
 
@@ -137,7 +145,9 @@ beforeAll(async () => {
 beforeEach(() => {
   localStorage.clear()
   window.history.replaceState({}, '', '/app/')
-  for (const m of Object.values(mocks)) m.mockReset()
+  mocks.translateSign.mockReset()
+  mocks.signNewRecord.mockReset()
+  mocks.loggerRules.length = 0
   setPhotoBackendForTests(createMemoryPhotoBackend())
   Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: vi.fn() }, configurable: true })
 })
@@ -199,6 +209,61 @@ describe('a park in a permit zone with a saved resident permit', () => {
     expect('permit_context' in saved).toBe(false)
     expect('permit_salt' in saved).toBe(false)
     expect(mocks.signNewRecord.mock.calls[0][2]).toEqual({ permit_commitment: null })
+  })
+})
+
+describe('a reading whose side question offers one position (audit F1)', () => {
+  // The prompt sets the whole sign's permit flags to false whenever it
+  // returns a clarification; the one position says it is a permit zone.
+  const ONE_POSITION: ParkingRules = {
+    ...PERMIT_ZONE,
+    is_permit_zone: false,
+    permit_area: null,
+    permit_exception: [],
+    clarification: {
+      question: 'Where are you parked?',
+      options: [
+        {
+          label: 'Right side',
+          rules: 'PERMIT ZONE AREA 25',
+          observations: [{ scope: '→ Right arrow', items: ['Permit zone', 'Area 25'] }],
+          can_park_now: true,
+          until: null,
+          duration_minutes: null,
+          requires_disabled_permit: false,
+          is_permit_zone: true,
+          permit_area: '25',
+          next_transition: null,
+          is_area_sign: false,
+          permit_exception: [],
+        },
+      ],
+    },
+  }
+
+  it("shows that position's permit zone and its tick box, and saves the gate answer", async () => {
+    mocks.translateSign.mockResolvedValueOnce(ONE_POSITION)
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Fake start scan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fake capture' }))
+
+    // Straight to the answer: nothing to pick.
+    const tick = await screen.findByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) })
+    expect(screen.queryByRole('heading', { name: 'Where are you parked?' })).toBeNull()
+    // The zone's gate holds Save until the driver ticks it.
+    expect((screen.getByRole('button', { name: i18n.t('result.logCtaBlockedPermitZone') }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(tick)
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('result.logCta') }))
+
+    // The logger gets the merged reading, with no side the driver never picked.
+    const rules = mocks.loggerRules.at(-1) as ParkingRules
+    expect(rules).toMatchObject({ is_permit_zone: true, permit_area: '25', clarification: null })
+    expect('chosen_label' in rules).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fake save' }))
+    await waitFor(() => expect(mocks.signNewRecord).toHaveBeenCalledTimes(1))
+    expect(getSession('rec-permit')!.gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
+    expect(mocks.signNewRecord.mock.calls[0][1].gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
   })
 })
 

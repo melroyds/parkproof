@@ -4,6 +4,8 @@
 // - the clarify merge carries the picked position's area flag and permit
 //   exception, and keeps the whole sign's condition, notes and weekly
 //   restrictions;
+// - a clarification with only one position is merged with it before the
+//   answer shows (audit F1), with no chosen_label: nobody picked it;
 // - a re-check sends what the first reading saw and keeps it, whatever the
 //   server answers, and a record saved before T3 still re-checks;
 // - a new record keeps rule_flags (with is_area_sign), sign_status,
@@ -35,6 +37,7 @@ import {
   signReadingTelemetry,
   signStatusOf,
   viewForReading,
+  withSingleOptionMerged,
 } from './sign-result'
 
 const SWEEP: RecurringRestriction = {
@@ -227,6 +230,60 @@ describe('mergeChosenVariant: the picked position (T3 item 5)', () => {
       is_area_sign: false,
     })
     expect(fields.sign_status).toBe('partially_obscured')
+  })
+})
+
+describe('withSingleOptionMerged: a clarification with one position (audit F1)', () => {
+  // The prompt sets the whole sign's permit flags to false whenever it
+  // returns a clarification, so the one position's flags are the only ones.
+  const onePermitZone = answer({
+    can_park_now: true,
+    is_permit_zone: false,
+    permit_area: null,
+    requires_disabled_permit: false,
+    clarification: {
+      question: 'Where are you parked?',
+      options: [variant('Right side', { is_permit_zone: true, permit_area: '25', until: '2026-11-03T08:00:00+11:00' })],
+    },
+  })
+
+  it("carries the one position's flags and answer up, with no chosen_label and no alternates", () => {
+    const merged = withSingleOptionMerged(onePermitZone)
+    expect(merged.is_permit_zone).toBe(true)
+    expect(merged.permit_area).toBe('25')
+    expect(merged.until).toBe('2026-11-03T08:00:00+11:00')
+    expect(merged.rules).toBe('2P Right side')
+    expect(merged.clarification).toBeNull()
+    // Nobody picked it: nothing says they did.
+    expect('chosen_label' in merged).toBe(false)
+    expect('alternate_variants' in merged).toBe(false)
+    // It goes straight to the answer, as before.
+    expect(viewForReading(merged)).toBe('result')
+    // The whole sign's condition, notes and weekly restrictions stay.
+    expect(merged.sign_status).toBe('readable')
+  })
+
+  it('an accessible bay in the one position shows its gate too', () => {
+    const merged = withSingleOptionMerged(
+      answer({ clarification: { question: 'Which bay?', options: [variant('Accessibility bay', { requires_disabled_permit: true })] } }),
+    )
+    expect(merged.requires_disabled_permit).toBe(true)
+    expect(merged.is_permit_zone).toBe(false)
+  })
+
+  it('leaves every other reading as it is, the same object', () => {
+    const plain = answer()
+    expect(withSingleOptionMerged(plain)).toBe(plain)
+    const twoSides = answer({ clarification: { question: 'Where?', options: [variant('Left side'), variant('Right side')] } })
+    expect(withSingleOptionMerged(twoSides)).toBe(twoSides)
+    expect(viewForReading(twoSides)).toBe('clarify')
+    const noSign = answer({ sign_status: 'missing', can_park_now: false })
+    expect(withSingleOptionMerged(noSign)).toBe(noSign)
+  })
+
+  it('what the record keeps is the merged reading', () => {
+    const fields = signReadingFields(withSingleOptionMerged(onePermitZone))
+    expect(fields.rule_flags).toMatchObject({ is_permit_zone: true, permit_area: '25' })
   })
 })
 

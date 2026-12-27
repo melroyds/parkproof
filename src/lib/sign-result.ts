@@ -135,6 +135,27 @@ export function mergeChosenVariant(base: ParkingRules, variant: RuleVariant): Pa
   }
 }
 
+/**
+ * A fresh reading whose clarification offers one position only, merged
+ * with that position before it shows (design audit F1). There is nothing
+ * for the driver to pick, so such a reading never goes to the clarify
+ * screen (viewForReading) and used to reach the result with the whole
+ * sign's flags, which the prompt sets to false whenever it returns a
+ * clarification: a permit zone or an accessible bay in that one position
+ * showed no condition and no gate. The merge is mergeChosenVariant's, but
+ * the driver chose nothing, so the answer carries no chosen_label (it
+ * would be signed and shown as their pick) and no alternate_variants.
+ * Any other reading comes back as it is, the same object.
+ */
+export function withSingleOptionMerged(result: ParkingRules): ParkingRules {
+  const options = result.clarification?.options
+  if (!options || options.length !== 1) return result
+  const { chosen_label: _picked, alternate_variants: _others, ...merged } = mergeChosenVariant(result, options[0])
+  void _picked
+  void _others
+  return merged
+}
+
 /** What a re-check sends about the earlier reading (claude.ts refreshInterpretation). */
 export interface RefreshPrior {
   rules: string

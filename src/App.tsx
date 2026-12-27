@@ -93,6 +93,7 @@ import {
   noSignReadingOf,
   refreshPriorOf,
   viewForReading,
+  withSingleOptionMerged,
   type NoSignReading,
   type ReadingView,
 } from './lib/sign-result'
@@ -866,7 +867,11 @@ function App() {
       // business permit) and the state the car is parked in, when the
       // coordinates place it without doubt (T4 item 3).
       const profile = loadProfile()
-      const result = await translateSign(base64, mediaType, coords, signReaderExtras(profile, parkingStateForCoords(coords)))
+      // A clarification with one position has nothing to pick: that
+      // position's answer and flags are the reading (withSingleOptionMerged).
+      const result = withSingleOptionMerged(
+        await translateSign(base64, mediaType, coords, signReaderExtras(profile, parkingStateForCoords(coords))),
+      )
       if (seq !== readSeq.current) return
       // The new record's driver defaults to the name saved in Settings. A
       // scan while a workday is between moves is its next stop (T6b item 6):
