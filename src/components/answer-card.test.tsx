@@ -1,0 +1,362 @@
+// @vitest-environment happy-dom
+//
+// The answer card (design audit F1, F2 and F6), one row of the audit plan's
+// state table at a time, as the driver sees it:
+// - the headline names the answer: "Don't park here", "You can park here",
+//   "You can probably park here", or the condition parking depends on now
+//   ("Accessible permit holders only", "Permit Area 25 holders only",
+//   "Permit holders only", "You can park if you pay");
+// - in a permit condition, a driver with a usable saved permit gets two
+//   labelled answers ("Without a permit", "With your permit") and sees the
+//   time only on the second; one without gets the red line and no time or
+//   countdown anywhere in the card;
+// - an unsure answer says why and asks the driver to check the sign;
+// - each condition's question or tick box is inside the card, the old gate
+//   cards below the photo are gone, and Save waits on the same answers as
+//   before;
+// - the headline's description is the lines under it, and the card is a
+//   region named by the headline;
+// - a workday stop gets the same card.
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from '../lib/i18n'
+import type { ParkingRules, PermitException, SavedPermit } from '../types'
+import type { ResultAnswers } from '../lib/permit-answer'
+import ParkingResult from './ParkingResult'
+
+vi.mock('../lib/feedback', () => ({ submitFeedback: vi.fn() }))
+
+const PHOTO = 'data:image/jpeg;base64,' + btoa('scan-photo')
+const MELBOURNE = { lat: -37.8136, lng: 144.9631 }
+const ACCESSIBLE: SavedPermit = { id: 'p-acc', type: 'accessible', state: 'VIC', area: null, expires_on: null }
+const RESIDENT_25: SavedPermit = { id: 'p-res', type: 'resident', state: 'VIC', area: 'Area 25', expires_on: null }
+const RESIDENT_12: SavedPermit = { ...RESIDENT_25, id: 'p-res-12', area: 'Area 12' }
+
+const t = (key: string, vars?: Record<string, string>) => i18n.t(key, vars)
+
+/** A readable 2P sign: parking allowed for the next 90 minutes. */
+function answer(over: Partial<ParkingRules> = {}): ParkingRules {
+  return {
+    sign_status: 'readable',
+    sign_issues: [],
+    rules: '2P',
+    observations: [{ scope: 'Whole sign', items: ['2P'] }],
+    can_park_now: true,
+    until: new Date(Date.now() + 90 * 60_000).toISOString(),
+    duration_minutes: 90,
+    confidence: 'high',
+    requires_ticket: false,
+    payment_methods: null,
+    requires_disabled_permit: false,
+    is_permit_zone: false,
+    permit_area: null,
+    is_area_sign: false,
+    permit_exception: [],
+    recurring_restrictions: [],
+    next_transition: null,
+    clarification: null,
+    ...over,
+  }
+}
+
+function show(result: ParkingRules, permits: SavedPermit[] = [], extra: { workday?: boolean } = {}) {
+  const onLogSession = vi.fn<(a: ResultAnswers) => void>()
+  render(
+    <ParkingResult
+      result={result}
+      signPhoto={PHOTO}
+      coords={MELBOURNE}
+      onScanAnother={extra.workday ? undefined : vi.fn()}
+      onBack={extra.workday ? vi.fn() : undefined}
+      onLogSession={onLogSession}
+      onRetake={vi.fn()}
+      permits={permits}
+      parkingState="VIC"
+    />,
+  )
+  return { onLogSession }
+}
+
+/** The answer card: a region named by its headline. */
+const card = (headline: string) => screen.getByRole('region', { name: headline })
+const headline = () => screen.getByRole('heading', { level: 2 })
+/** The lines the headline is described by (aria-describedby), or null. */
+const description = () => {
+  const id = headline().getAttribute('aria-describedby')
+  return id ? document.getElementById(id) : null
+}
+const save = () => screen.getByRole('button', { name: /save|confirm/i }) as HTMLButtonElement
+/** A countdown ("1h 29m left", "45 min left"). */
+const COUNTDOWN = /\bleft$|Move now/
+
+beforeAll(async () => {
+  await i18n.changeLanguage('en')
+})
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('row 1: stop', () => {
+  it('"Don\'t park here" in red, nothing under it, no gate, and Log it anyway', () => {
+    show(answer({ can_park_now: false, until: null, requires_disabled_permit: true, is_permit_zone: true, requires_ticket: true }))
+    const c = card(t('result.cantPark'))
+    expect(headline().className).toContain('text-red-700')
+    expect(headline().getAttribute('aria-describedby')).toBeNull()
+    expect(within(c).queryByRole('checkbox')).toBeNull()
+    expect(within(c).queryByText(/Until/)).toBeNull()
+    expect(screen.getByRole('button', { name: t('result.cantParkOverrideCta') })).toBeTruthy()
+  })
+
+  it('"Without a permit" above it when the sign prints an exception for a saved permit', () => {
+    const exception: PermitException = { applies: true, permit_type: 'resident', text: 'PERMIT HOLDERS EXCEPTED' }
+    show(answer({ can_park_now: false, until: null, permit_exception: [exception] }), [RESIDENT_25])
+    const c = card(t('result.cantPark'))
+    expect(within(c).getByText(t('result.answer.withoutPermit'))).toBeTruthy()
+  })
+})
+
+describe('row 2: an accessible bay, with a saved accessible permit', () => {
+  it('two labelled answers, the time only on the holder line, and the holder question in the card', () => {
+    const { onLogSession } = show(answer({ requires_disabled_permit: true }), [ACCESSIBLE])
+    const c = card(t('result.answer.accessibleOnly'))
+    expect(headline().textContent).toBe(t('result.answer.accessibleOnly'))
+    const lines = description()!
+    expect(c.contains(lines)).toBe(true)
+    // "Without a permit: Don't park here", then "With your permit, Accessible parking permit: You can park here".
+    const groups = lines.querySelectorAll('dl > div')
+    expect(groups).toHaveLength(2)
+    expect(groups[0].textContent).toBe(t('result.answer.withoutPermit') + t('result.cantPark'))
+    expect(groups[1].textContent).toContain(t('result.permit.kicker') + t('prefs.permitType.accessible') + t('result.canPark'))
+    // The time, and its countdown, on the holder's line only: no pill.
+    expect(within(groups[1] as HTMLElement).getByText(/^Until /)).toBeTruthy()
+    expect(within(groups[1] as HTMLElement).getByText(COUNTDOWN)).toBeTruthy()
+    expect(within(c).getAllByText(/^Until /)).toHaveLength(1)
+    expect(within(groups[0] as HTMLElement).queryByText(COUNTDOWN)).toBeNull()
+    // The block: the copy, then the question, in the card. The headline says it, so no kicker or heading of its own.
+    expect(within(c).getByText(t('result.permitRequired.copy'))).toBeTruthy()
+    expect(within(c).queryByText(t('result.permitRequired.kicker'))).toBeNull()
+    expect(within(c).queryByText(t('result.permitRequired.header'))).toBeNull()
+    const question = within(c).getByRole('group', { name: t('result.permit.accessibleQuestion') })
+    expect(save().disabled).toBe(true)
+    fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: null, permit_zone: null, accessible_permit: true })
+  })
+
+  it('with pay too, the holder line says "You can park if you pay", and the pay block keeps its heading', () => {
+    show(answer({ requires_disabled_permit: true, requires_ticket: true, payment_methods: ['meter'] }), [ACCESSIBLE])
+    const c = card(t('result.answer.accessibleOnly'))
+    expect(description()!.querySelectorAll('dl > div')[1].textContent).toContain(t('result.answer.payToPark'))
+    expect(within(c).getByText(t('result.payRequired.kicker'))).toBeTruthy()
+    expect(within(c).getByRole('heading', { level: 3, name: t('result.payRequired.header') })).toBeTruthy()
+    expect(within(c).getByRole('checkbox', { name: t('result.payRequired.ack') })).toBeTruthy()
+  })
+})
+
+describe('row 3: an accessible bay, no usable accessible permit', () => {
+  it('the red line, no time or countdown anywhere in the card, and the tick box in the card', () => {
+    const { onLogSession } = show(answer({ requires_disabled_permit: true }), [RESIDENT_25])
+    const c = card(t('result.answer.accessibleOnly'))
+    expect(description()!.textContent).toBe(t('result.answer.noPermitDontPark'))
+    expect(within(c).getByText(t('result.answer.noPermitDontPark')).className).toContain('text-red-700')
+    expect(within(c).queryByText(/Until/)).toBeNull()
+    expect(within(c).queryByText(COUNTDOWN)).toBeNull()
+    expect(within(c).queryByText(t('result.permit.kicker'))).toBeNull()
+    const tick = within(c).getByRole('checkbox', { name: t('result.permitRequired.ack') })
+    expect(save().disabled).toBe(true)
+    fireEvent.click(tick)
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0]).toEqual({
+      gate_acks: { meter_ticket: null, permit_zone: null, accessible_permit: true },
+      permit_context: null,
+    })
+  })
+})
+
+describe('row 4: a permit zone, with a usable saved permit', () => {
+  it('the area in the headline, the permit and its area on the holder line, the time there only, the question in the card', () => {
+    const { onLogSession } = show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_25])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expect(headline().textContent).toBe('Permit Area 25 holders only')
+    const groups = description()!.querySelectorAll('dl > div')
+    expect(groups[0].textContent).toBe(t('result.answer.withoutPermit') + t('result.cantPark'))
+    expect(within(groups[1] as HTMLElement).getByText(`${t('prefs.permitType.resident')} · Area 25`)).toBeTruthy()
+    expect(within(c).getAllByText(/^Until /)).toHaveLength(1)
+    expect(within(groups[1] as HTMLElement).getByText(/^Until /)).toBeTruthy()
+    // The zone's block: its copy (no kicker, no heading), the area match, and the question; the areas match, so no tick box.
+    expect(within(c).getByText(t('result.permitZone.copyWithArea', { area: '25' }))).toBeTruthy()
+    expect(within(c).queryByText(t('result.permitZone.kicker'))).toBeNull()
+    expect(within(c).queryByRole('heading', { level: 3 })).toBeNull()
+    expect(within(c).getByText(t('result.permit.areaMatch', { area: 'Area 25' }))).toBeTruthy()
+    expect(within(c).queryByRole('checkbox')).toBeNull()
+    const question = within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })
+    expect(save().disabled).toBe(true)
+    fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
+  })
+
+  it('with no time in the answer, no time on the holder line either', () => {
+    show(answer({ is_permit_zone: true, permit_area: '25', until: null, duration_minutes: null }), [RESIDENT_25])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expect(within(c).queryByText(/Until/)).toBeNull()
+    expect(within(c).queryByText(COUNTDOWN)).toBeNull()
+  })
+})
+
+describe('row 5: a permit zone, no usable permit', () => {
+  it('no saved permit: "Permit holders only", the red line, no time though the answer has one, the tick box in the card', () => {
+    const { onLogSession } = show(
+      answer({ is_permit_zone: true, next_transition: { when: new Date(Date.now() + 90 * 60_000).toISOString(), change: 'Permit zone ends' } }),
+    )
+    const c = card(t('result.answer.permitHoldersOnly'))
+    expect(description()!.textContent).toBe(t('result.answer.noPermitDontPark'))
+    expect(within(c).queryByText(/Until/)).toBeNull()
+    expect(within(c).queryByText(COUNTDOWN)).toBeNull()
+    // The heads-up below the card still says when the zone ends.
+    expect(screen.getByText('Permit zone ends')).toBeTruthy()
+    const tick = within(c).getByRole('checkbox', { name: t('result.permitZone.ack') })
+    expect(save().disabled).toBe(true)
+    expect(save().textContent).toBe(t('result.logCtaBlockedPermitZone'))
+    fireEvent.click(tick)
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0]).toEqual({
+      gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
+      permit_context: null,
+    })
+  })
+
+  it('a saved permit for another area: the mismatch line and the tick box, still no time', () => {
+    show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_12])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expect(within(c).getByText(t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(c).getByText(t('result.permit.areaMismatch', { area: 'Area 12', zone: '25' }))).toBeTruthy()
+    expect(within(c).getByRole('checkbox', { name: t('result.permitZone.ackWithArea', { area: '25' }) })).toBeTruthy()
+    expect(within(c).queryByText(/Until/)).toBeNull()
+  })
+})
+
+describe('an accessible bay in a permit zone', () => {
+  it('the accessible bay is the headline; the zone keeps its kicker and heading, and its own tick box', () => {
+    show(answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25' }), [ACCESSIBLE, RESIDENT_25])
+    const c = card(t('result.answer.accessibleOnly'))
+    expect(within(c).getByRole('group', { name: t('result.permit.accessibleQuestion') })).toBeTruthy()
+    expect(within(c).getByText(t('result.permitZone.kicker'))).toBeTruthy()
+    expect(within(c).getByRole('heading', { level: 3, name: t('result.permitZone.headerWithArea', { area: '25' }) })).toBeTruthy()
+    expect(within(c).getByText(t('result.permit.areaMatch', { area: 'Area 25' }))).toBeTruthy()
+    // One permit per park: the zone keeps its tick box.
+    expect(within(c).getByRole('checkbox', { name: t('result.permitZone.ackWithArea', { area: '25' }) })).toBeTruthy()
+  })
+})
+
+describe('row 6: pay only', () => {
+  it('"You can park if you pay", the time pill, and the pay block in the card', () => {
+    const { onLogSession } = show(answer({ requires_ticket: true, payment_methods: ['paystay', 'meter'] }))
+    const c = card(t('result.answer.payToPark'))
+    const pill = within(c).getByText(/^Until /)
+    expect(pill.className).toContain('rounded-full')
+    expect(pill.className).not.toContain('decoration-dashed')
+    expect(within(c).getByText(COUNTDOWN)).toBeTruthy()
+    expect(within(c).getByText(t('result.payRequired.copy'))).toBeTruthy()
+    expect(within(c).queryByText(t('result.payRequired.kicker'))).toBeNull()
+    expect(within(c).getByRole('link', { name: t('result.payRequired.openPaystay') })).toBeTruthy()
+    expect(save().textContent).toBe(t('result.logCtaBlocked'))
+    fireEvent.click(within(c).getByRole('checkbox', { name: t('result.payRequired.ack') }))
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: true, permit_zone: null, accessible_permit: null })
+  })
+})
+
+describe('row 7: unsure', () => {
+  it('partly obscured, with a time: "Probably until" on a dashed line, why, and check the end time', () => {
+    show(answer({ sign_status: 'partially_obscured', sign_issues: ['Faded'], confidence: 'medium' }))
+    const c = card(t('result.answer.probably'))
+    const pill = within(c).getByText(/^Probably until /)
+    expect(pill.className).toContain('decoration-dashed')
+    expect(within(c).getByText(COUNTDOWN)).toBeTruthy()
+    const lines = description()!
+    expect(lines.textContent).toContain(t('unclearSign.obscuredTitle'))
+    expect(lines.textContent).toContain(t('result.answer.checkEndTime'))
+    expect(lines.textContent).not.toContain(t('result.answer.checkSign'))
+    expect(headline().className).toContain('text-ink-900')
+    // Save is open, as before.
+    expect(save().disabled).toBe(false)
+  })
+
+  it('readable but low confidence, no time: the reason, and check the sign', () => {
+    show(answer({ confidence: 'low', until: null }))
+    card(t('result.answer.probably'))
+    expect(description()!.textContent).toBe(t('result.answer.reasonLowConfidence') + t('result.answer.checkSign'))
+    expect(screen.queryByText(/until/i)).toBeNull()
+  })
+
+  it('medium confidence on a readable sign is a plain go', () => {
+    show(answer({ confidence: 'medium' }))
+    expect(headline().textContent).toBe(t('result.canPark'))
+  })
+})
+
+describe('row 8: go', () => {
+  it('"You can park here" with the time pill and its countdown, read with the headline', () => {
+    show(answer())
+    const c = card(t('result.canPark'))
+    const pill = within(c).getByText(/^Until /)
+    expect(description()!.contains(pill)).toBe(true)
+    expect(within(c).getByText(COUNTDOWN)).toBeTruthy()
+    expect(within(c).queryByText(t('result.answer.checkSign'))).toBeNull()
+    expect(save().disabled).toBe(false)
+  })
+
+  it('"Without a permit" above it when the sign prints an exception for a saved permit', () => {
+    show(answer({ permit_exception: [{ applies: true, permit_type: 'accessible', text: 'DISABLED 4P' }] }), [ACCESSIBLE])
+    expect(within(card(t('result.canPark'))).getByText(t('result.answer.withoutPermit'))).toBeTruthy()
+  })
+})
+
+describe('row 9: a condition with an unsure reason', () => {
+  it('a permit zone without a permit: the red line, then why and check the sign, still no time', () => {
+    show(answer({ is_permit_zone: true, sign_status: 'contradictory' }))
+    const c = card(t('result.answer.permitHoldersOnly'))
+    expect(description()!.textContent).toBe(
+      t('result.answer.noPermitDontPark') + t('unclearSign.contradictoryTitle') + t('result.answer.checkSign'),
+    )
+    expect(within(c).queryByText(/Until/)).toBeNull()
+  })
+
+  it('pay only and unsure: the pill becomes "Probably until"', () => {
+    show(answer({ requires_ticket: true, confidence: 'low' }))
+    const c = card(t('result.answer.payToPark'))
+    expect(within(c).getByText(/^Probably until /).className).toContain('decoration-dashed')
+    expect(description()!.textContent).toContain(t('result.answer.checkEndTime'))
+  })
+})
+
+describe('the rest of the screen', () => {
+  it('every gate answer is inside the card: no tick box or question below it', () => {
+    show(answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25', requires_ticket: true }))
+    const c = card(t('result.answer.accessibleOnly'))
+    const ticks = screen.getAllByRole('checkbox')
+    expect(ticks).toHaveLength(3)
+    for (const tick of ticks) expect(c.contains(tick)).toBe(true)
+    // Save waits on all three, as before.
+    expect(save().disabled).toBe(true)
+    for (const tick of ticks) fireEvent.click(tick)
+    expect(save().disabled).toBe(false)
+  })
+
+  it('a workday stop gets the same card (Back, no Scan another)', () => {
+    show(answer({ is_permit_zone: true }), [], { workday: true })
+    expect(card(t('result.answer.permitHoldersOnly'))).toBeTruthy()
+    expect(screen.getByRole('button', { name: t('common.back') })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t('result.scanAnother') })).toBeNull()
+  })
+
+  it('the headline takes focus when the screen opens', () => {
+    show(answer({ is_permit_zone: true }))
+    expect(document.activeElement).toBe(headline())
+  })
+})

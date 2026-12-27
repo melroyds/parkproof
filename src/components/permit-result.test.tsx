@@ -5,8 +5,12 @@
 // - the accessible-permit safeguard, worded as the spec gives it, with its
 //   "no" path that keeps Save blocked;
 // - the resident and business question, with holder_present null;
-// - a printed exception shown as a permit answer apart from the standard
-//   answer, and the later permit time the driver may type in from the sign;
+// - a printed exception shown as a permit answer apart from the answer
+//   card, which then says "Without a permit" where it said "Standard
+//   answer" (audit F2), and the later permit time the driver may type in
+//   from the sign;
+// - the gates' questions and tick boxes inside the answer card, and the
+//   leave-by time only on a permit holder's own line (audit F1);
 // - "Your permit may allow more time under {{state}} rules..." when the sign
 //   prints nothing for the driver's permit;
 // - what the screen hands to the logging draft (gate answers, permit context).
@@ -96,9 +100,14 @@ afterEach(() => cleanup())
 describe('the accessible-permit gate', () => {
   it('asks the safeguard question with a saved accessible permit, and only "Yes" lets the driver save', () => {
     const { onLogSession } = renderResult(answer({ requires_disabled_permit: true }), [ACCESSIBLE])
-    // The tick box is replaced by the question.
+    // The tick box is replaced by the question, which is in the answer card (audit F1).
     expect(screen.queryByText(i18n.t('result.permitRequired.ack'))).toBeNull()
-    const question = screen.getByRole('group', { name: SAFEGUARD })
+    const card = screen.getByRole('region', { name: i18n.t('result.answer.accessibleOnly') })
+    const question = within(card).getByRole('group', { name: SAFEGUARD })
+    // The leave-by time only on the holder's own line, once.
+    const until = within(card).getAllByText(/^Until /)
+    expect(until).toHaveLength(1)
+    expect(until[0].closest('div')?.textContent).toContain('With your permit')
     expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
 
     fireEvent.click(within(question).getByRole('radio', { name: 'No' }))
@@ -129,7 +138,11 @@ describe('the accessible-permit gate', () => {
   it('keeps its tick box when no accessible permit is saved, and records no permit', () => {
     const { onLogSession } = renderResult(answer({ requires_disabled_permit: true }), [RESIDENT])
     expect(screen.queryByRole('group', { name: SAFEGUARD })).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('result.permitRequired.ack') }))
+    // No usable permit: the red line, and no leave-by time anywhere in the card.
+    const card = screen.getByRole('region', { name: i18n.t('result.answer.accessibleOnly') })
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(card).queryByText(/Until/)).toBeNull()
+    fireEvent.click(within(card).getByRole('checkbox', { name: i18n.t('result.permitRequired.ack') }))
     fireEvent.click(screen.getByRole('button', { name: SAVE }))
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: null, accessible_permit: true },
@@ -141,12 +154,15 @@ describe('the accessible-permit gate', () => {
 describe('the permit-zone gate', () => {
   it('compares the saved area without ticking anything, then asks whether the permit is for this car', () => {
     const { onLogSession } = renderResult(answer({ is_permit_zone: true, permit_area: '25', until: null }), [RESIDENT])
-    expect(screen.getByText('Your saved permit for Area 25 matches this zone.')).toBeTruthy()
+    // The permit zone is the answer, with the area, and the area line and question are in the card.
+    const card = screen.getByRole('region', { name: 'Permit Area 25 holders only' })
+    expect(within(card).getByText('Your saved permit for Area 25 matches this zone.')).toBeTruthy()
+    expect(within(card).getByText('Resident parking permit · Area 25')).toBeTruthy()
     // A match never answers for the driver.
     expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByRole('checkbox')).toBeNull()
 
-    const question = screen.getByRole('group', { name: FOR_THIS_CAR })
+    const question = within(card).getByRole('group', { name: FOR_THIS_CAR })
     fireEvent.click(within(question).getByRole('radio', { name: 'No' }))
     expect(screen.getByRole('alert').textContent).toBe(i18n.t('result.permit.forThisCarNo'))
     expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
@@ -172,14 +188,19 @@ describe('the permit-zone gate', () => {
     const { onLogSession } = renderResult(answer({ is_permit_zone: true, permit_area: '25' }), [
       { ...RESIDENT, area: 'Area 12' },
     ])
-    expect(screen.getByText('Your saved permit is for Area 12. This zone is Permit Area 25.')).toBeTruthy()
+    // A permit for another area is no permit here: the red line, and no
+    // leave-by time anywhere in the card, though the answer has one.
+    const card = screen.getByRole('region', { name: 'Permit Area 25 holders only' })
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(card).queryByText(/Until/)).toBeNull()
+    expect(within(card).getByText('Your saved permit is for Area 12. This zone is Permit Area 25.')).toBeTruthy()
     expect(screen.queryByText(/matches this zone/)).toBeNull()
     // The saved permit isn't offered: no "for this car" question to say yes to.
     expect(screen.queryByRole('group', { name: FOR_THIS_CAR })).toBeNull()
     expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
 
     // Only the driver's own tick for this zone passes the gate, and no permit is recorded.
-    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) }))
+    fireEvent.click(within(card).getByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) }))
     fireEvent.click(screen.getByRole('button', { name: SAVE }))
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
@@ -272,11 +293,14 @@ describe('a permit exception printed on the sign', () => {
 
   it('shows the permit answer apart from the standard answer, in the sign\'s own words', () => {
     renderResult(answer({ permit_exception: PRINTED }), [ACCESSIBLE])
-    expect(screen.getByText('Standard answer')).toBeTruthy()
+    // The answer card is labelled with whom it answers for (audit F2: it said "Standard answer").
+    const answerCard = screen.getByRole('region', { name: i18n.t('result.canPark') })
+    expect(within(answerCard).getByText('Without a permit')).toBeTruthy()
+    expect(screen.queryByText('Standard answer')).toBeNull()
     const card = screen.getByRole('region', { name: 'Accessible parking permit' })
     expect(within(card).getByText('With your permit')).toBeTruthy()
     expect(within(card).getByText('DISABLED PERMIT HOLDERS 4P')).toBeTruthy()
-    // The standard answer is unchanged, and no "may allow more time" line.
+    // The answer for anyone without a permit is unchanged, and no "may allow more time" line.
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(i18n.t('result.canPark'))
     expect(screen.queryByText(/may allow more time/)).toBeNull()
     // No gate here: the standard answer allows parking, so Save is open.
@@ -328,12 +352,19 @@ describe('a permit exception printed on the sign', () => {
       }),
       [ACCESSIBLE, resident5],
     )
-    expect(screen.getByRole('group', { name: SAFEGUARD })).toBeTruthy()
+    // The accessible bay is the answer, and its question is in the answer card.
+    const answerCard = screen.getByRole('region', { name: i18n.t('result.answer.accessibleOnly') })
+    expect(within(answerCard).getByRole('group', { name: SAFEGUARD })).toBeTruthy()
     const card = screen.getByRole('region', { name: 'Resident parking permit' })
     expect(within(card).getByText('PERMIT HOLDERS EXCEPTED AREA 5')).toBeTruthy()
     // That card asks nothing: the park uses one permit, asked in the gate.
     expect(within(card).queryByRole('group')).toBeNull()
-    expect(screen.getByText('Standard answer')).toBeTruthy()
+    // Two answers, each labelled with whom it is for (audit F2), in place of "Standard answer".
+    expect(screen.queryByText('Standard answer')).toBeNull()
+    expect(within(answerCard).getByText('Without a permit')).toBeTruthy()
+    expect(within(answerCard).getByText(i18n.t('result.cantPark'))).toBeTruthy()
+    expect(within(answerCard).getByText('With your permit')).toBeTruthy()
+    expect(within(answerCard).getByText(i18n.t('result.canPark'))).toBeTruthy()
   })
 
   it('ignores a permit time that is not later than the standard limit', () => {
@@ -370,6 +401,7 @@ describe('"Your permit may allow more time under {{state}} rules"', () => {
   it("doesn't show without a saved permit", () => {
     renderResult(answer(), [])
     expect(screen.queryByText(/may allow more time/)).toBeNull()
+    expect(screen.queryByText('Without a permit')).toBeNull()
     expect(screen.queryByText('Standard answer')).toBeNull()
   })
 })

@@ -3,8 +3,14 @@
 // network, and the clock only where a caller passes it in.
 //
 // What ParkProof says about permits, and what it never does:
-// - The answer card is the STANDARD answer: what the sign says with no
-//   permit (the model's can_park_now and until never change for permits).
+// - The model's can_park_now and until never change for permits. The answer
+//   card (src/lib/answer-state.ts, design audit F1) makes a permit condition
+//   in force its headline ("Permit Area 25 holders only", "Accessible permit
+//   holders only"). With a usable saved permit (permitAnswerFor's gate) it
+//   labels two answers, "Without a permit" and "With your permit", and shows
+//   the time only on the second; without one it says not to park without a
+//   permit and shows no time. Elsewhere, when the sign prints an exception
+//   for a saved permit type, its headline is labelled "Without a permit".
 // - When the sign itself prints an exception for one of the driver's saved
 //   permit types, the result screen shows it separately: the sign's own
 //   words, and nothing ParkProof worked out.

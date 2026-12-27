@@ -247,9 +247,12 @@ describe('a reading whose side question offers one position (audit F1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fake start scan' }))
     fireEvent.click(screen.getByRole('button', { name: 'Fake capture' }))
 
-    // Straight to the answer: nothing to pick.
+    // Straight to the answer: nothing to pick. The permit zone is the answer, with its tick box in the card.
     const tick = await screen.findByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) })
     expect(screen.queryByRole('heading', { name: 'Where are you parked?' })).toBeNull()
+    const card = screen.getByRole('region', { name: 'Permit Area 25 holders only' })
+    expect(card.contains(tick)).toBe(true)
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
     // The zone's gate holds Save until the driver ticks it.
     expect((screen.getByRole('button', { name: i18n.t('result.logCtaBlockedPermitZone') }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(tick)

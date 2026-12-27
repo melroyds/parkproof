@@ -110,8 +110,8 @@ describe('ParkingResult and an unclear sign', () => {
     renderResult(answer({ sign_status: 'contradictory', sign_issues: ['Right arrow plates disagree'] }))
     expect(screen.getByRole('region', { name: i18n.t('unclearSign.contradictoryTitle') })).toBeTruthy()
     expect(screen.getByText(WORTH_RECORDING)).toBeTruthy()
-    // The answer itself is unchanged.
-    expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.canPark') })).toBeTruthy()
+    // Parking is allowed, but the reading is unsure (audit F6): the card says so.
+    expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.answer.probably') })).toBeTruthy()
   })
 
   it('a readable sign, or a pre-T3 answer, has no banner', () => {
