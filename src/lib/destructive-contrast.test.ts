@@ -135,3 +135,48 @@ describe('the two destructive actions use it', () => {
     })
   }
 })
+
+// Delete forever, the last step of Delete my account (AuthSettings, signed in):
+// a filled accent-600 button on the account card. Its label was ink-900,
+// 2.11:1 on the fill and 1.59:1 on the hover fill, on the one action that
+// can't be undone (audit A11Y-03). It is white now. Not the danger variant:
+// that one is for the vault, and this button sits on a light card.
+describe('Delete forever', () => {
+  const src = read('components/AuthSettings.tsx')
+
+  /** The class list of the <button> whose label is settings.deleteForever. */
+  function deleteForeverClasses(): string[] {
+    const label = src.indexOf("t('settings.deleteForever')")
+    expect(label, 'Delete forever is still in AuthSettings.tsx').toBeGreaterThan(-1)
+    const open = src.lastIndexOf('<button', label)
+    const cls = src.slice(open, label).match(/className="([^"]+)"/)
+    if (!cls) throw new Error('no className="..." on the Delete forever button')
+    return cls[1].split(/\s+/)
+  }
+
+  /** The colour a class paints: bg-accent-600 and text-white give accent-600 and white. */
+  const paint = (cls: string): Rgb => {
+    const name = cls.replace(/^(?:[a-z]+:)*(?:bg|text)-/, '')
+    return name === 'white' ? rgb('#FFFFFF') : rgb(token(name))
+  }
+
+  it('reads at 4.5:1 or more on its fill and on its hover fill', () => {
+    const classes = deleteForeverClasses()
+    const fill = classes.find((c) => /^bg-[a-z]+-\d{2,3}$/.test(c))
+    const hover = classes.find((c) => /^hover:bg-[a-z]+-\d{2,3}$/.test(c))
+    const text = classes.filter((c) => /^text-(?:white|[a-z]+-\d{2,3})$/.test(c))
+    expect(text).toHaveLength(1)
+    for (const bg of [fill, hover]) {
+      expect(bg, 'a fill and a hover fill').toBeDefined()
+      expect(contrast(paint(text[0]), paint(bg!)), `${text[0]} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    }
+    // The figures in the fix report.
+    expect(contrast(paint(text[0]), paint(fill!)).toFixed(2)).toBe('8.49')
+    expect(contrast(paint(text[0]), paint(hover!)).toFixed(2)).toBe('11.28')
+  })
+
+  it('the old ink-900 label really was unreadable (the bug this fixes)', () => {
+    expect(contrast(rgb(token('ink-900')), rgb(token('accent-600')))).toBeLessThan(2.2)
+    expect(contrast(rgb(token('ink-900')), rgb(token('accent-700')))).toBeLessThan(1.6)
+  })
+})
