@@ -564,7 +564,11 @@ export default defineConfig({
         theme_color: '#073B25',
         background_color: '#073B25',
         display: 'standalone',
-        orientation: 'portrait',
+        // Chrome on Android applies this to the installed app: 'portrait'
+        // locked out a phone in a landscape cradle (audit RESP-03, WCAG
+        // 1.3.4). Every screen works both ways. iPhone home-screen apps
+        // ignore it, and index.html's splash images stay portrait.
+        orientation: 'any',
         // Two-app cutover: the PWA's installable surface lives under /app/.
         // Installed users always land on the scan flow, never on the
         // marketing landing. Visiting `/` (the landing) doesn't show the
