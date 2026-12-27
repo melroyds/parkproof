@@ -142,6 +142,8 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
           ref={listRef}
           id={listId}
           aria-label={t('language.title')}
+          // Escape closes the list, so the storage notice leaves that Escape to it (Toast.tsx).
+          data-closes-on-escape=""
           className={`absolute ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} mt-2 z-20 w-56 bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden`}
         >
           {SUPPORTED_LANGUAGES.map((lang) => {

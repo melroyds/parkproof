@@ -26,6 +26,12 @@ export const TOAST_SPACE_VAR = '--toast-space'
 export const TOAST_RING_ROOM_PX = 8
 
 /**
+ * What takes an Escape before the toast does: an open sheet or dialog, and
+ * anything open that closes on Escape and says so (the language list).
+ */
+export const CLOSES_ON_ESCAPE = '[aria-modal="true"], [data-closes-on-escape]'
+
+/**
  * Bottom-of-screen notice. Used for save-time events the user would
  * otherwise never learn about: a photo that failed to back up to the cloud,
  * or evidence photos stripped or older records deleted to recover storage.
@@ -50,7 +56,10 @@ export const TOAST_RING_ROOM_PX = 8
  * sat over the bottom of the I've left, share, handover and add photos
  * sheets, on their Confirm and Cancel, where focus was trapped (the delta
  * review of the audit fixes). Escape closes it too, unless a sheet is open
- * or a list or a section is expanded, where Escape may be meant for that.
+ * or the language list is, which that Escape closes instead. Only what
+ * closes on Escape counts (an aria-modal dialog, or anything marked
+ * data-closes-on-escape): an expanded section such as the record's signed
+ * parts used to turn Escape off altogether (the delta review).
  *
  * Its alert region is on the page before its text and stays there, empty
  * while there is nothing to say (audit A11Y-04): a region that arrives with
@@ -116,12 +125,13 @@ export default function Toast({ notice, onClose }: { notice: ToastNotice | null;
 
   // Escape closes it. Read in the capture phase, before a sheet or the
   // language list handles the same key and closes, so the page is as the
-  // driver saw it when they pressed it.
+  // driver saw it when they pressed it. A sheet (aria-modal) or an open list
+  // that closes on Escape (data-closes-on-escape) takes that Escape instead.
   useEffect(() => {
     if (!shown) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (document.querySelector('[aria-modal="true"], [aria-expanded="true"]')) return
+      if (document.querySelector(CLOSES_ON_ESCAPE)) return
       close.current()
     }
     window.addEventListener('keydown', onKey, true)

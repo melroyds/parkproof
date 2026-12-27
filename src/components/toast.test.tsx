@@ -18,6 +18,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { useEffect, useState, type ReactNode } from 'react'
 import i18n from '../lib/i18n'
 import Toast, { TOAST_MS, TOAST_RING_ROOM_PX, TOAST_SPACE_VAR, type ToastNotice } from './Toast'
+import LanguageSelector from './LanguageSelector'
 
 const STORAGE: ToastNotice = { text: 'Your device storage was full, so 3 older parking records were deleted to make space.', sticky: true }
 const PHOTO: ToastNotice = { text: "A photo didn't back up to the cloud.", sticky: false }
@@ -198,15 +199,46 @@ describe('While it shows, focus is never hidden under it', () => {
     expect(space()).toBe('')
   })
 
-  it('but not while a sheet is open or a list is expanded: Escape is meant for that', () => {
+  it('but not while a sheet is open, or a list that closes on Escape: that Escape is meant for it', () => {
     open(STORAGE, <div role="dialog" aria-modal="true" aria-label="A sheet" />)
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(toast()).not.toBeNull()
     cleanup()
-    open(STORAGE, <button aria-expanded="true">English</button>)
+    open(STORAGE, <ul data-closes-on-escape="" aria-label="Language" />)
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(toast()).not.toBeNull()
     fireEvent.keyDown(window, { key: 'Enter' })
     expect(toast()).not.toBeNull()
+  })
+
+  // The delta review of the audit fixes (UI-N2): any aria-expanded="true" on the page turned Escape off, so with
+  // the record's "Signed parts of this record" open, Escape did nothing at all.
+  it('an expanded section that does nothing on Escape leaves Escape to it', () => {
+    open(
+      STORAGE,
+      <>
+        <button aria-expanded="true" aria-controls="signed-parts">
+          Signed parts of this record
+        </button>
+        <div id="signed-parts" />
+      </>,
+    )
+    act(() => screen.getByRole('button', { name: 'Signed parts of this record' }).focus())
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(toast()).toBeNull()
+  })
+
+  it('with the language list open, the first Escape closes the list and the second the notice', async () => {
+    open(STORAGE, <LanguageSelector />)
+    fireEvent.click(screen.getByRole('button', { name: `English ${i18n.t('language.title')}` }))
+    await act(async () => {})
+    const list = () => screen.queryByRole('list', { name: i18n.t('language.title') })
+    expect(list()).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await act(async () => {})
+    expect(list()).toBeNull()
+    expect(toast()).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(toast()).toBeNull()
   })
 })
