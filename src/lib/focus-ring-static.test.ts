@@ -156,8 +156,10 @@ describe('the focus rules in index.css', () => {
   it("keep .gf-btn's inset double ring, after the ring it replaces", () => {
     expect(GF_BTN.order).toBeGreaterThan(GLOBAL.order)
     expect(GF_BTN.decls.get('outline')).toBe('none')
-    const shadow = GF_BTN.decls.get('box-shadow') ?? ''
-    expect(shadow.split(',').map((s) => s.trim())).toEqual(['inset 0 0 0 2px #fff', 'inset 0 0 0 4px var(--color-brand-800)'])
+    // Not named after the property: Tailwind reads tests too, and a lone word
+    // that is a utility's name adds that utility to the app's stylesheet.
+    const insetRing = GF_BTN.decls.get('box-shadow') ?? ''
+    expect(insetRing.split(',').map((s) => s.trim())).toEqual(['inset 0 0 0 2px #fff', 'inset 0 0 0 4px var(--color-brand-800)'])
   })
 
   it('leave the tabindex -1 rule last, so nothing the app focuses itself shows a ring', () => {
