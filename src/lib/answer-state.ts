@@ -32,6 +32,17 @@
 // time is at worst earlier than they need, and it is the time the saved
 // record and its reminders use. Paying and go keep the time pill.
 //
+// A holder keeps that time even when it is the same moment as the
+// reading's own heads-up (next_transition.when). That moment can be the
+// window's end (the reading above repeats its 11 pm as "Permit Zone ends,
+// anyone can park freely") or the start of a later restriction, a tow-away
+// clearway from the moment the window ends, which the prompt asks for as
+// until and as the heads-up alike. Nothing in the answer tells the two
+// apart, and dropping the time hid a real leave-by time: a holder read
+// "You can park here" with no time, and with the heads-up more than three
+// hours away, no time anywhere on the screen (delta review of December
+// 2026, D1).
+//
 // A holder is a driver the card can say "With your permit: You can park
 // here" to (the reviews of December 2026): their saved permit is the one
 // the headline's gate asks about, a zone permit's area is the sign's (the
@@ -155,22 +166,6 @@ function holderFor(
 }
 
 /**
- * The reading's leave-by time is its own heads-up: `until` and
- * `next_transition.when` are the same moment. The prompt never puts a
- * transition at `until` (it would only repeat the answer), but an older
- * reading did exactly that with a permit zone's end: until and the heads-up
- * "Permit Zone ends, anyone can park" both at 11 pm (parking-sign.json).
- * Under a permit condition that time is the end of the window, which is
- * no leave-by time for a holder, so their line shows none. The heads-up
- * below the card still gives the time, when it is within three hours.
- */
-function untilIsItsOwnHeadsUp(result: Pick<ParkingRules, 'until' | 'next_transition'>): boolean {
-  const until = typeof result.until === 'string' ? Date.parse(result.until) : NaN
-  const when = typeof result.next_transition?.when === 'string' ? Date.parse(result.next_transition.when) : NaN
-  return Number.isFinite(until) && until === when
-}
-
-/**
  * The answer card's state for an answer, the driver's usable saved permits
  * (in saved order) and their answer so far to the permit's question (null
  * until they answer). Every row of the state table in the audit plan:
@@ -187,10 +182,10 @@ function untilIsItsOwnHeadsUp(result: Pick<ParkingRules, 'until' | 'next_transit
  * | nothing else, unsure                           | unsure    | probably with until   |
  * | nothing else, sure                             | go        | pill with until       |
  *
- * A holder's line shows no time when the answer's until is its own
- * heads-up (untilIsItsOwnHeadsUp). A condition can carry an unsure reason
- * too: the card adds the reason and a line to check the sign, and a
- * pay-only pill becomes "Probably until".
+ * A holder's line keeps the time when it is also the reading's heads-up
+ * (see the top of this file). A condition can carry an unsure reason too:
+ * the card adds the reason and a line to check the sign, and a pay-only
+ * pill becomes "Probably until".
  */
 export function answerStateFor(
   result: ParkingRules,
@@ -212,7 +207,7 @@ export function answerStateFor(
       conditions,
       unsure,
       holder,
-      time: holder !== null && timed && !untilIsItsOwnHeadsUp(result) ? 'holderLine' : 'none',
+      time: holder !== null && timed ? 'holderLine' : 'none',
       withoutPermitKicker: false,
     }
   }

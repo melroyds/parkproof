@@ -7,8 +7,8 @@
 // one that doesn't and one that can't be compared, an accessible bay in a
 // permit zone (accessible wins the headline), paying with each condition, a
 // re-check's answer and an answer from a server older than T3; then the
-// driver's answer to the permit's question, and a holder's time that is the
-// reading's own heads-up.
+// driver's answer to the permit's question, and a holder's time that is also
+// the reading's heads-up.
 import { describe, expect, it } from 'vitest'
 import type { ParkingRules, ParkingSession, PermitException, SavedPermit } from '../types'
 import { accessibleGateShows, permitZoneGateShows } from './permit-answer'
@@ -476,23 +476,29 @@ describe('the leave-by time in a permit condition (F1)', () => {
     expect(s.holder).toBe('permitZone')
   })
 
-  // The UI review's should-1: parking-sign.json gives the permit zone's 11 pm
-  // end as until and repeats it as the heads-up "Permit Zone ends, anyone
-  // can park freely", which the prompt never asks for (no transition at until).
-  it("is left off a holder's line when until is the reading's own heads-up: that is the window's end", () => {
+  // The delta review's D1: until and the reading's own heads-up at the same
+  // moment can be the permit window's end (parking-sign.json repeats its
+  // 11 pm as "Permit Zone ends, anyone can park freely") or the start of a
+  // later restriction, a clearway from the moment the window ends, which the
+  // prompt asks for as until and as the heads-up alike. Nothing tells the two
+  // apart, so the holder keeps the time: earlier than needed at worst.
+  it("stays on a holder's line when until is also the reading's heads-up: it may be a clearway's start", () => {
+    const holderLine = (over: Partial<ParkingRules>, permits: SavedPermit[]) => answerStateFor(answer(over), permits).time
+    const clearway = {
+      rules: 'Permit Zone Area 25 Mon-Fri 8am-4:30pm; Clearway 4:30pm-6:30pm Mon-Fri, Tow Away Area',
+      next_transition: { when: UNTIL, change: 'Clearway starts, tow-away area' },
+    }
+    expect(answerStateFor(answer({ ...clearway, is_permit_zone: true, permit_area: '25' }), [RESIDENT_25])).toEqual(
+      state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'holderLine' }),
+    )
+    expect(holderLine({ ...clearway, requires_disabled_permit: true }, [ACCESSIBLE])).toBe('holderLine')
+    // The same moment written with another offset, and the window's own end: the time stays too.
+    const utc = { when: new Date(Date.parse(UNTIL)).toISOString(), change: 'Clearway starts' }
+    expect(holderLine({ is_permit_zone: true, permit_area: '25', next_transition: utc }, [RESIDENT_25])).toBe('holderLine')
     const zoneEnds = { when: UNTIL, change: 'Permit Zone ends, anyone can park freely' }
-    const zone = answerStateFor(answer({ is_permit_zone: true, permit_area: '25', next_transition: zoneEnds }), [RESIDENT_25])
-    expect(zone).toEqual(state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'none' }))
-    const bay = answerStateFor(answer({ requires_disabled_permit: true, next_transition: zoneEnds }), [ACCESSIBLE])
-    expect(bay).toEqual(state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', time: 'none' }))
-    // The same moment written with another offset is the same moment.
-    const utc = { ...zoneEnds, when: new Date(Date.parse(UNTIL)).toISOString() }
-    expect(answerStateFor(answer({ is_permit_zone: true, permit_area: '25', next_transition: utc }), [RESIDENT_25]).time).toBe('none')
-    // A heads-up at another time leaves the holder's time where it was.
-    const later = { when: '2026-12-06T23:30:00+11:00', change: '1P starts' }
-    expect(answerStateFor(answer({ is_permit_zone: true, permit_area: '25', next_transition: later }), [RESIDENT_25]).time).toBe('holderLine')
-    // Outside a permit condition nothing changes: go keeps its pill.
-    expect(answerStateFor(answer({ next_transition: zoneEnds }), []).time).toBe('pill')
+    expect(holderLine({ is_permit_zone: true, permit_area: '25', next_transition: zoneEnds }, [RESIDENT_25])).toBe('holderLine')
+    // Without a holder there is still no time, heads-up or not.
+    expect(holderLine({ ...clearway, is_permit_zone: true, permit_area: '25' }, [])).toBe('none')
   })
 })
 
@@ -569,14 +575,14 @@ describe('a re-check (refresh) answer', () => {
 })
 
 describe('what decides the state, and what does not', () => {
-  it('duration, payment methods, notes, a transition before the time and the picked side change nothing', () => {
+  it('duration, payment methods, notes, the transition and the picked side change nothing', () => {
     const base = answer({ is_permit_zone: true, permit_area: '25' })
     const busy = answer({
       is_permit_zone: true,
       permit_area: '25',
       duration_minutes: 5,
       payment_methods: ['easypark'],
-      next_transition: { when: '2026-12-06T22:30:00+11:00', change: '1P starts' },
+      next_transition: { when: UNTIL, change: 'Permit zone ends' },
       chosen_label: 'Left side',
       alternate_variants: [],
     })

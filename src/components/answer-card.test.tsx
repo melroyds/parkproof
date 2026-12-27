@@ -424,19 +424,33 @@ describe('who the card tells "With your permit: You can park here"', () => {
     expectRedLine(card(t('result.answer.permitHoldersOnly')))
   })
 
-  // The UI review's should-1: parking-sign.json's until is the zone's end, repeated as the heads-up.
-  it("a holder's line shows no time when the time is the reading's own heads-up; the heads-up still gives it", () => {
-    const zoneEnds = new Date(Date.now() + 82 * 60_000).toISOString()
-    show(
-      answer({ is_permit_zone: true, permit_area: '25', until: zoneEnds, next_transition: { when: zoneEnds, change: 'Permit zone ends' } }),
-      [RESIDENT_25],
-    )
-    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
-    expect(within(c).getByText(t('result.canPark'))).toBeTruthy()
-    expect(within(c).queryByText(/Until/)).toBeNull()
-    expect(within(c).queryByText(COUNTDOWN)).toBeNull()
-    expect(screen.getByText('Permit zone ends')).toBeTruthy()
-    expect(screen.getByText(/^Heads up/i)).toBeTruthy()
+  // The delta review's D1: Permit Area 25 until 4:30 pm, then a tow-away clearway. The prompt asks for the
+  // clearway's start as until and the window's end as the heads-up, both 4:30 pm here. Dropping the time when
+  // the two match told a holder "You can park here" with no time, and with the heads-up more than three hours
+  // away (the banner shows only up to 180 minutes), no time anywhere on the screen.
+  it("a holder's line keeps its time when it is also the reading's heads-up: it may be a clearway's start", () => {
+    for (const minutes of [170, 185]) {
+      const clearway = new Date(Date.now() + minutes * 60_000).toISOString()
+      show(
+        answer({
+          is_permit_zone: true,
+          permit_area: '25',
+          rules: 'Permit Zone Area 25 Mon-Fri 8am-4:30pm; Clearway 4:30pm-6:30pm Mon-Fri, Tow Away Area',
+          until: clearway,
+          duration_minutes: minutes,
+          next_transition: { when: clearway, change: 'Clearway starts, tow-away area' },
+        }),
+        [RESIDENT_25],
+      )
+      const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+      const holder = c.querySelectorAll('dl > div')[1] as HTMLElement
+      expect(within(holder).getByText(t('result.canPark'))).toBeTruthy()
+      expect(within(holder).getAllByText(/^Until /), `${minutes} min`).toHaveLength(1)
+      expect(within(holder).getByText(COUNTDOWN)).toBeTruthy()
+      // No permit gives more time at a clearway (showsMayAllowMore), so nothing says it may.
+      expect(mayAllowMore()).toBeNull()
+      cleanup()
+    }
   })
 
   // The code review's R4: "may allow more time" under "Don't park here without a permit."
