@@ -24,8 +24,12 @@ import { PRIVACY_LAST_UPDATED, privacyLastUpdatedLabel } from './privacy-version
 import PrivacyPolicy from '../components/PrivacyPolicy'
 
 const PINNED = {
-  date: '2026-11-15',
-  // Delete hardening: privacy.rightsDeleteOtherDevices (what is kept after
+  date: '2026-12-27',
+  // Design audit F4: privacy.anonymousScanLanguage is new in all 9 locales,
+  // right after privacy.anonymousAnthropic: each scan and re-check now sends
+  // the app's language too, so the reading's questions and notes can come
+  // back in it. Before it, on 15 November:
+  // delete hardening: privacy.rightsDeleteOtherDevices (what is kept after
   // Delete forever, and why) is new in all 9 locales. Its review fixes (same
   // day): it names the server's log lines and their 90 days instead of
   // saying "and nothing else", Italian says "ancora connesso" (still signed
@@ -41,7 +45,7 @@ const PINNED = {
   // privacy.* strings in vi, id, el, hi and pa, and its fixes had vi
   // privacy.anonymousCloudwatch say the permit was "displayed" (hiển thị)
   // again, not just placed in the car.
-  sha256: 'a8d39fccf947db81f7dcfa211395d4bc154b6be25a31a2db417da3cc65dc29b1',
+  sha256: '09151fd614661c2d14a7067687d47780d3fe211d98896b84d4e06359908d6474',
 }
 
 /** Every locale's privacy.* strings, in the locales' fixed order. */
@@ -69,14 +73,14 @@ describe('the privacy policy date', () => {
 
   it('is a real calendar date, written the way the app writes dates', () => {
     expect(PRIVACY_LAST_UPDATED).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(privacyLastUpdatedLabel()).toBe('15 November 2026')
+    expect(privacyLastUpdatedLabel()).toBe('27 December 2026')
   })
 
   it('shows that date on the screen, not the day it is opened', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-03-15T02:00:00Z'))
     render(<PrivacyPolicy onBack={vi.fn()} />)
-    expect(screen.getByText(i18n.t('privacy.lastUpdated', { date: '15 November 2026' }))).toBeTruthy()
+    expect(screen.getByText(i18n.t('privacy.lastUpdated', { date: '27 December 2026' }))).toBeTruthy()
     expect(screen.queryByText(/15 March 2027/)).toBeNull()
   })
 })

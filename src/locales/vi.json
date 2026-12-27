@@ -212,6 +212,18 @@
       "checkEndTime": "Hãy kiểm tra giờ kết thúc trên biển báo trước khi rời xe.",
       "checkSign": "Hãy kiểm tra biển báo trước khi rời xe.",
       "reasonLowConfidence": "ParkProof không chắc đã đọc đúng biển báo này."
+    },
+    "scope": {
+      "left": "Mũi tên trái",
+      "right": "Mũi tên phải",
+      "up": "Mũi tên lên",
+      "down": "Mũi tên xuống",
+      "both": "Cả hai hướng",
+      "wholeSign": "Toàn bộ biển báo",
+      "bay": "Chỗ đỗ số {{number}}"
+    },
+    "symbol": {
+      "accessible": "Biểu tượng đỗ xe tiếp cận"
     }
   },
   "logger": {
@@ -589,7 +601,8 @@
     "anonymousPermits": "<strong>Giấy phép bạn dùng cho một lần đỗ xe</strong>: loại, khu vực và thời gian giấy phép bạn đã nhập được lưu cùng bản ghi đó. Khi ký bản ghi, điện thoại gửi dấu vân tay số của các chi tiết này, không phải bản thân chi tiết, cùng với câu trả lời của bạn cho các câu hỏi về giấy phép. Xoá giấy phép trong Cài đặt không thay đổi các bản ghi đã lưu. Xoá bản ghi sẽ xoá các chi tiết này.",
     "signedInPermits": "<strong>Chi tiết giấy phép</strong> lưu cùng một bản ghi (loại, khu vực và thời gian giấy phép bạn đã nhập, cho lần đỗ xe bạn dùng giấy phép đã lưu) được lưu cùng bản ghi đó trong AWS DynamoDB. Các giấy phép bạn lưu trong Cài đặt thì không. Xoá bản ghi sẽ xoá các chi tiết này.",
     "anonymousWeeklyPush": "<strong>Lời nhắc đẩy hằng tuần</strong>, nếu bạn bật: tên của từng lời nhắc và địa chỉ bạn đã nhập (nếu có), các ngày, giờ, cách lặp lại và múi giờ của lời nhắc, thời điểm nhắc bạn, cùng nội dung thông báo được gửi tới <strong>máy chủ của ParkProof</strong>, kèm một mã ngẫu nhiên của thiết bị này. Máy chủ giữ các thông tin này khi lời nhắc còn bật, để có thể gửi lời nhắc mỗi tuần. Các thông tin này bị xoá khi bạn tạm dừng hoặc xoá lời nhắc, hoặc tắt thông báo của lời nhắc, vào lần tới ParkProof được mở và có kết nối mạng. Mỗi lần ParkProof gửi các thông tin này, máy chủ giữ chúng tối đa 90 ngày. ParkProof thỉnh thoảng gửi lại khi bạn vẫn mở ứng dụng, nên nếu bạn ngừng mở, chúng sẽ bị xoá trong vòng 90 ngày kể từ lần cuối bạn mở ParkProof.",
-    "rightsDeleteOtherDevices": "Khi bạn xoá tài khoản, trong vài ngày chúng tôi vẫn giữ mã ngẫu nhiên của tài khoản đó và thời điểm xoá, để một thiết bị vẫn đang đăng nhập vào tài khoản đó không thể tải bản ghi lên lại. Nhật ký máy chủ của chúng tôi cũng ghi lại mã đó khi bạn xoá tài khoản và mỗi lần một thiết bị như vậy bị từ chối, cùng với yêu cầu đã gửi, việc mỗi bước có thành công hay không, và số bản ghi và ảnh đã bị xoá. Nếu một bản ghi từ thiết bị như vậy không xoá được, nhật ký còn ghi mã ngẫu nhiên của bản ghi đó. Nhật ký này bị xoá sau 90 ngày. Các bản ghi của bạn trên một thiết bị khác vẫn nằm trên thiết bị đó cho đến khi bạn xoá chúng ở đó."
+    "rightsDeleteOtherDevices": "Khi bạn xoá tài khoản, trong vài ngày chúng tôi vẫn giữ mã ngẫu nhiên của tài khoản đó và thời điểm xoá, để một thiết bị vẫn đang đăng nhập vào tài khoản đó không thể tải bản ghi lên lại. Nhật ký máy chủ của chúng tôi cũng ghi lại mã đó khi bạn xoá tài khoản và mỗi lần một thiết bị như vậy bị từ chối, cùng với yêu cầu đã gửi, việc mỗi bước có thành công hay không, và số bản ghi và ảnh đã bị xoá. Nếu một bản ghi từ thiết bị như vậy không xoá được, nhật ký còn ghi mã ngẫu nhiên của bản ghi đó. Nhật ký này bị xoá sau 90 ngày. Các bản ghi của bạn trên một thiết bị khác vẫn nằm trên thiết bị đó cho đến khi bạn xoá chúng ở đó.",
+    "anonymousScanLanguage": "Mỗi lần quét và kiểm tra lại cũng gửi kèm ngôn ngữ bạn đã đặt cho ParkProof, để các câu hỏi và ghi chú về biển báo có thể được trả về bằng ngôn ngữ đó."
   },
   "loading": {
     "step1": "Đang đọc biển báo…",

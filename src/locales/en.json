@@ -342,6 +342,18 @@
       "checkEndTime": "Check the end time on the sign before you leave the car.",
       "checkSign": "Check the sign before you leave the car.",
       "reasonLowConfidence": "ParkProof isn't sure it read this sign right."
+    },
+    "scope": {
+      "left": "Left arrow",
+      "right": "Right arrow",
+      "up": "Up arrow",
+      "down": "Down arrow",
+      "both": "Both directions",
+      "wholeSign": "Whole sign",
+      "bay": "Bay {{number}}"
+    },
+    "symbol": {
+      "accessible": "Accessible parking symbol"
     }
   },
   "logger": {
@@ -745,7 +757,8 @@
     "anonymousPermits": "<strong>A permit you use for a park</strong>: its type, its area or zone and any permit time you entered are kept with that record. Signing the record sends a fingerprint of these details, not the details, along with your answers to the permit questions. Deleting a permit in Settings doesn't change records already saved. Deleting the record removes them.",
     "signedInPermits": "<strong>Permit details</strong> kept with a record (the type, area or zone and any permit time you entered, for a park where you used a saved permit) are stored with that record in AWS DynamoDB. Your saved permits in Settings aren't. Deleting the record removes them.",
     "anonymousWeeklyPush": "<strong>Weekly reminders by push</strong>, if you turn them on: each reminder's name and any address you entered, its days, times, repeat pattern and time zone, when it should remind you, and its notification text go to <strong>ParkProof's server</strong>, with a random ID for this device. The server keeps them while the reminder is on, so it can go out every week. They're deleted when you pause or delete the reminder or switch off its notifications, the next time ParkProof is open and online. Each time ParkProof sends them, the server keeps them for 90 days at most. ParkProof sends them again from time to time while you keep opening it, so if you stop, they're deleted within 90 days of the last time you opened ParkProof.",
-    "rightsDeleteOtherDevices": "When you delete your account, we keep its random ID and the deletion time for a few days, so a device still signed in to it can't upload records again. Our server's logs also record that ID when you delete the account and each time such a device is refused, with what was asked for, whether each step worked and how many records and photos were removed. If a record from such a device can't be removed, the log also gives that record's random ID. The logs are deleted after 90 days. Your records on another device stay on that device until you delete them there."
+    "rightsDeleteOtherDevices": "When you delete your account, we keep its random ID and the deletion time for a few days, so a device still signed in to it can't upload records again. Our server's logs also record that ID when you delete the account and each time such a device is refused, with what was asked for, whether each step worked and how many records and photos were removed. If a record from such a device can't be removed, the log also gives that record's random ID. The logs are deleted after 90 days. Your records on another device stay on that device until you delete them there.",
+    "anonymousScanLanguage": "Each scan and re-check also sends the language ParkProof is set to, so questions and notes about the sign can come back in that language."
   },
   "loading": {
     "step1": "Reading the sign…",

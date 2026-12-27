@@ -331,6 +331,18 @@
       "checkEndTime": "Periksa jam berakhirnya di rambu sebelum kamu meninggalkan mobil.",
       "checkSign": "Periksa rambunya sebelum kamu meninggalkan mobil.",
       "reasonLowConfidence": "ParkProof tidak yakin sudah membaca rambu ini dengan benar."
+    },
+    "scope": {
+      "left": "Panah kiri",
+      "right": "Panah kanan",
+      "up": "Panah atas",
+      "down": "Panah bawah",
+      "both": "Kedua arah",
+      "wholeSign": "Seluruh rambu",
+      "bay": "Petak parkir {{number}}"
+    },
+    "symbol": {
+      "accessible": "Simbol parkir aksesibel"
     }
   },
   "logger": {
@@ -708,7 +720,8 @@
     "anonymousPermits": "<strong>Izin yang kamu pakai untuk suatu parkir</strong>: jenisnya, area atau zonanya, dan waktu izin yang kamu isi disimpan bersama catatan itu. Saat catatan ditandatangani, yang dikirim adalah sidik jari detail ini, bukan detailnya, bersama jawabanmu atas pertanyaan tentang izin. Menghapus izin di Pengaturan tidak mengubah catatan yang sudah disimpan. Menghapus catatannya akan menghapus detail ini.",
     "signedInPermits": "<strong>Detail izin</strong> yang disimpan bersama catatan (jenis, area atau zona, dan waktu izin yang kamu isi, untuk parkir yang memakai izin tersimpan) disimpan bersama catatan itu di AWS DynamoDB. Izin yang kamu simpan di Pengaturan tidak. Menghapus catatannya akan menghapus detail ini.",
     "anonymousWeeklyPush": "<strong>Pengingat mingguan lewat push</strong>, kalau kamu menyalakannya: nama setiap pengingat dan alamat yang kamu isi (kalau ada), hari, jam, pola pengulangan, dan zona waktunya, kapan kamu ingin diingatkan, serta teks notifikasinya dikirim ke <strong>server ParkProof</strong>, bersama ID acak untuk perangkat ini. Server menyimpannya selama pengingat itu aktif, supaya pengingatnya bisa dikirim setiap minggu. Semuanya dihapus saat kamu menjeda atau menghapus pengingat itu, atau mematikan notifikasinya, begitu ParkProof terbuka dan tersambung ke internet. Setiap kali ParkProof mengirimnya, server menyimpannya paling lama 90 hari. ParkProof mengirimnya lagi sesekali selama kamu terus membukanya, jadi kalau kamu berhenti, semuanya dihapus dalam 90 hari sejak terakhir kali kamu membuka ParkProof.",
-    "rightsDeleteOtherDevices": "Saat kamu menghapus akunmu, selama beberapa hari kami menyimpan ID acak akun itu dan waktu penghapusannya, supaya perangkat yang masih masuk ke akun itu tidak bisa mengunggah catatan lagi. Log server kami juga mencatat ID itu saat kamu menghapus akun dan setiap kali perangkat seperti itu ditolak, beserta apa yang diminta, apakah setiap langkah berhasil, dan berapa banyak catatan dan foto yang dihapus. Kalau catatan dari perangkat seperti itu tidak bisa dihapus, log itu juga mencatat ID acak catatan tersebut. Log ini dihapus setelah 90 hari. Catatanmu di perangkat lain tetap ada di perangkat itu sampai kamu menghapusnya di sana."
+    "rightsDeleteOtherDevices": "Saat kamu menghapus akunmu, selama beberapa hari kami menyimpan ID acak akun itu dan waktu penghapusannya, supaya perangkat yang masih masuk ke akun itu tidak bisa mengunggah catatan lagi. Log server kami juga mencatat ID itu saat kamu menghapus akun dan setiap kali perangkat seperti itu ditolak, beserta apa yang diminta, apakah setiap langkah berhasil, dan berapa banyak catatan dan foto yang dihapus. Kalau catatan dari perangkat seperti itu tidak bisa dihapus, log itu juga mencatat ID acak catatan tersebut. Log ini dihapus setelah 90 hari. Catatanmu di perangkat lain tetap ada di perangkat itu sampai kamu menghapusnya di sana.",
+    "anonymousScanLanguage": "Setiap pemindaian dan cek ulang juga mengirim bahasa yang kamu atur untuk ParkProof, supaya pertanyaan dan catatan tentang rambu bisa dikirim balik dalam bahasa itu."
   },
   "loading": {
     "step1": "Membaca rambu…",

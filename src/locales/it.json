@@ -212,6 +212,18 @@
       "checkEndTime": "Controlla l'orario di fine sul cartello prima di lasciare l'auto.",
       "checkSign": "Controlla il cartello prima di lasciare l'auto.",
       "reasonLowConfidence": "ParkProof non è sicuro di aver letto bene questo cartello."
+    },
+    "scope": {
+      "left": "Freccia a sinistra",
+      "right": "Freccia a destra",
+      "up": "Freccia in alto",
+      "down": "Freccia in basso",
+      "both": "Entrambe le direzioni",
+      "wholeSign": "Tutto il cartello",
+      "bay": "Posto {{number}}"
+    },
+    "symbol": {
+      "accessible": "Simbolo di parcheggio accessibile"
     }
   },
   "logger": {
@@ -589,7 +601,8 @@
     "anonymousPermits": "<strong>Un permesso che usi per un parcheggio</strong>: il tipo, l'area o zona e l'eventuale tempo del permesso che hai inserito restano con quel record. Firmando il record si invia un'impronta di questi dettagli, non i dettagli, insieme alle tue risposte alle domande sul permesso. Eliminare un permesso nelle Impostazioni non cambia i record già salvati. Eliminando il record si eliminano anche questi dettagli.",
     "signedInPermits": "I <strong>dettagli del permesso</strong> tenuti con un record (tipo, area o zona ed eventuale tempo del permesso che hai inserito, per un parcheggio in cui hai usato un permesso salvato) vengono memorizzati con quel record in AWS DynamoDB. I permessi salvati nelle Impostazioni no. Eliminando il record si eliminano anche questi dettagli.",
     "anonymousWeeklyPush": "<strong>Promemoria settimanali push</strong>, se li attivi: il nome di ogni promemoria e l'eventuale indirizzo che hai inserito, i suoi giorni, orari, ripetizione e fuso orario, quando deve avvisarti e il testo della notifica vanno al <strong>server di ParkProof</strong>, insieme a un ID casuale di questo dispositivo. Il server li conserva finché il promemoria è attivo, così può inviarlo ogni settimana. Vengono cancellati quando metti in pausa o elimini il promemoria o ne disattivi le notifiche, la prossima volta che ParkProof è aperto e online. Ogni volta che ParkProof li invia, il server li conserva al massimo 90 giorni. ParkProof li invia di nuovo di tanto in tanto finché continui ad aprirlo, quindi se smetti vengono cancellati entro 90 giorni dall'ultima volta che hai aperto ParkProof.",
-    "rightsDeleteOtherDevices": "Quando elimini il tuo account, ne conserviamo per qualche giorno l'ID casuale e il momento in cui lo hai eliminato, così un dispositivo ancora connesso a quell'account non può caricare di nuovo dei record. I log del nostro server registrano anche quell'ID quando elimini l'account e ogni volta che un dispositivo del genere viene respinto, insieme a cosa è stato chiesto, se ogni passaggio è riuscito e quanti record e foto sono stati rimossi. Se non si riesce a rimuovere un record arrivato da un dispositivo del genere, il log riporta anche l'ID casuale di quel record. I log vengono cancellati dopo 90 giorni. I tuoi record su un altro dispositivo restano su quel dispositivo finché non li elimini lì."
+    "rightsDeleteOtherDevices": "Quando elimini il tuo account, ne conserviamo per qualche giorno l'ID casuale e il momento in cui lo hai eliminato, così un dispositivo ancora connesso a quell'account non può caricare di nuovo dei record. I log del nostro server registrano anche quell'ID quando elimini l'account e ogni volta che un dispositivo del genere viene respinto, insieme a cosa è stato chiesto, se ogni passaggio è riuscito e quanti record e foto sono stati rimossi. Se non si riesce a rimuovere un record arrivato da un dispositivo del genere, il log riporta anche l'ID casuale di quel record. I log vengono cancellati dopo 90 giorni. I tuoi record su un altro dispositivo restano su quel dispositivo finché non li elimini lì.",
+    "anonymousScanLanguage": "Ogni scansione e ogni ricontrollo inviano anche la lingua impostata in ParkProof, così le domande e le note sul cartello possono arrivare in quella lingua."
   },
   "loading": {
     "step1": "Lettura del cartello…",
