@@ -10,6 +10,7 @@ import { APP_PATH, MODE } from './env'
 import { containing, escapeRegExp, exactly, startsWith, t, type Vars } from './labels'
 import type { Problems } from './safety'
 import { SIGNING_LIMIT_PER_MINUTE, heldBack, watchSigningCalls } from './signing'
+import { plainDashes } from '../../src/lib/model-text'
 
 /** Where a sign scan ended up. */
 export type ScanOutcome = 'result' | 'clarify' | 'noReadableSign' | 'error'
@@ -379,7 +380,8 @@ export class ParkProofApp {
     const image = this.page.getByRole('img', { name: exactly('clarify.imageAlt') })
     await expect(image).toBeVisible()
     if (typeof option === 'string') {
-      await this.page.getByRole('button', { name: option, exact: true }).click()
+      // A label as the reading wrote it; the button shows it with the app's punctuation (audit F24).
+      await this.page.getByRole('button', { name: plainDashes(option), exact: true }).click()
       return
     }
     // The clarify screen's buttons are its back button and the options.

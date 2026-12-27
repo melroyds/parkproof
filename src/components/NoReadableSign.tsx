@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingRules } from '../types'
 import { signIssuesOf } from '../lib/sign-result'
+import { plainDashes } from '../lib/model-text'
 import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
@@ -33,8 +34,9 @@ interface Props {
  */
 export default function NoReadableSign({ result, signPhoto, onRetake, onLogWithoutSign, onBack, onEndWorkday }: Props) {
   const { t } = useTranslation()
-  // The model's notes on what the photo shows instead (its own words).
-  const notes = signIssuesOf(result)
+  // The model's notes on what the photo shows instead (its own words, in
+  // the app's language since audit F4), with the app's punctuation (F24).
+  const notes = signIssuesOf(result).map(plainDashes)
   // Focus the heading on this route-like change so a screen reader reads the
   // outcome first, as the result screen does with its verdict. Without
   // scrolling: App's scroll memory owns where the page is

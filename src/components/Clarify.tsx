@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { Clarification, RuleVariant } from '../types'
+import { plainDashes } from '../lib/model-text'
 import BackButton from './ui/BackButton'
 
 interface Props {
@@ -9,6 +10,12 @@ interface Props {
   onCancel: () => void
 }
 
+/**
+ * The side question, when a sign's rules depend on where the car is. The
+ * question and the options are the sign reader's words, in the app's
+ * language (design audit F4), shown with the app's punctuation (F24). The
+ * option picked is kept as the reader wrote it.
+ */
 export default function Clarify({ signPhoto, clarification, onPick, onCancel }: Props) {
   const { t } = useTranslation()
   return (
@@ -18,7 +25,7 @@ export default function Clarify({ signPhoto, clarification, onPick, onCancel }: 
       </BackButton>
 
       <h2 className="font-display text-4xl font-extrabold text-paper-50 leading-tight">
-        {clarification.question}
+        {plainDashes(clarification.question)}
       </h2>
 
       <img
@@ -34,7 +41,7 @@ export default function Clarify({ signPhoto, clarification, onPick, onCancel }: 
             onClick={() => onPick(option)}
             className="gf-card bg-white hover:bg-brand-50 text-brand-700 text-2xl font-bold py-6 transition-colors font-display tracking-tight"
           >
-            {option.label}
+            {plainDashes(option.label)}
           </button>
         ))}
       </div>

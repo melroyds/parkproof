@@ -30,7 +30,7 @@ import { formatCountdownLocalized } from '../lib/countdown'
 import { formatExpiryAbsolute, hourInZone } from '../lib/time-format'
 import { timezoneForCoords } from '../lib/timezone'
 import { hasWeeklyRestriction, isUnclearSign, signIssuesOf, signReadingTelemetry, signStatusOf } from '../lib/sign-result'
-import { isWholeSign, scopeLabel } from '../lib/model-text'
+import { isWholeSign, plainDashes, scopeLabel } from '../lib/model-text'
 
 interface Props {
   result: ParkingRules
@@ -543,9 +543,11 @@ export default function ParkingResult({
     answerState.time !== 'none' && until ? formatCountdownLocalized(new Date(until).getTime() - now, t) : null
   const confidenceDot = CONFIDENCE_DOT[confidence] ?? CONFIDENCE_DOT.low
   // T3: part of the sign couldn't be read, or two parts disagree. The
-  // answer above is the most restrictive reading; a banner says why.
+  // answer above is the most restrictive reading; a banner says why, in the
+  // reader's words, with the app's punctuation (audit F24). What the record
+  // keeps and signs is the reader's own text.
   const unclear = isUnclearSign(result)
-  const signIssues = unclear ? signIssuesOf(result) : []
+  const signIssues = unclear ? signIssuesOf(result).map(plainDashes) : []
   const weeklyRestriction = hasWeeklyRestriction(result)
   const confidenceText = t(CONFIDENCE_KEY[confidence] ?? CONFIDENCE_KEY.low)
 
@@ -957,7 +959,7 @@ export default function ParkingResult({
               {t('result.transitionHeadsUp', { when: transitionLabel })}
             </p>
             <p className="text-sm text-ink-900 mt-1 leading-relaxed">
-              {next_transition.change}
+              {plainDashes(next_transition.change)}
             </p>
           </div>
         </div>
@@ -985,7 +987,7 @@ export default function ParkingResult({
           </h3>
           {chosen_label && (
             <span className="text-xs font-semibold text-brand-800 bg-brand-50 border border-brand-200 rounded px-2.5 py-1">
-              {chosen_label}
+              {plainDashes(chosen_label)}
             </span>
           )}
         </div>

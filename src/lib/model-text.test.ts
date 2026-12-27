@@ -5,9 +5,14 @@
 // arrow and translated words, whatever case or spacing they came in, and
 // anything off the list is left for the screen to show as written. The
 // accessible parking symbol, however the reader wrote it, becomes a piece
-// the screen draws as an icon, and other square brackets go.
+// the screen draws as an icon, and other square brackets go. An em-dash
+// used as a pause becomes a comma (F24), and one inside a range an en-dash.
 import { describe, expect, it } from 'vitest'
-import { isWholeSign, scopeLabel, signTextParts } from './model-text'
+import { isWholeSign, plainDashes, scopeLabel, signTextParts } from './model-text'
+
+/** U+2014 and U+2013, built here so the strings read plainly. */
+const EM = String.fromCharCode(0x2014)
+const EN = String.fromCharCode(0x2013)
 
 const SYMBOL = { kind: 'accessibleSymbol' } as const
 const text = (t: string) => ({ kind: 'text', text: t }) as const
@@ -102,5 +107,68 @@ describe('signTextParts', () => {
   it('treats other bracketed words as words, and leaves an unmatched bracket as written', () => {
     expect(signTextParts('[accessible parking]')).toEqual([text('accessible parking')])
     expect(signTextParts('2P [8am')).toEqual([text('2P [8am')])
+  })
+})
+
+describe('plainDashes', () => {
+  it('turns an em-dash used as a pause into a comma, as the recorded readings need', () => {
+    // e2e/recordings: a heads-up, and the notes of a covered sign and of a photo with no sign.
+    expect(plainDashes(`Permit Zone ends ${EM} anyone can park freely`)).toBe('Permit Zone ends, anyone can park freely')
+    expect(plainDashes(`Left portion of middle text obscured by object in foreground ${EM} likely reads 'AT ALL TIMES' but first two letters cut off`)).toBe(
+      "Left portion of middle text obscured by object in foreground, likely reads 'AT ALL TIMES' but first two letters cut off",
+    )
+    expect(plainDashes(`No parking sign visible ${EM} image shows a wooden fence, grass, trees and footpath`)).toBe(
+      'No parking sign visible, image shows a wooden fence, grass, trees and footpath',
+    )
+  })
+
+  it('with a space on one side only, or several spaces, it is still a pause', () => {
+    expect(plainDashes(`Plate faded${EM} time unreadable`)).toBe('Plate faded, time unreadable')
+    expect(plainDashes(`Plate faded ${EM}time unreadable`)).toBe('Plate faded, time unreadable')
+    expect(plainDashes(`Plate faded   ${EM}   time unreadable`)).toBe('Plate faded, time unreadable')
+  })
+
+  it('keeps a range a range: an em-dash between letters or digits with no space becomes an en-dash', () => {
+    expect(plainDashes(`2P Mon${EM}Fri 8am${EM}6pm`)).toBe(`2P Mon${EN}Fri 8am${EN}6pm`)
+    expect(plainDashes(`7${EM}9`)).toBe(`7${EN}9`)
+    expect(plainDashes(`\u0394\u03B5\u03C5\u03C4\u03AD\u03C1\u03B1${EM}\u03A0\u03B1\u03C1\u03B1\u03C3\u03BA\u03B5\u03C5\u03AE`)).toBe(
+      `\u0394\u03B5\u03C5\u03C4\u03AD\u03C1\u03B1${EN}\u03A0\u03B1\u03C1\u03B1\u03C3\u03BA\u03B5\u03C5\u03AE`,
+    )
+  })
+
+  it('leaves every en-dash as it is, spaced or not: in Greek or Italian a spaced one writes a range too', () => {
+    expect(plainDashes(`Mon${EN}Fri 8am${EN}6pm`)).toBe(`Mon${EN}Fri 8am${EN}6pm`)
+    expect(plainDashes(`\u0394\u03B5\u03C5\u03C4\u03AD\u03C1\u03B1 ${EN} \u03A0\u03B1\u03C1\u03B1\u03C3\u03BA\u03B5\u03C5\u03AE`)).toBe(
+      `\u0394\u03B5\u03C5\u03C4\u03AD\u03C1\u03B1 ${EN} \u03A0\u03B1\u03C1\u03B1\u03C3\u03BA\u03B5\u03C5\u03AE`,
+    )
+  })
+
+  it('drops one at either end, or next to other punctuation, instead of doubling it', () => {
+    expect(plainDashes(`${EM} plate faded`)).toBe('plate faded')
+    expect(plainDashes(`Plate faded ${EM}`)).toBe('Plate faded')
+    expect(plainDashes(`Plate faded, ${EM} time unreadable`)).toBe('Plate faded, time unreadable')
+    expect(plainDashes(`Plate faded ${EM}.`)).toBe('Plate faded.')
+  })
+
+  it('writes the pause the way each language does: a comma and a space, a full-width comma after Chinese', () => {
+    // Hindi, Korean, Greek and Vietnamese: a comma and a space.
+    expect(plainDashes(`\u0928\u0940\u091A\u0947 \u0915\u0940 \u092A\u094D\u0932\u0947\u091F \u092B\u0940\u0915\u0940 \u0939\u0948 ${EM} \u0938\u092E\u092F \u0928\u0939\u0940\u0902 \u0926\u093F\u0916\u0924\u093E`)).toBe(
+      '\u0928\u0940\u091A\u0947 \u0915\u0940 \u092A\u094D\u0932\u0947\u091F \u092B\u0940\u0915\u0940 \u0939\u0948, \u0938\u092E\u092F \u0928\u0939\u0940\u0902 \u0926\u093F\u0916\u0924\u093E',
+    )
+    expect(plainDashes(`\uC544\uB798 \uD310\uC774 \uBC14\uB7A8 ${EM} \uC2DC\uAC04\uC774 \uC548 \uBCF4\uC784`)).toBe(
+      '\uC544\uB798 \uD310\uC774 \uBC14\uB7A8, \uC2DC\uAC04\uC774 \uC548 \uBCF4\uC784',
+    )
+    // Chinese writes its dash as two em-dashes, and takes a full-width comma.
+    expect(plainDashes(`\u5E95\u90E8\u6807\u724C\u892A\u8272${EM}${EM}\u65E0\u6CD5\u8BFB\u53D6\u65F6\u95F4`)).toBe('\u5E95\u90E8\u6807\u724C\u892A\u8272\uFF0C\u65E0\u6CD5\u8BFB\u53D6\u65F6\u95F4')
+    expect(plainDashes(`\u892A\u8272${EM}\u65E0\u6CD5`)).toBe('\u892A\u8272\uFF0C\u65E0\u6CD5')
+    expect(plainDashes(`\u892A\u8272\uFF0C${EM}\u65E0\u6CD5`)).toBe('\u892A\u8272\uFF0C\u65E0\u6CD5')
+  })
+
+  it('changes nothing in a sentence with no em-dash', () => {
+    for (const s of ['Which side of the sign are you parked on?', 'Left side', 'Clearway starts, move the car by then', '']) {
+      expect(plainDashes(s)).toBe(s)
+    }
+    expect(plainDashes(`a ${EM} b ${EM} c`)).toBe('a, b, c')
+    expect(plainDashes(plainDashes(`a ${EM} b`))).toBe('a, b')
   })
 })

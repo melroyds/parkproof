@@ -54,6 +54,8 @@ import {
 } from '../support/area-ef'
 import { tapOnce } from '../support/area-fixes'
 import { emulateNotifications } from '../support/area-gh'
+// The app shows the reader's sentences with its own punctuation (audit F24): an em-dash pause reads as a comma.
+import { plainDashes } from '../../src/lib/model-text'
 
 const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR'] as const
 const WEEKEND = ['SA', 'SU'] as const
@@ -266,9 +268,10 @@ test('[F1][F2] a partly covered sign keeps the strictest answer under an unclear
   }
 
   // The banner: its title, the strictest-reading line, the AI's notes as bullets with no heading, then the record line.
+  // The notes read as the AI wrote them, with an em-dash pause as a comma (the recorded note has one).
   const banner = page.getByRole('region', { name: exactly(titleKey) })
   const notes = banner.getByRole('listitem')
-  await expect(notes).toHaveText(issues)
+  await expect(notes).toHaveText(issues.map(plainDashes))
   const lastNote: Array<readonly [string, typeof notes]> = issues.length > 1 ? [['the last note', notes.last()]] : []
   await expectTopToBottom([
     ['the answer card', app.verdict()],
@@ -310,7 +313,7 @@ test('[F3][F4][F5][F6] no readable sign: its screen, Retake photo, and Log witho
   const aiNotes = read.sign_issues ?? []
   const notesCard = page.locator('section').filter({ has: page.getByText(exactly('unclearSign.notesLabel')) })
   if (aiNotes.length > 0) {
-    await expect(notesCard.getByRole('listitem')).toHaveText(aiNotes)
+    await expect(notesCard.getByRole('listitem')).toHaveText(aiNotes.map(plainDashes))
     await expectTopToBottom([
       ['"What the AI noticed"', notesCard],
       ['the photo', photo],

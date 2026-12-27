@@ -1,15 +1,16 @@
-// The sign reader's own words, made ready for the screen (design audit F4
-// and F23).
+// The sign reader's own words, made ready for the screen (design audit F4,
+// F23 and F24).
 //
 // The reader writes some of its words in English on purpose, because the
 // app and the records rely on them: each observation group's scope comes
 // from a fixed list ("← Left arrow", "Whole sign", "Bay 12"), and the
 // refresh prompt and the "Whole sign" rule read it. It writes the
-// accessible parking symbol as "[accessible parking symbol]". This module
-// turns those into what the driver should read, in the app's language. Pure,
-// with no React and no i18n of its own, so the e2e helpers can import it
-// too. Only for words shown before a record is saved: a record's signed
-// text is shown as signed.
+// accessible parking symbol as "[accessible parking symbol]", and its
+// sentences can still carry an em-dash, which the app's copy rules ban.
+// This module turns those into what the driver should read, in the app's
+// language. Pure, with no React and no i18n of its own, so the e2e helpers
+// can import it too. Only for words shown before a record is saved: a
+// record's signed text is shown as signed.
 
 /** The arrow the app draws before a scope's words. */
 export type ScopeArrow = '\u2190' | '\u2192' | '\u2191' | '\u2193' | '\u2194'
@@ -105,4 +106,41 @@ export function signTextParts(text: string): SignTextPart[] {
   }
   pushText(text.slice(last))
   return parts
+}
+
+/** An em-dash between two letters or digits of an alphabet, with no space: a range, such as Mon to Fri or 8am to 6pm written with one. */
+const RANGE_DASH =
+  /(?<=[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Nd}])\u2014(?=[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Nd}])/gu
+/** Any other em-dash, or a run of them (Chinese writes its dash as two), with the spaces round it. */
+const PAUSE_DASH = /\s*\u2014+\s*/gu
+const STARTS_WITH_PUNCTUATION = /^[,.;:!?\u0964\u3001\u3002\uFF0C\uFF1A\uFF1B\uFF01\uFF1F]/u
+const ENDS_IN_PUNCTUATION = /[,.;:!?\u0964\u3001\u3002\uFF0C\uFF1A\uFF1B\uFF01\uFF1F]$/u
+const ENDS_IN_FULL_WIDTH_PUNCTUATION = /[\u3001\u3002\uFF0C\uFF1A\uFF1B\uFF01\uFF1F]$/u
+const ENDS_IN_HAN = /\p{Script=Han}$/u
+
+/** What a pause dash becomes: a comma, or nothing where other punctuation or an end already does its job. */
+function pauseFor(dash: string, offset: number, whole: string): string {
+  const before = whole.slice(0, offset)
+  const after = whole.slice(offset + dash.length)
+  if (before.trim() === '' || after.trim() === '') return ''
+  if (STARTS_WITH_PUNCTUATION.test(after)) return ''
+  if (ENDS_IN_PUNCTUATION.test(before)) return ENDS_IN_FULL_WIDTH_PUNCTUATION.test(before) ? '' : ' '
+  // Chinese takes a full-width comma, with no space after it.
+  return ENDS_IN_HAN.test(before) ? '\uFF0C' : ', '
+}
+
+/**
+ * One of the reader's sentences with the app's punctuation (design audit
+ * F24): the question and its options, the notes on what stops the sign
+ * being read, and the heads-up. An em-dash used as a pause becomes a comma
+ * (the recorded heads-up now reads "Permit Zone ends, anyone can park
+ * freely"), a full-width one after Chinese, and one at either end, or next
+ * to other punctuation, goes. An em-dash with no space between two letters
+ * or digits of an alphabet is a range, and becomes an en-dash, so Mon to
+ * Fri never turns into a list ("Mon, Fri"). En-dashes are left alone: a
+ * range keeps its dash, and in Greek or Italian a spaced en-dash writes a
+ * range too (Monday to Friday as "Δευτέρα – Παρασκευή").
+ */
+export function plainDashes(text: string): string {
+  return text.replace(RANGE_DASH, '\u2013').replace(PAUSE_DASH, pauseFor)
 }

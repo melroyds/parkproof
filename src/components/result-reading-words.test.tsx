@@ -7,12 +7,17 @@
 // stays as written, marked as English. A lone "Whole sign" group has no
 // heading. The chips and the permit card's quote are the sign's words,
 // marked as English, with the accessible parking symbol as an icon whose
-// name a screen reader hears in Hindi.
-import { cleanup, render, screen, within } from '@testing-library/react'
+// name a screen reader hears in Hindi. The reader's own sentences (the side
+// question and its options, the notes and the heads-up), which now come in
+// the app's language, show with the app's punctuation: no em-dashes (F24),
+// and no lang of their own.
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
-import type { ObservationGroup, ParkingRules, SavedPermit } from '../types'
+import type { ObservationGroup, ParkingRules, RuleVariant, SavedPermit } from '../types'
+import Clarify from './Clarify'
 import Icon from './Icon'
+import NoReadableSign from './NoReadableSign'
 import ParkingResult from './ParkingResult'
 
 vi.mock('../lib/feedback', () => ({ submitFeedback: vi.fn() }))
@@ -176,7 +181,7 @@ describe('the sign\'s words, in Hindi (audit F23 and A11Y-06)', () => {
     expect(chips(container).map((li) => li.textContent)).toEqual(['tow truck symbol TOW AWAY'])
   })
 
-  it("the answer card's accessible bay headline draws the same symbol, from Icon", () => {
+  it("the answer card's accessible bay headline draws the same symbol, from Icon, and nothing else draws it inline", () => {
     const symbol = symbolPaths()
     show(accessibleBay(), [ACCESSIBLE])
     const card = screen.getByRole('region', { name: i18n.t('result.answer.accessibleOnly') })
@@ -185,5 +190,70 @@ describe('the sign\'s words, in Hindi (audit F23 and A11Y-06)', () => {
     expect(pathsIn(svg)).toEqual(symbol)
     expect(svg.getAttribute('class')).toContain('w-12')
     expect(svg.getAttribute('aria-hidden')).toBe('true')
+  })
+})
+
+/** U+2014, built here so the strings read plainly. */
+const EM = String.fromCharCode(0x2014)
+/** Hindi words the reader might write: "bottom plate faded", "time not visible", "limit ends", "then free parking". */
+const HI = {
+  plateFaded: '\u0928\u0940\u091A\u0947 \u0915\u0940 \u092A\u094D\u0932\u0947\u091F \u092B\u0940\u0915\u0940 \u0939\u0948',
+  timeHidden: '\u0938\u092E\u092F \u0928\u0939\u0940\u0902 \u0926\u093F\u0916\u0924\u093E',
+  limitEnds: '2P \u0938\u0940\u092E\u093E \u0916\u093C\u0924\u094D\u092E',
+  thenFree: '\u092B\u093F\u0930 \u092E\u0941\u092B\u093C\u094D\u0924 \u092A\u093E\u0930\u094D\u0915\u093F\u0902\u0917',
+  left: '\u092C\u093E\u092F\u093E\u0901 \u0924\u0930\u092B\u093C',
+  right: '\u0926\u093E\u092F\u093E\u0901 \u0924\u0930\u092B\u093C',
+  where: '\u0906\u092A\u0928\u0947 \u0915\u093F\u0938 \u0924\u0930\u092B\u093C \u092A\u093E\u0930\u094D\u0915 \u0915\u093F\u092F\u093E \u0939\u0948',
+}
+
+function side(label: string): RuleVariant {
+  return { label, rules: '2P', observations: [{ scope: '\u2192 Right arrow', items: ['2P'] }], can_park_now: true, until: null, duration_minutes: null }
+}
+
+describe("the reader's own sentences, in Hindi (audit F24)", () => {
+  it('the unclear-sign notes, the heads-up and the side chip on the result screen have no em-dash', () => {
+    const { container } = show(
+      answer({
+        sign_status: 'partially_obscured',
+        sign_issues: [`${HI.plateFaded} ${EM} ${HI.timeHidden}`],
+        next_transition: { when: new Date(Date.now() + 60 * 60_000).toISOString(), change: `${HI.limitEnds} ${EM} ${HI.thenFree}` },
+        chosen_label: `${HI.right} ${EM} 2P`,
+      }),
+    )
+    const banner = screen.getByRole('region', { name: i18n.t('unclearSign.obscuredTitle') })
+    expect(within(banner).getAllByRole('listitem').map((li) => li.textContent)).toEqual([`${HI.plateFaded}, ${HI.timeHidden}`])
+    expect(screen.getByText(`${HI.limitEnds}, ${HI.thenFree}`)).toBeTruthy()
+    expect(screen.getByText(`${HI.right}, 2P`)).toBeTruthy()
+    expect(container.textContent).not.toContain(EM)
+    // In the app's language now: they carry no lang of their own, only the page's.
+    expect(screen.getByText(`${HI.limitEnds}, ${HI.thenFree}`).closest('[lang]')).toBe(document.documentElement)
+    expect(document.documentElement.lang).toBe('hi')
+  })
+
+  it('the side question and its options have no em-dash, and the option picked is the reader\'s own', () => {
+    const onPick = vi.fn()
+    const options = [side(`${HI.left} ${EM} 1/4P`), side(HI.right)]
+    const { container } = render(
+      <Clarify signPhoto={PHOTO} clarification={{ question: `${HI.where} ${EM} ?`, options }} onPick={onPick} onCancel={vi.fn()} />,
+    )
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${HI.where}?`)
+    fireEvent.click(screen.getByRole('button', { name: `${HI.left}, 1/4P` }))
+    expect(onPick).toHaveBeenCalledWith(options[0])
+    expect(screen.getByRole('button', { name: HI.right })).toBeTruthy()
+    expect(container.textContent).not.toContain(EM)
+  })
+
+  it('the no-readable-sign notes have no em-dash', () => {
+    const { container } = render(
+      <NoReadableSign
+        result={answer({ sign_status: 'missing', sign_issues: [`${HI.plateFaded} ${EM} ${HI.timeHidden}`], can_park_now: false, rules: '', observations: [] })}
+        signPhoto={PHOTO}
+        onRetake={vi.fn()}
+        onLogWithoutSign={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([`${HI.plateFaded}, ${HI.timeHidden}`])
+    expect(container.textContent).not.toContain(EM)
   })
 })

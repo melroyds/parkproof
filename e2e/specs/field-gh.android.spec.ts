@@ -49,6 +49,8 @@
 //   arriving (the ledger).
 import { test, expect, photos, download, t, exactly, containing } from '../support/test'
 import { escapeRegExp } from '../support/labels'
+// The app shows the reader's sentences with its own punctuation (audit F24): an em-dash pause reads as a comma.
+import { plainDashes } from '../../src/lib/model-text'
 import {
   ANGLES,
   CONDITION_PHOTOS,
@@ -168,7 +170,7 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       recordA = await scanRecordASign(app, { stopOnClarify: true })
       const clarification = recordA.read.clarification
       expect(clarification, 'the reading asks where the car is').toBeTruthy()
-      const question = page.getByRole('heading', { name: clarification!.question, exact: true })
+      const question = page.getByRole('heading', { name: plainDashes(clarification!.question), exact: true })
       const photo = page.getByRole('img', { name: exactly('clarify.imageAlt') })
       await expectTopToBottom([
         ['the question', question],
@@ -178,7 +180,7 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       expect(fontSize, 'the question is large (px)').toBeGreaterThanOrEqual(28)
       expect(clarification!.options.length, 'at least two positions to choose from').toBeGreaterThanOrEqual(2)
       for (const { label } of clarification!.options) {
-        const option = page.getByRole('button', { name: label, exact: true })
+        const option = page.getByRole('button', { name: plainDashes(label), exact: true })
         await expect(option).toBeVisible()
         expect(label, `"${label}" names a position only`).not.toMatch(NOT_A_POSITION)
         const box = await option.boundingBox()
@@ -202,7 +204,7 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
         await expect(app.answerCard().getByText(containing('result.until'))).toHaveCount(0)
       }
       const card = onTheSignCard(app)
-      const chip = card.getByText(recordA.side, { exact: true })
+      const chip = card.getByText(plainDashes(recordA.side), { exact: true })
       await expect(chip).toBeVisible()
       const heading = await app.heading('result.onTheSign').boundingBox()
       const chipBox = await chip.boundingBox()
