@@ -1351,9 +1351,12 @@ function formatObservationsForPrompt(groups) {
  * and the heads-up in Greek and Punjabi, but the notes, the first field the
  * model writes, in English for Hindi, Korean and Greek. The clarification
  * is named as optional ("when there is one"), so the line doesn't invite a
- * side question the sign doesn't need.
+ * side question the sign doesn't need. A re-check (`refresh`) echoes the
+ * notes as recorded and has no side question, so its line names only the
+ * heads-up, the one text it writes afresh: naming the notes too asked the
+ * model for two things at once (code review of the audit fixes).
  */
-function buildRequestContextText({ timezone, now, parking_state, user_permits, app_language = 'en' }) {
+function buildRequestContextText({ timezone, now, parking_state, user_permits, app_language = 'en', refresh = false }) {
   const lines = [`User's timezone: ${timezone} (IANA).`, `Current local time at the user's location: ${now}`]
   if (parking_state) {
     lines.push(
@@ -1368,7 +1371,9 @@ function buildRequestContextText({ timezone, now, parking_state, user_permits, a
   if (app_language !== 'en') {
     const name = APP_LANGUAGES[app_language]
     lines.push(
-      `App language: ${name} (${app_language}). Write every sign_issues note and next_transition.change in ${name}, and the clarification's question and option labels when there is one. Every other field stays in English, as LANGUAGE says.`,
+      refresh
+        ? `App language: ${name} (${app_language}). Write next_transition.change in ${name}. The fields echoed as recorded stay as they are, and every other field stays in English, as LANGUAGE says.`
+        : `App language: ${name} (${app_language}). Write every sign_issues note and next_transition.change in ${name}, and the clarification's question and option labels when there is one. Every other field stays in English, as LANGUAGE says.`,
     )
   }
   return lines.join('\n')
@@ -1456,7 +1461,7 @@ export async function translateSign({
   const client = wrapSignClient(new Anthropic({ apiKey }))
   const timezone = resolveTimezone(lat, lng)
   const now = ALLOW_TIME_OVERRIDE && current_datetime ? current_datetime : nowInTimezone(timezone)
-  const context = buildRequestContextText({ timezone, now, ...extras })
+  const context = buildRequestContextText({ timezone, now, ...extras, refresh: isRefresh })
   const t1 = Date.now()
   // Never log the permits (N3: accessible-permit status is health information).
   console.log(
