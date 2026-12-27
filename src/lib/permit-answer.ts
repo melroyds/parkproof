@@ -252,11 +252,13 @@ function hasRestrictionNoPermitExtends(result: Pick<ParkingRules, 'recurring_res
  * when the driver holds a usable permit that can apply to this sign (not a
  * permit for another area), the sign prints no exception for any of their
  * permit types, and the standard answer is a time limit (you can park now,
- * until a set time). Never on a sign with a restriction no permit lets a car
- * stay into (hasRestrictionNoPermitExtends: a clearway, a no stopping or no
- * parking time, a loading or bus zone, street sweeping, a tow-away area and
- * the like): the time may be its start, and no permit gives more time there
- * (the UI review and the delta review of December 2026). ParkProof never
+ * until a set time). Not when the reading names a restriction no permit lets
+ * a car stay into (hasRestrictionNoPermitExtends: a clearway, a no stopping or
+ * no parking time, a loading or bus zone, street sweeping, a tow-away area and
+ * the like, found by the weekly kinds and the words of the rules and labels,
+ * so one worded another way can still show it): the time may be its start,
+ * and no permit gives more time there (the UI review, the delta review and
+ * the fourth review of December 2026). ParkProof never
  * says how much more. The result screen also leaves it out under a card
  * that says not to park without a permit (answer-state.ts).
  */
