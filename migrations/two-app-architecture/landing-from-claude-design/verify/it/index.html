@@ -61,8 +61,10 @@
     letter-spacing: -0.01em;
   }
   nav.top .sep { color: var(--ink-500); font-size: 14px; }
+  /* Text on the sage page uses brand-700 (6.14:1) and ink-700 (8.24:1):
+     brand-500 is 3.62:1 there, and ink-500 3.98:1. */
   nav.top a.back {
-    color: var(--brand-500);
+    color: var(--brand-700);
     text-decoration: none;
     font-size: 13px;
     font-weight: 600;
@@ -77,7 +79,7 @@
     flex-wrap: wrap;
     gap: 4px 8px;
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     align-items: center;
   }
   nav.locale-switcher .marker { color: var(--brand-500); margin-right: 6px; }
@@ -98,7 +100,7 @@
     letter-spacing: 0.12em;
     font-size: 12px;
     font-weight: 600;
-    color: var(--brand-500);
+    color: var(--brand-700);
     margin-bottom: 14px;
   }
   h1 {
@@ -137,7 +139,7 @@
     margin-bottom: 10px;
   }
   p { margin-bottom: 14px; color: var(--ink-700); }
-  p.small { font-size: 14px; color: var(--ink-500); }
+  p.small { font-size: 14px; color: var(--ink-700); }
 
   ol, ul { padding-left: 22px; margin-bottom: 18px; }
   li { margin-bottom: 10px; color: var(--ink-700); }
@@ -170,7 +172,9 @@
     padding: 0;
     font-size: inherit;
   }
-  pre .comment { color: #5C6680; }
+  /* The comments carry the numbered steps and what to expect: 5.30:1 on the
+     block (#5C6680 was 2.78:1). */
+  pre .comment { color: #8B95AD; }
 
   .callout {
     background: white;
@@ -226,7 +230,7 @@
     padding-top: 24px;
     border-top: 1px solid var(--paper-300);
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -235,41 +239,66 @@
   footer a { color: var(--brand-700); text-decoration: none; }
   footer a:hover { text-decoration: underline; }
 
-  /* Auto-detect chip. Mirrors the landing's pp-locale-chip pattern.
-     Shown only when the visitor's browser language is supported AND
-     different from the current page's language. Dismissable per
-     session via sessionStorage. */
+  /* Language chip. Shown only when the visitor's browser language is one of
+     the 9 and isn't this page's (the script at the end), and closed for the
+     rest of the visit once closed (sessionStorage). It sits in the page under
+     the header, so it covers nothing: fixed at the top right, it hid the back
+     link on a phone. Its link and its close button are side by side, each at
+     least 44px tall, and the close button is a real button, so a keyboard
+     reaches it. White on brand-500 is 5.22:1. */
   .pp-verify-chip {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 100;
-    display: none;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
+    padding-left: 16px;
     background: var(--brand-500);
     color: #fff;
     border-radius: 999px;
     font-family: var(--font-sans);
     font-size: 13px;
     font-weight: 600;
+  }
+  .pp-verify-chip[hidden] { display: none; }
+  .pp-verify-chip a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 0;
+    padding: 6px 0;
+    color: inherit;
     text-decoration: none;
-    box-shadow: 0 4px 16px rgba(39, 91, 255, 0.32);
-    max-width: calc(100vw - 32px);
   }
-  .pp-verify-chip:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(39, 91, 255, 0.4); }
-  .pp-verify-chip[data-show="1"] { display: inline-flex; }
+  .pp-verify-chip a:hover { text-decoration: underline; }
   .pp-verify-chip .close {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 18px; height: 18px; border-radius: 50%;
-    background: rgba(255, 255, 255, 0.18); color: #fff;
-    font-size: 14px; line-height: 1; margin-left: 4px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-left: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }
-  .pp-verify-chip .close:hover { background: rgba(255, 255, 255, 0.28); }
-  @media (max-width: 480px) {
-    .pp-verify-chip { top: 12px; right: 12px; font-size: 12px; padding: 8px 12px; }
+  .pp-verify-chip .close-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 16px;
+    line-height: 1;
   }
+  .pp-verify-chip .close:hover .close-mark { background: rgba(255, 255, 255, 0.28); }
 </style>
 </head>
 <body>
@@ -282,7 +311,15 @@
     <a href="/" class="back">← Torna a ParkProof</a>
   </nav>
 
-  <nav class="locale-switcher" aria-label="Language"><span class="marker">🌏</span> <a href="/verify/" hreflang="en">English</a> <span class="sep">·</span> <a href="/verify/zh-CN/" hreflang="zh-CN">简体中文</a> <span class="sep">·</span> <a href="/verify/vi/" hreflang="vi">Tiếng Việt</a> <span class="sep">·</span> <a href="/verify/id/" hreflang="id">Bahasa Indonesia</a> <span class="sep">·</span> <a href="/verify/ko/" hreflang="ko">한국어</a> <span class="sep">·</span> <span class="active">Italiano</span> <span class="sep">·</span> <a href="/verify/el/" hreflang="el">Ελληνικά</a> <span class="sep">·</span> <a href="/verify/hi/" hreflang="hi">हिन्दी</a> <span class="sep">·</span> <a href="/verify/pa/" hreflang="pa">ਪੰਜਾਬੀ</a></nav>
+  <!-- Language chip: points a visitor whose browser language differs from
+       this page's to their language's page. The script at the end fills in
+       the link and shows it. The list below stays for choosing any language. -->
+  <div id="pp-verify-chip" class="pp-verify-chip" hidden>
+    <a id="pp-verify-chip-link" href="#"></a>
+    <button type="button" class="close" aria-label="Chiudi"><span class="close-mark" aria-hidden="true">×</span></button>
+  </div>
+
+  <nav class="locale-switcher" aria-label="Language"><span class="marker" aria-hidden="true">🌏</span> <a href="/verify/" hreflang="en" lang="en">English</a> <span class="sep">·</span> <a href="/verify/zh-CN/" hreflang="zh-CN" lang="zh-CN">简体中文</a> <span class="sep">·</span> <a href="/verify/vi/" hreflang="vi" lang="vi">Tiếng Việt</a> <span class="sep">·</span> <a href="/verify/id/" hreflang="id" lang="id">Bahasa Indonesia</a> <span class="sep">·</span> <a href="/verify/ko/" hreflang="ko" lang="ko">한국어</a> <span class="sep">·</span> <span class="active" lang="it">Italiano</span> <span class="sep">·</span> <a href="/verify/el/" hreflang="el" lang="el">Ελληνικά</a> <span class="sep">·</span> <a href="/verify/hi/" hreflang="hi" lang="hi">हिन्दी</a> <span class="sep">·</span> <a href="/verify/pa/" hreflang="pa" lang="pa">ਪੰਜਾਬੀ</a></nav>
 
   <div class="eyebrow">Controllo delle firme</div>
   <h1>Controlla le firme di un <span class="accent">record ParkProof</span>.</h1>
@@ -427,28 +464,20 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
   </footer>
 </div>
 
-<!-- Auto-detect chip: nudges visitors whose browser language differs
-     from the current page's language to their language's /verify/
-     subdirectory. The locale switcher at top remains for explicit
-     switching; this chip is the one-tap discoverability layer. -->
-<a id="pp-verify-chip" class="pp-verify-chip" href="#" hreflang="auto">
-  <span id="pp-verify-chip-text">Continue in your language →</span>
-  <span class="close" role="button" aria-label="Dismiss">×</span>
-</a>
 <script>
   (function() {
-    // Map of supported locales to (chip text, URL). Chip text is in the
-    // TARGET language so a Korean speaker sees Korean prompt etc.
+    // Map of supported locales to (chip text, URL, lang). Chip text is in
+    // the TARGET language so a Korean speaker sees Korean prompt etc.
     var TARGETS = {
-      'en':    { url: '/verify/',         text: 'View in English →' },
-      'zh-cn': { url: '/verify/zh-CN/',   text: '查看简体中文版 →' },
-      'vi':    { url: '/verify/vi/',      text: 'Xem bằng tiếng Việt →' },
-      'id':    { url: '/verify/id/',      text: 'Lihat dalam Bahasa Indonesia →' },
-      'ko':    { url: '/verify/ko/',      text: '한국어로 보기 →' },
-      'it':    { url: '/verify/it/',      text: 'Visualizza in italiano →' },
-      'el':    { url: '/verify/el/',      text: 'Δες στα ελληνικά →' },
-      'hi':    { url: '/verify/hi/',      text: 'हिन्दी में देखें →' },
-      'pa':    { url: '/verify/pa/',      text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }
+      'en':    { url: '/verify/',         lang: 'en',    text: 'View in English →' },
+      'zh-cn': { url: '/verify/zh-CN/',   lang: 'zh-CN', text: '查看简体中文版 →' },
+      'vi':    { url: '/verify/vi/',      lang: 'vi',    text: 'Xem bằng tiếng Việt →' },
+      'id':    { url: '/verify/id/',      lang: 'id',    text: 'Lihat dalam Bahasa Indonesia →' },
+      'ko':    { url: '/verify/ko/',      lang: 'ko',    text: '한국어로 보기 →' },
+      'it':    { url: '/verify/it/',      lang: 'it',    text: 'Visualizza in italiano →' },
+      'el':    { url: '/verify/el/',      lang: 'el',    text: 'Δες στα ελληνικά →' },
+      'hi':    { url: '/verify/hi/',      lang: 'hi',    text: 'हिन्दी में देखें →' },
+      'pa':    { url: '/verify/pa/',      lang: 'pa',    text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }
     };
 
     var current = (document.documentElement.lang || 'en').toLowerCase();
@@ -468,22 +497,25 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
     }
 
     var chip = document.getElementById('pp-verify-chip');
-    var text = document.getElementById('pp-verify-chip-text');
-    if (!chip || !text) return;
+    var link = document.getElementById('pp-verify-chip-link');
+    var close = chip && chip.querySelector('button.close');
+    if (!chip || !link || !close) return;
 
     try { if (sessionStorage.getItem('pp-verify-chip-dismissed') === '1') return; } catch(e) {}
 
     var target = pickTarget();
     if (!target) return;
 
-    chip.href = TARGETS[target].url;
-    text.textContent = TARGETS[target].text;
-    chip.setAttribute('data-show', '1');
+    // The link speaks the target language; the close button, a sibling,
+    // keeps this page's.
+    link.href = TARGETS[target].url;
+    link.setAttribute('hreflang', TARGETS[target].lang);
+    link.setAttribute('lang', TARGETS[target].lang);
+    link.textContent = TARGETS[target].text;
+    chip.hidden = false;
 
-    chip.querySelector('.close').addEventListener('click', function(ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      chip.removeAttribute('data-show');
+    close.addEventListener('click', function() {
+      chip.hidden = true;
       try { sessionStorage.setItem('pp-verify-chip-dismissed', '1'); } catch(e) {}
     });
   })();

@@ -47,7 +47,13 @@ Run:   python scripts/_build_verify_pages.py           (writes the 9 pages)
 Check: python scripts/_build_verify_pages.py --check   (writes nothing; exits 1
        when a page on disk differs from what this script renders)
 Every run first checks the copy: each locale has exactly en's keys, the
-same HTML tags as en per key, and no em-dash or replacement character.
+same HTML tags as en per key, no em-dash or replacement character, and
+nothing that would end an attribute in the strings that go in one.
+
+Each page can show a language chip under its header: when the browser's
+language is one of the 9 and isn't the page's, it offers that language's
+page, with a close button labelled in the page's own language
+(chip_dismiss). src/lib/verify-pages.test.ts runs its script.
 
 Translations are conservative / formal in register, matching the
 existing privacy policy. Native-speaker review recommended before
@@ -102,6 +108,8 @@ TRANSLATIONS = {
         'h2_questions': 'Questions?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. We answer.',
         'footer_left': 'parkproof.com.au · signature check',
+        # The language chip's close button, in this page's language (the app's common.close).
+        'chip_dismiss': 'Close',
     },
     'zh-CN': {
         'back_link': '← 返回 ParkProof',
@@ -126,6 +134,7 @@ TRANSLATIONS = {
         'h2_questions': '有疑问?',
         'p_questions': '发邮件到 <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>。我们会回复。',
         'footer_left': 'parkproof.com.au · 签名核对',
+        'chip_dismiss': '关闭',
     },
     'vi': {
         'back_link': '← Quay lại ParkProof',
@@ -150,6 +159,7 @@ TRANSLATIONS = {
         'h2_questions': 'Câu hỏi?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Chúng tôi trả lời.',
         'footer_left': 'parkproof.com.au · kiểm tra chữ ký',
+        'chip_dismiss': 'Đóng',
     },
     'id': {
         'back_link': '← Kembali ke ParkProof',
@@ -174,6 +184,7 @@ TRANSLATIONS = {
         'h2_questions': 'Pertanyaan?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Kami menjawab.',
         'footer_left': 'parkproof.com.au · cek tanda tangan',
+        'chip_dismiss': 'Tutup',
     },
     'ko': {
         'back_link': '← ParkProof로 돌아가기',
@@ -198,6 +209,7 @@ TRANSLATIONS = {
         'h2_questions': '질문이 있나요?',
         'p_questions': '<a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>로 이메일을 보내세요. 답변드립니다.',
         'footer_left': 'parkproof.com.au · 서명 확인',
+        'chip_dismiss': '닫기',
     },
     'it': {
         'back_link': '← Torna a ParkProof',
@@ -222,6 +234,7 @@ TRANSLATIONS = {
         'h2_questions': 'Domande?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Rispondiamo.',
         'footer_left': 'parkproof.com.au · controllo delle firme',
+        'chip_dismiss': 'Chiudi',
     },
     'el': {
         'back_link': '← Πίσω στο ParkProof',
@@ -246,6 +259,7 @@ TRANSLATIONS = {
         'h2_questions': 'Ερωτήσεις;',
         'p_questions': 'Email στο <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Απαντάμε.',
         'footer_left': 'parkproof.com.au · έλεγχος υπογραφών',
+        'chip_dismiss': 'Κλείσιμο',
     },
     'hi': {
         'back_link': '← ParkProof पर वापस',
@@ -270,6 +284,7 @@ TRANSLATIONS = {
         'h2_questions': 'प्रश्न?',
         'p_questions': '<a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a> पर ईमेल करें। हम जवाब देते हैं।',
         'footer_left': 'parkproof.com.au · हस्ताक्षर जाँच',
+        'chip_dismiss': 'बंद करें',
     },
     'pa': {
         'back_link': "← ParkProof 'ਤੇ ਵਾਪਸ",
@@ -294,6 +309,7 @@ TRANSLATIONS = {
         'h2_questions': 'ਸਵਾਲ?',
         'p_questions': '<a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a> \'ਤੇ ਈਮੇਲ ਕਰੋ। ਅਸੀਂ ਜਵਾਬ ਦਿੰਦੇ ਹਾਂ।',
         'footer_left': 'parkproof.com.au · ਹਸਤਾਖਰ ਜਾਂਚ',
+        'chip_dismiss': 'ਬੰਦ ਕਰੋ',
     },
 }
 
@@ -728,18 +744,19 @@ def render_locale_switcher(current_locale, asset_prefix):
     """
     Inline list of native language names. Current locale is bold + dark;
     others are brand-blue links. Each link points at /verify/{locale}/
-    (or /verify/ for English).
+    (or /verify/ for English). Each name carries its own lang, so a screen
+    reader says it in that language, and the globe is hidden from it.
     """
     items = []
     for loc in LOCALES:
         native = NATIVE_NAMES[loc]
         url = '/verify/' if loc == 'en' else f'/verify/{loc}/'
         if loc == current_locale:
-            items.append(f'<span class="active">{native}</span>')
+            items.append(f'<span class="active" lang="{loc}">{native}</span>')
         else:
-            items.append(f'<a href="{url}" hreflang="{loc}">{native}</a>')
+            items.append(f'<a href="{url}" hreflang="{loc}" lang="{loc}">{native}</a>')
     inner = ' <span class="sep">·</span> '.join(items)
-    return f'<nav class="locale-switcher" aria-label="Language"><span class="marker">🌏</span> {inner}</nav>'
+    return f'<nav class="locale-switcher" aria-label="Language"><span class="marker" aria-hidden="true">🌏</span> {inner}</nav>'
 
 
 TEMPLATE = '''<!doctype html>
@@ -805,8 +822,10 @@ TEMPLATE = '''<!doctype html>
     letter-spacing: -0.01em;
   }}
   nav.top .sep {{ color: var(--ink-500); font-size: 14px; }}
+  /* Text on the sage page uses brand-700 (6.14:1) and ink-700 (8.24:1):
+     brand-500 is 3.62:1 there, and ink-500 3.98:1. */
   nav.top a.back {{
-    color: var(--brand-500);
+    color: var(--brand-700);
     text-decoration: none;
     font-size: 13px;
     font-weight: 600;
@@ -821,7 +840,7 @@ TEMPLATE = '''<!doctype html>
     flex-wrap: wrap;
     gap: 4px 8px;
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     align-items: center;
   }}
   nav.locale-switcher .marker {{ color: var(--brand-500); margin-right: 6px; }}
@@ -842,7 +861,7 @@ TEMPLATE = '''<!doctype html>
     letter-spacing: 0.12em;
     font-size: 12px;
     font-weight: 600;
-    color: var(--brand-500);
+    color: var(--brand-700);
     margin-bottom: 14px;
   }}
   h1 {{
@@ -881,7 +900,7 @@ TEMPLATE = '''<!doctype html>
     margin-bottom: 10px;
   }}
   p {{ margin-bottom: 14px; color: var(--ink-700); }}
-  p.small {{ font-size: 14px; color: var(--ink-500); }}
+  p.small {{ font-size: 14px; color: var(--ink-700); }}
 
   ol, ul {{ padding-left: 22px; margin-bottom: 18px; }}
   li {{ margin-bottom: 10px; color: var(--ink-700); }}
@@ -914,7 +933,9 @@ TEMPLATE = '''<!doctype html>
     padding: 0;
     font-size: inherit;
   }}
-  pre .comment {{ color: #5C6680; }}
+  /* The comments carry the numbered steps and what to expect: 5.30:1 on the
+     block (#5C6680 was 2.78:1). */
+  pre .comment {{ color: #8B95AD; }}
 
   .callout {{
     background: white;
@@ -970,7 +991,7 @@ TEMPLATE = '''<!doctype html>
     padding-top: 24px;
     border-top: 1px solid var(--paper-300);
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -979,41 +1000,66 @@ TEMPLATE = '''<!doctype html>
   footer a {{ color: var(--brand-700); text-decoration: none; }}
   footer a:hover {{ text-decoration: underline; }}
 
-  /* Auto-detect chip. Mirrors the landing's pp-locale-chip pattern.
-     Shown only when the visitor's browser language is supported AND
-     different from the current page's language. Dismissable per
-     session via sessionStorage. */
+  /* Language chip. Shown only when the visitor's browser language is one of
+     the 9 and isn't this page's (the script at the end), and closed for the
+     rest of the visit once closed (sessionStorage). It sits in the page under
+     the header, so it covers nothing: fixed at the top right, it hid the back
+     link on a phone. Its link and its close button are side by side, each at
+     least 44px tall, and the close button is a real button, so a keyboard
+     reaches it. White on brand-500 is 5.22:1. */
   .pp-verify-chip {{
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 100;
-    display: none;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
+    padding-left: 16px;
     background: var(--brand-500);
     color: #fff;
     border-radius: 999px;
     font-family: var(--font-sans);
     font-size: 13px;
     font-weight: 600;
+  }}
+  .pp-verify-chip[hidden] {{ display: none; }}
+  .pp-verify-chip a {{
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 0;
+    padding: 6px 0;
+    color: inherit;
     text-decoration: none;
-    box-shadow: 0 4px 16px rgba(39, 91, 255, 0.32);
-    max-width: calc(100vw - 32px);
   }}
-  .pp-verify-chip:hover {{ transform: translateY(-1px); box-shadow: 0 6px 20px rgba(39, 91, 255, 0.4); }}
-  .pp-verify-chip[data-show="1"] {{ display: inline-flex; }}
+  .pp-verify-chip a:hover {{ text-decoration: underline; }}
   .pp-verify-chip .close {{
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 18px; height: 18px; border-radius: 50%;
-    background: rgba(255, 255, 255, 0.18); color: #fff;
-    font-size: 14px; line-height: 1; margin-left: 4px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-left: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }}
-  .pp-verify-chip .close:hover {{ background: rgba(255, 255, 255, 0.28); }}
-  @media (max-width: 480px) {{
-    .pp-verify-chip {{ top: 12px; right: 12px; font-size: 12px; padding: 8px 12px; }}
+  .pp-verify-chip .close-mark {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 16px;
+    line-height: 1;
   }}
+  .pp-verify-chip .close:hover .close-mark {{ background: rgba(255, 255, 255, 0.28); }}
 </style>
 </head>
 <body>
@@ -1025,6 +1071,14 @@ TEMPLATE = '''<!doctype html>
     <span class="sep">·</span>
     <a href="/" class="back">{back_link}</a>
   </nav>
+
+  <!-- Language chip: points a visitor whose browser language differs from
+       this page's to their language's page. The script at the end fills in
+       the link and shows it. The list below stays for choosing any language. -->
+  <div id="pp-verify-chip" class="pp-verify-chip" hidden>
+    <a id="pp-verify-chip-link" href="#"></a>
+    <button type="button" class="close" aria-label="{chip_dismiss}"><span class="close-mark" aria-hidden="true">×</span></button>
+  </div>
 
   {locale_switcher}
 
@@ -1171,28 +1225,20 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
   </footer>
 </div>
 
-<!-- Auto-detect chip: nudges visitors whose browser language differs
-     from the current page's language to their language's /verify/
-     subdirectory. The locale switcher at top remains for explicit
-     switching; this chip is the one-tap discoverability layer. -->
-<a id="pp-verify-chip" class="pp-verify-chip" href="#" hreflang="auto">
-  <span id="pp-verify-chip-text">Continue in your language →</span>
-  <span class="close" role="button" aria-label="Dismiss">×</span>
-</a>
 <script>
   (function() {{
-    // Map of supported locales to (chip text, URL). Chip text is in the
-    // TARGET language so a Korean speaker sees Korean prompt etc.
+    // Map of supported locales to (chip text, URL, lang). Chip text is in
+    // the TARGET language so a Korean speaker sees Korean prompt etc.
     var TARGETS = {{
-      'en':    {{ url: '/verify/',         text: 'View in English →' }},
-      'zh-cn': {{ url: '/verify/zh-CN/',   text: '查看简体中文版 →' }},
-      'vi':    {{ url: '/verify/vi/',      text: 'Xem bằng tiếng Việt →' }},
-      'id':    {{ url: '/verify/id/',      text: 'Lihat dalam Bahasa Indonesia →' }},
-      'ko':    {{ url: '/verify/ko/',      text: '한국어로 보기 →' }},
-      'it':    {{ url: '/verify/it/',      text: 'Visualizza in italiano →' }},
-      'el':    {{ url: '/verify/el/',      text: 'Δες στα ελληνικά →' }},
-      'hi':    {{ url: '/verify/hi/',      text: 'हिन्दी में देखें →' }},
-      'pa':    {{ url: '/verify/pa/',      text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }}
+      'en':    {{ url: '/verify/',         lang: 'en',    text: 'View in English →' }},
+      'zh-cn': {{ url: '/verify/zh-CN/',   lang: 'zh-CN', text: '查看简体中文版 →' }},
+      'vi':    {{ url: '/verify/vi/',      lang: 'vi',    text: 'Xem bằng tiếng Việt →' }},
+      'id':    {{ url: '/verify/id/',      lang: 'id',    text: 'Lihat dalam Bahasa Indonesia →' }},
+      'ko':    {{ url: '/verify/ko/',      lang: 'ko',    text: '한국어로 보기 →' }},
+      'it':    {{ url: '/verify/it/',      lang: 'it',    text: 'Visualizza in italiano →' }},
+      'el':    {{ url: '/verify/el/',      lang: 'el',    text: 'Δες στα ελληνικά →' }},
+      'hi':    {{ url: '/verify/hi/',      lang: 'hi',    text: 'हिन्दी में देखें →' }},
+      'pa':    {{ url: '/verify/pa/',      lang: 'pa',    text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }}
     }};
 
     var current = (document.documentElement.lang || 'en').toLowerCase();
@@ -1212,22 +1258,25 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
     }}
 
     var chip = document.getElementById('pp-verify-chip');
-    var text = document.getElementById('pp-verify-chip-text');
-    if (!chip || !text) return;
+    var link = document.getElementById('pp-verify-chip-link');
+    var close = chip && chip.querySelector('button.close');
+    if (!chip || !link || !close) return;
 
     try {{ if (sessionStorage.getItem('pp-verify-chip-dismissed') === '1') return; }} catch(e) {{}}
 
     var target = pickTarget();
     if (!target) return;
 
-    chip.href = TARGETS[target].url;
-    text.textContent = TARGETS[target].text;
-    chip.setAttribute('data-show', '1');
+    // The link speaks the target language; the close button, a sibling,
+    // keeps this page's.
+    link.href = TARGETS[target].url;
+    link.setAttribute('hreflang', TARGETS[target].lang);
+    link.setAttribute('lang', TARGETS[target].lang);
+    link.textContent = TARGETS[target].text;
+    chip.hidden = false;
 
-    chip.querySelector('.close').addEventListener('click', function(ev) {{
-      ev.preventDefault();
-      ev.stopPropagation();
-      chip.removeAttribute('data-show');
+    close.addEventListener('click', function() {{
+      chip.hidden = true;
       try {{ sessionStorage.setItem('pp-verify-chip-dismissed', '1'); }} catch(e) {{}}
     }});
   }})();
@@ -1240,6 +1289,8 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
 EM_DASH = '\u2014'
 REPLACEMENT_CHAR = '\ufffd'
+# Strings TEMPLATE puts inside an attribute's double quotes, unescaped.
+ATTRIBUTE_KEYS = ('meta_desc', 'chip_dismiss')
 
 
 def strings_for(locale):
@@ -1273,6 +1324,8 @@ def check_strings():
                 problems.append(f'{locale}: replacement character in {k}')
             if k in en and tags_of(v) != tags_of(en[k]):
                 problems.append(f'{locale}: HTML tags differ from en in {k}')
+            if k in ATTRIBUTE_KEYS and any(c in v for c in '"<>&'):
+                problems.append(f'{locale}: {k} goes in an attribute and can\'t have " < > or &')
     if problems:
         raise SystemExit('ABORT (nothing written):\n  ' + '\n  '.join(problems))
 

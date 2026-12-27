@@ -174,13 +174,21 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   gap: 12px;
   text-decoration: none;
   color: var(--ink-900);
-  flex: none;
+  /* It gives way first, so the call to action stays whole on a narrow phone. */
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .nav-brand-text {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 24px;
   letter-spacing: -0.018em;
+}
+/* Below 360px (a 320px phone, or 400% zoom) the wordmark and "Check a sign"
+   don't fit side by side, and the page scrolled sideways. The mark stays, and
+   the link keeps its name from aria-label="ParkProof home". */
+@media (max-width: 359px) {
+  .nav-brand-text { display: none; }
 }
 .nav-links {
   display: none;
@@ -599,7 +607,8 @@ section:last-of-type { padding-bottom: var(--section-gap); }
 .problem-photo .annot-c { top: 56%; left: 6%; }
 .problem-photo .annot-d { bottom: 8%; right: 6%; }
 
-.problem-eyebrow { color: var(--red-600); }
+/* Mint, as every other section's eyebrow: red means stop in the app. */
+.problem-eyebrow { color: var(--mint); }
 .problem h2 {
   margin: 16px 0 0;
   font-size: clamp(40px, 6vw, 88px);
@@ -631,8 +640,9 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   flex: none;
   width: 28px; height: 28px;
   border-radius: 50%;
-  background: var(--red-500);
-  color: #fff;
+  /* Vault on mint, 8.05:1. */
+  background: var(--mint);
+  color: var(--vault);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -754,7 +764,7 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   display: flex;
   flex-direction: column;
 }
-.compare-side.them { opacity: 0.85; }
+/* No opacity on either side: it faded the competitor's captions below 4.5:1. */
 .compare-side.us {
   background: rgba(255,255,255,0.07);
   border: 1px solid var(--glass-border);
@@ -780,7 +790,8 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   white-space: nowrap;
   flex: none;
 }
-.compare-side.them .compare-tag { background: rgba(239,68,68,0.16); color: var(--red-600); }
+/* A neutral glass tag: red means stop in the app, not "the other tools". */
+.compare-side.them .compare-tag { background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--ink-700); }
 .compare-side.us .compare-tag { background: var(--sage-light); border: 1px solid var(--glass-border); color: var(--mint); }
 .compare-side ul {
   list-style: none;
@@ -805,8 +816,10 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   border-radius: 14px;
   font-weight: 700;
 }
+/* The other tools' wrong answer, in a red deep enough for white text
+   (6.47:1; --red-500 gave 3.76:1). */
 .compare-side.them .verdict-mini {
-  background: var(--red-500);
+  background: #B91C1C;
   color: #fff;
 }
 .compare-side.us .verdict-mini {
@@ -822,7 +835,6 @@ section:last-of-type { padding-bottom: var(--section-gap); }
 }
 .compare-side .verdict-mini .vm-sub {
   font-size: 13px;
-  opacity: 0.9;
   margin-top: 2px;
   font-weight: 500;
 }
@@ -867,6 +879,17 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   line-height: 1.55;
   color: var(--ink-700);
   max-width: 540px;
+}
+/* The link to the signature check, on the dark section: mint and underlined,
+   at body size. 9.88:1 on --vault-deep, 6.51:1 where both of the section's
+   glows overlap. It was an inline --brand-700 written for a light section,
+   1.23:1 here, and close to invisible. */
+.evidence-link {
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+  font-size: 1rem;
 }
 .evidence-features {
   list-style: none;
@@ -1062,7 +1085,8 @@ section:last-of-type { padding-bottom: var(--section-gap); }
 .cta-final .meta {
   margin-top: 24px;
   font-size: 13px;
-  color: rgba(243,246,244,0.65);
+  /* 5.84:1 on --brand-500, as the lede above it (0.65 gave 4.12:1). */
+  color: rgba(243,246,244,0.85);
   font-family: var(--font-mono);
   position: relative;
 }
