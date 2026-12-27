@@ -437,9 +437,14 @@ export default function ParkingResult({
   // The driver's answer to the permit's question goes in too: after No,
   // the card no longer says "With your permit: You can park here".
   const answerState = useMemo(() => answerStateFor(result, permits, permitCheck), [result, permits, permitCheck])
-  // "Your permit may allow more time", never under a card that says not to
-  // park without a permit (answer-state.ts, permitConditionWithoutHolder).
-  const mayAllowMore = showsMayAllowMore(result, permits) && !permitConditionWithoutHolder(answerState)
+  // The card says "Don't park here without a permit." (answer-state.ts,
+  // permitConditionWithoutHolder): no saved permit it checked, or No to the
+  // permit's question. Then nothing below may read as leave to park with the
+  // driver's permit: no "Your permit may allow more time", and no "With your
+  // permit" card quoting the sign's exception, unless that card holds the
+  // permit's own question (its permit has no gate in the card to ask it).
+  const redLine = permitConditionWithoutHolder(answerState)
+  const mayAllowMore = showsMayAllowMore(result, permits) && !redLine
   const headline = answerHeadlineFor(answerState, result)
   const headlineId = useId()
   const linesId = useId()
@@ -899,9 +904,14 @@ export default function ParkingResult({
           type, so a printed exception is never hidden because the park uses
           another permit. Only the sign's own words; ParkProof works nothing
           out. With no gate showing, its question is asked here; a gate in
-          the answer card asks it there instead. */}
+          the answer card asks it there instead. Under the card's red line
+          only a card that asks stays: after No, or for a permit the card
+          couldn't check (a resident permit saved with no area), "With your
+          permit" over the sign's exception read as leave to park (the
+          delta review's UI-S1). */}
       {exceptions.map(({ type, exception }) => {
         const asks = permitAnswer !== null && permitAnswer.gate === null && permitAnswer.permit.type === type
+        if (redLine && !asks) return null
         return (
           <section key={type} className="gf-card mt-4 bg-white p-5" aria-labelledby={`${permitCardId}-${type}`}>
             <p className="text-xs font-semibold uppercase tracking-widest text-brand-700">{t('result.permit.kicker')}</p>

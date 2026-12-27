@@ -464,6 +464,47 @@ describe('who the card tells "With your permit: You can park here"', () => {
     expect(mayAllowMore()).toBeNull()
   })
 
+  // The delta review's UI-S1: under the red line, "WITH YOUR PERMIT · Resident parking permit · The sign prints
+  // an exception for this permit: PERMIT ZONE AREA 25 AT ALL TIMES" stayed, after No and for a permit saved with
+  // no area. Only a card that asks the permit's own question stays under that line.
+  it('"With your permit" and the sign\'s exception never follow the red line, unless that card asks the question', () => {
+    const zoneExcepted = (over: Partial<ParkingRules> = {}) =>
+      answer({
+        is_permit_zone: true,
+        permit_area: '25',
+        permit_exception: [{ applies: true, permit_type: 'resident', text: 'PERMIT ZONE AREA 25 AT ALL TIMES' }],
+        ...over,
+      })
+    const residentCard = () => screen.queryByRole('region', { name: t('prefs.permitType.resident') })
+    show(zoneExcepted(), [RESIDENT_25])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    const question = within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })
+    expect(residentCard()).not.toBeNull()
+    fireEvent.click(within(question).getByRole('radio', { name: 'No' }))
+    expectRedLine(c)
+    expect(residentCard()).toBeNull()
+    expect(screen.queryByText(t('result.permit.signPrints'))).toBeNull()
+    fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    expect(residentCard()).not.toBeNull()
+    cleanup()
+
+    // A resident permit saved with no area: the card couldn't check it, so the red line, and no card under it.
+    show(zoneExcepted(), [RESIDENT_NO_AREA])
+    expectRedLine(card(t('result.answer.permitAreaOnly', { area: '25' })))
+    expect(residentCard()).toBeNull()
+    cleanup()
+
+    // A permit zone that excepts accessible permits: no gate asks about the accessible permit, so its card asks,
+    // under the red line too, and stays after No with the answer to No.
+    show(zoneExcepted({ permit_exception: [{ applies: true, permit_type: 'accessible', text: 'DISABLED PERMIT HOLDERS EXCEPTED' }] }), [ACCESSIBLE])
+    expectRedLine(card(t('result.answer.permitAreaOnly', { area: '25' })))
+    const accessibleCard = screen.getByRole('region', { name: t('prefs.permitType.accessible') })
+    const asks = within(accessibleCard).getByRole('group', { name: t('result.permit.accessibleQuestion') })
+    fireEvent.click(within(asks).getByRole('radio', { name: 'No' }))
+    expect(screen.getByRole('region', { name: t('prefs.permitType.accessible') })).toBe(accessibleCard)
+    expect(within(asks).getByRole('alert').textContent).toBe(t('result.permit.noStandardApplies'))
+  })
+
   it('a holder keeps it, until they answer No', () => {
     show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_25])
     expect(mayAllowMore()).not.toBeNull()
