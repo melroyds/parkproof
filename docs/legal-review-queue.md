@@ -612,6 +612,17 @@ Rewritten or added by `scripts/_i18n_inject_fixlist_final.mjs` (run it with `--l
 - **Feedback kept up to two years**: the feedback bucket's lifecycle rule expires objects after 730 days (`scripts/setup-feedback-bucket.sh`).
 - **The policy's "Last updated" date** is the day the text last changed (`src/lib/privacy-version.ts`); `src/lib/privacy-version.test.tsx` fails when a privacy string changes and the date doesn't.
 
+### The app's language with each scan (design audit F4, December 2026)
+
+Added by `scripts/_i18n_inject_audit_language.mjs` (`legal` in its `--list`), a new key rather than a change to `privacy.anonymousAnthropic`, which the T4 script, the copy pass and the T10 review write. The other 8 locales carry the same meaning and need checking by a reviewer who reads that language.
+
+| Key | Where it shows | English | Status |
+|---|---|---|---|
+| `privacy.anonymousScanLanguage` | Privacy policy, the "without an account" list: on its own line in the item about Anthropic, right after `privacy.anonymousAnthropic` (T4, below) | Each scan and re-check also sends the language ParkProof is set to, so questions and notes about the sign can come back in that language. | Not reviewed |
+
+- **What is sent** (`src/lib/claude.ts`, `lambda/sign-reading.js`): every fresh reading and every re-check sends `app_language`, the language the app shows, as one of its 9 codes. The server reads it against its own list (`APP_LANGUAGES`) and reads anything else as English. The prompt gets the language's name from that list, never the text the phone sent. The request isn't logged. The answer, with its side question, options, notes and heads-up in that language, stays on the server briefly as `privacy.anonymousAnthropic` says. The words that describe the sign stay English.
+- **What a record keeps**: the side the driver picked and the notes are kept, signed and printed in the language they came in (link 0's `chosen_label`, the arrival context's `sign_issues`). The appeal drafter writes the letter in English from them.
+
 ### Deleting an account (delete hardening, November 2026)
 
 Added or rewritten by `scripts/_i18n_inject_delete_hardening.mjs` (run it with `--list`; `legal` marks these keys). The English is quoted from `src/locales/en.json` on `fix/before-test-week`. The other 8 locales carry the same meaning and need checking by a reviewer who reads that language. The review of this change rewrote both: the first said "and nothing else" while the logs keep the same ID for 90 days, and `privacy.rightsDelete` said "every DynamoDB row" goes while the delete itself writes one (the marker). Italian now says "ancora connesso" (still signed in), not "hai ancora effettuato l'accesso", which reads as "signed in again". A second review changed `privacy.rightsDeleteOtherDevices` again: a record's random ID is logged only when a record from a refused device can't be removed (it said any failed removal), "your records on another device" covers the copies that device pulled from the account (it said records "saved" there), "the deletion time for a few days" can't be read as "deleted it for a few days" (en, vi, id), and the Greek now names the record whose ID is logged, where "its" (του) could also mean the log.

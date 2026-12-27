@@ -39,8 +39,13 @@ export default function PrivacyPolicy({ onBack }: Props) {
             {/* What the AI is sent (T4 item 8): with each scan, the photo,
                 its location and the saved permit types; and fine notice
                 photos (the appeal draft now, the notice lookup in T8). */}
+            {/* With each scan and re-check, the app's language goes too
+                (design audit F4), so the reading's questions and notes can
+                come back in it. On its own line in the same item, so no
+                language needs a space it doesn't use between sentences. */}
             <li>
               <Trans i18nKey="privacy.anonymousAnthropic" components={{ strong: <strong /> }} />
+              <span className="block mt-1">{t('privacy.anonymousScanLanguage')}</span>
             </li>
             <li>
               <Trans i18nKey="privacy.anonymousFineNotice" components={{ strong: <strong /> }} />
