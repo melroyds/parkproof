@@ -19,6 +19,29 @@ import BackButton from './ui/BackButton'
 import { RecordThumbnail } from './RecordPhoto'
 import { DEV_KEY_ALIAS } from '../lib/evidence-chain'
 
+/** Stands in for {{when}} while a notice sentence is split around its date: no translation contains it. */
+const WHEN_MARK = '\uE000'
+
+/**
+ * A storage notice sentence with its date marked as English. Dates are
+ * written in en-AU in every app language until the audit's F25 brings
+ * dates in the reader's language, so inside a Greek or Hindi sentence a
+ * screen reader would read "Sun 27 Dec 2026" in the page's own voice
+ * (audit A11Y-06; the UI review of the fixes). `sentence` is the
+ * translation with WHEN_MARK where the date goes.
+ */
+function WithEnglishDate({ sentence, when }: { sentence: string; when: string }) {
+  const [before, after, ...rest] = sentence.split(WHEN_MARK)
+  if (after === undefined || rest.length > 0) return <>{sentence.split(WHEN_MARK).join(when)}</>
+  return (
+    <>
+      {before}
+      <span lang="en">{when}</span>
+      {after}
+    </>
+  )
+}
+
 /** Thumbnail priority for a row: the sign photo, then the surroundings photo, then the car photo. */
 const THUMB_ROLES = ['sign', 'ambient', 'car'] as const
 
@@ -103,7 +126,8 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
   const now = useNow()
   // What quota recovery deleted on this device to make space, kept until the
   // driver closes it here (audit A11Y-09, lib/storage-notice.ts): the toast
-  // that said so may never have been seen. The time is the phone's own.
+  // that said so may never have been seen. The time is the phone's own, in
+  // en-AU like every date in the app, so it is marked as English.
   const storageNotice = useStorageNotice()
   const storageWhen = storageNotice ? formatInZone(storageNotice.at, deviceTimeZone(), { withYear: true }) : ''
   // Close takes the notice and itself off the page: focus goes to the title.
@@ -127,12 +151,18 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
           <div className="flex flex-col gap-2 min-w-0">
             {storageNotice.evicted > 0 && (
               <p className="text-sm text-amber-900 leading-snug">
-                {t('history.storageEvicted', { count: storageNotice.evicted, when: storageWhen })}
+                <WithEnglishDate
+                  sentence={t('history.storageEvicted', { count: storageNotice.evicted, when: WHEN_MARK })}
+                  when={storageWhen}
+                />
               </p>
             )}
             {storageNotice.trimmedPhotosFrom > 0 && (
               <p className="text-sm text-amber-900 leading-snug">
-                {t('history.storagePhotos', { count: storageNotice.trimmedPhotosFrom, when: storageWhen })}
+                <WithEnglishDate
+                  sentence={t('history.storagePhotos', { count: storageNotice.trimmedPhotosFrom, when: WHEN_MARK })}
+                  when={storageWhen}
+                />
               </p>
             )}
           </div>

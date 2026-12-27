@@ -21,6 +21,10 @@ const noop = () => {}
 const evictedLine = (count: number) => i18n.t('history.storageEvicted', { count, when: when() })
 const photosLine = (count: number) => i18n.t('history.storagePhotos', { count, when: when() })
 const closeButton = () => screen.queryByRole('button', { name: i18n.t('common.close') })
+/** The notice's line that reads `text` (its date is in a span of its own, marked English). */
+const lineMatch = (text: string) => (_: string, el: Element | null) => el?.tagName === 'P' && el.textContent === text
+const line = (text: string) => screen.getByText(lineMatch(text))
+const noLine = (text: string) => screen.queryByText(lineMatch(text))
 
 function showHistory() {
   return render(<SessionHistory onBack={noop} onOpen={noop} />)
@@ -44,8 +48,8 @@ describe('The storage notice on History', () => {
   it('says what was deleted and when, one line per kind, under the intro', () => {
     recordStorageLoss({ evicted: 3, trimmedPhotosFrom: 1 }, AT)
     showHistory()
-    const evicted = screen.getByText(evictedLine(3))
-    const photos = screen.getByText(photosLine(1))
+    const evicted = line(evictedLine(3))
+    const photos = line(photosLine(1))
     expect(evicted.textContent).toBe(
       `On ${when()}, your device storage was full, so 3 older parking records were deleted to make space.`,
     )
@@ -61,8 +65,8 @@ describe('The storage notice on History', () => {
   it('shows only the kind of loss that happened', () => {
     recordStorageLoss({ evicted: 0, trimmedPhotosFrom: 2 }, AT)
     showHistory()
-    expect(screen.getByText(photosLine(2))).toBeTruthy()
-    expect(screen.queryByText(evictedLine(0))).toBeNull()
+    expect(line(photosLine(2))).toBeTruthy()
+    expect(noLine(evictedLine(0))).toBeNull()
     expect(document.body.textContent).not.toContain('were deleted to make space')
   })
 
@@ -73,7 +77,7 @@ describe('The storage notice on History', () => {
     close.focus()
     const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     fireEvent.click(close)
-    expect(screen.queryByText(evictedLine(1))).toBeNull()
+    expect(noLine(evictedLine(1))).toBeNull()
     expect(loadStorageNotice()).toBeNull()
     expect(localStorage.getItem(STORAGE_NOTICE_KEY)).toBeNull()
     const title = screen.getByRole('heading', { name: i18n.t('history.header') })
@@ -85,20 +89,20 @@ describe('The storage notice on History', () => {
     recordStorageLoss({ evicted: 2, trimmedPhotosFrom: 0 }, AT)
     showHistory().unmount()
     const again = showHistory()
-    expect(screen.getByText(evictedLine(2))).toBeTruthy()
+    expect(line(evictedLine(2))).toBeTruthy()
     fireEvent.click(closeButton()!)
     again.unmount()
     showHistory()
-    expect(screen.queryByText(evictedLine(2))).toBeNull()
+    expect(noLine(evictedLine(2))).toBeNull()
     expect(closeButton()).toBeNull()
   })
 
   it('a loss while History is open shows at once, and adds up with the one before', () => {
     recordStorageLoss({ evicted: 1, trimmedPhotosFrom: 0 }, AT)
     showHistory()
-    expect(screen.getByText(evictedLine(1))).toBeTruthy()
+    expect(line(evictedLine(1))).toBeTruthy()
     act(() => void recordStorageLoss({ evicted: 2, trimmedPhotosFrom: 0 }, AT))
-    expect(screen.getByText(evictedLine(3))).toBeTruthy()
+    expect(line(evictedLine(3))).toBeTruthy()
   })
 
   it('with nothing lost, there is no notice', () => {
@@ -113,9 +117,26 @@ describe('The storage notice on History', () => {
     })
     recordStorageLoss({ evicted: 2, trimmedPhotosFrom: 0 }, AT)
     showHistory()
-    const line = screen.getByText(evictedLine(2))
-    expect(line.textContent).toContain('διαγράφηκαν')
-    expect(line.textContent).toContain(when())
+    const greek = line(evictedLine(2))
+    expect(greek.textContent).toContain('διαγράφηκαν')
+    expect(greek.textContent).toContain(when())
     expect(closeButton()!.textContent).toBe('Κλείσιμο')
+  })
+
+  // The UI review of the audit fixes: the date, written in en-AU in every language, sat unmarked inside
+  // the Greek sentence, so a screen reader read it in a Greek voice (audit A11Y-06).
+  it('in Greek, the date inside the sentence is marked as English, and nothing else is', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('el')
+    })
+    recordStorageLoss({ evicted: 2, trimmedPhotosFrom: 1 }, AT)
+    showHistory()
+    for (const text of [evictedLine(2), photosLine(1)]) {
+      const sentence = line(text)
+      const english = [...sentence.querySelectorAll('[lang]')]
+      expect(english.map((e) => [e.getAttribute('lang'), e.textContent])).toEqual([['en', when()]])
+      // The sentence itself is the page's Greek.
+      expect(sentence.closest('[lang]')?.getAttribute('lang')).toBe('el')
+    }
   })
 })
