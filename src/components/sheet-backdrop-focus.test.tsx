@@ -327,6 +327,40 @@ describe('A tap outside a sheet that holds photos or typed text keeps them: only
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  // Found in the code review: the weekly reminder sheet closed on one tap outside after a name was typed.
+  it('the weekly reminder sheet: a change to any field stays, and Cancel throws it away', async () => {
+    render(<RecurringOffer session={RECORD} />)
+    const open = () => fireEvent.click(screen.getByRole('button', { name: en.recurring.offer.cta }))
+    open()
+    let sheet = await screen.findByRole('dialog', { name: en.recurring.sheet.title })
+    // Unchanged, a tap outside still closes it.
+    clickOn(sheet)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    open()
+    sheet = await screen.findByRole('dialog', { name: en.recurring.sheet.title })
+    const name = within(sheet).getByLabelText(en.recurring.field.label) as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'Street sweeping outside the gym' } })
+    expect(clickOn(sheet)).toBe(false)
+    expect(screen.getByRole('dialog')).toBe(sheet)
+    expect(name.value).toBe('Street sweeping outside the gym')
+    // A day, not typed text, counts too.
+    fireEvent.change(name, { target: { value: '' } })
+    clickOn(sheet)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    open()
+    sheet = await screen.findByRole('dialog', { name: en.recurring.sheet.title })
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: en.recurring.days.WE }))
+    clickOn(sheet)
+    expect(screen.getByRole('dialog')).toBe(sheet)
+    // Cancel closes it, and the change is gone.
+    fireEvent.click(within(sheet).getByRole('button', { name: en.common.cancel }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    open()
+    sheet = await screen.findByRole('dialog', { name: en.recurring.sheet.title })
+    expect((within(sheet).getByRole('checkbox', { name: en.recurring.days.WE }) as HTMLInputElement).checked).toBe(false)
+  })
+
   it('the feedback form: a message typed stays, and so does an email alone; Cancel closes it', () => {
     const onClose = vi.fn()
     render(<FeedbackModal open onClose={onClose} />)

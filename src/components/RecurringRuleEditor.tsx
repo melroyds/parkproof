@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RecurringFrequency, RecurringRule, Weekday } from '../types'
 import {
@@ -32,6 +32,21 @@ interface Props {
   onCancel: () => void
   /** Edit mode only: delete the rule (the editor asks first). */
   onDelete?: (rule: RecurringRule) => void
+  /**
+   * Told whether closing now would lose something: the driver has changed
+   * a field from `initial`, or a save is under way. The "Remind me every
+   * week" sheet ignores a tap outside while it would (audit A11Y-08).
+   */
+  onDirtyChange?: (dirty: boolean) => void
+}
+
+/** The draft differs from where it started, field by field. */
+function changedFrom(draft: RecurringRule, initial: RecurringRule): boolean {
+  const keys = new Set([...Object.keys(draft), ...Object.keys(initial)]) as Set<keyof RecurringRule>
+  for (const key of keys) {
+    if (JSON.stringify(draft[key] ?? null) !== JSON.stringify(initial[key] ?? null)) return true
+  }
+  return false
 }
 
 type Problem = 'days' | 'times' | 'nth' | 'anchor'
@@ -65,7 +80,7 @@ const chipTone = (on: boolean) =>
  * the calendar sequence on an edit) and asks for notification permission
  * first when notifications are on.
  */
-export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, onCancel, onDelete }: Props) {
+export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, onCancel, onDelete, onDirtyChange }: Props) {
   const { t } = useTranslation()
   const uid = useId()
   const [draft, setDraft] = useState<RecurringRule>(initial)
@@ -74,6 +89,10 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const saving = useRef(false)
+  const dirty = busy || changedFrom(draft, initial)
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const set = (patch: Partial<RecurringRule>) => {
     setDraft((d) => ({ ...d, ...patch }))

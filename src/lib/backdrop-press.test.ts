@@ -57,7 +57,8 @@ describe('dialogs and a tap outside', () => {
   })
 
   it('the sheets that hold photos or typed text pass a blocked check', () => {
-    for (const name of ['AddEvidenceSheet', 'DepartureSheet', 'HandoverSheet', 'FeedbackModal']) {
+    // RecurringOffer: the weekly reminder sheet holds the rule editor, whose name and address are typed.
+    for (const name of ['AddEvidenceSheet', 'DepartureSheet', 'HandoverSheet', 'FeedbackModal', 'RecurringOffer']) {
       const src = Object.entries(SOURCES).find(([file]) => file.endsWith(`/components/${name}.tsx`))![1]
       expect(src, name).toMatch(/useBackdropClose\([^)]*\{\s*blocked:/)
     }

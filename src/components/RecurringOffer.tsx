@@ -180,7 +180,10 @@ interface SheetProps {
  * The "Remind me every week" sheet: the sign photo, "Check these days and
  * times against the sign", and the editor prefilled from the sign reading.
  * Modal like the feedback and departure sheets: focus starts on the title
- * and stays inside, Escape and a tap outside close it without saving.
+ * and stays inside, Escape and Cancel close it without saving, and so does
+ * a tap outside until the driver changes a field: from then on a tap
+ * outside leaves it open, so a stray touch never throws away a name or an
+ * address typed in (audit A11Y-08).
  *
  * Rendered into document.body: the card it opens from is a .gf-card, whose
  * `filter` makes the card the containing block of a `position: fixed` child
@@ -191,7 +194,9 @@ function RecurringSheet({ session, restriction, initial, onClose, onSaved, retur
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: onClose, returnFocus })
-  const backdrop = useBackdropClose(onClose)
+  // The editor says when closing would lose a change or interrupt a save.
+  const [dirty, setDirty] = useState(false)
+  const backdrop = useBackdropClose(onClose, { blocked: () => dirty })
 
   return createPortal(
     <div
@@ -249,6 +254,7 @@ function RecurringSheet({ session, restriction, initial, onClose, onSaved, retur
           }
           onSaved={(rule) => onSaved(rule)}
           onCancel={onClose}
+          onDirtyChange={setDirty}
         />
         <div className="mt-5 space-y-2">
           <p className="text-xs text-ink-600 leading-relaxed">{t('recurring.councilNote')}</p>
