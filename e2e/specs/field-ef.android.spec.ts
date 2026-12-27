@@ -516,14 +516,18 @@ test('[F12][F13][F14][F15][F17][F18] a weekly restriction: the hint, Record W, i
   expect(weekly.length, 'the AI read a weekly restriction').toBeGreaterThan(0)
 
   // F12: the hint. With "You can park here" and an "Until ..." time, the permit's "may allow more time" line,
-  // but not on a sign with a clearway, a no stopping time, street sweeping or a tow-away area, as this one is:
-  // the time is the clearway's start, and no permit gives more time there (UI review, Dec 2026).
+  // but not on a sign with a restriction no permit lets a car stay into, as this one is: the time is the
+  // clearway's start, and no permit gives more time there (the UI review and the delta review, Dec 2026). The
+  // same kinds and words as showsMayAllowMore in src/lib/permit-answer.ts.
   await expect(page.getByText(exactly('result.weeklyRestrictionHint'))).toBeVisible()
   const { canPark } = await app.answer()
   const untilShown = await page.getByText(exactly('result.until')).isVisible()
+  const noPermitWords =
+    /\b(?:clearway|no (?:stopping|standing|parking)|tow[ -]?away|(?:loading|bus|taxi|truck|mail|works?) zone|(?:bus|transit) lane|street (?:sweeping|cleaning))\b/i
   const noPermitTime =
-    weekly.some((r) => r.kind === 'clearway' || r.kind === 'no_stopping' || r.kind === 'street_cleaning') ||
-    /\b(?:clearway|no stopping|tow[ -]?away)\b/i.test(read.rules ?? '')
+    weekly.some(
+      (r) => r.kind === 'clearway' || r.kind === 'no_stopping' || r.kind === 'street_cleaning' || noPermitWords.test(r.label ?? ''),
+    ) || noPermitWords.test(read.rules ?? '')
   const mayAllowMore = page.getByText(
     anyOf(exactly('result.permit.mayAllowMore', { state: t('prefs.state.VIC') }), exactly('result.permit.mayAllowMoreNoState')),
   )

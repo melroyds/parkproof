@@ -237,6 +237,45 @@ describe('"Your permit may allow more time under {{state}} rules"', () => {
     expect(showsMayAllowMore(answer({ recurring_restrictions: [weekly('other')] }), [RESIDENT])).toBe(true)
     expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm Mon-Fri' }), [RESIDENT])).toBe(true)
   })
+
+  // The delta review of December 2026 (D3, UI-N6): the same kind of restriction, missed. No parking, which the
+  // reader gives as kind 'other'; loading, bus, taxi and the other zones kept for someone else; and street
+  // sweeping named only in the rules, as a re-check of a record saved before T3 has no weekly list.
+  it("doesn't show at a no parking time, a loading or bus zone, or street sweeping named only in the rules", () => {
+    const weekly = (kind: NonNullable<ParkingRules['recurring_restrictions']>[number]['kind'], label: string) => ({
+      kind,
+      days: ['MO' as const, 'TU' as const, 'WE' as const, 'TH' as const, 'FR' as const],
+      start: '16:30',
+      end: '18:30',
+      week_of_month: [],
+      exceptions_text: '',
+      label,
+    })
+    const noParking = answer({
+      rules: '2P 8am-4:30pm Mon-Fri; No Parking 4:30pm-6:30pm Mon-Fri',
+      recurring_restrictions: [weekly('other', 'No Parking 4:30pm-6:30pm Mon-Fri')],
+    })
+    expect(showsMayAllowMore(noParking, [ACCESSIBLE])).toBe(false)
+    // Kind 'other' named only in its label, with rules that don't say it.
+    expect(showsMayAllowMore(answer({ rules: '2P', recurring_restrictions: [weekly('other', 'No Parking')] }), [RESIDENT])).toBe(false)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm; Street Sweeping 1st Tue 7am-9am', recurring_restrictions: undefined }), [ACCESSIBLE])).toBe(false)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm; Street cleaning Tue 7am-9am' }), [ACCESSIBLE])).toBe(false)
+    for (const rules of [
+      '1P 9am-4pm; Loading Zone 4pm-6pm Mon-Fri',
+      '2P 8am-6pm; Bus Zone 6pm-8pm',
+      '1P; Taxi Zone 10pm-6am',
+      '2P; Truck Zone 6am-10am',
+      '1P; Mail Zone 9am-5pm',
+      '2P; Works Zone 7am-5pm',
+      '2P 9am-4pm; No Standing 4pm-6pm',
+      '2P 9:30am-4pm; Bus Lane 4pm-7pm',
+    ]) {
+      expect(showsMayAllowMore(answer({ rules }), [RESIDENT]), rules).toBe(false)
+    }
+    // A weekly restriction of kind 'other' that keeps the car parked, or a plain time limit, still shows it.
+    expect(showsMayAllowMore(answer({ rules: '2P', recurring_restrictions: [weekly('other', '1P 4:30pm-6:30pm')] }), [RESIDENT])).toBe(true)
+    expect(showsMayAllowMore(answer({ rules: '1/2P 8am-6pm Mon-Sat' }), [ACCESSIBLE])).toBe(true)
+  })
 })
 
 describe('the permit time typed in from the sign', () => {

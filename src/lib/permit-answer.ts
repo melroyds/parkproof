@@ -213,20 +213,34 @@ export function permitAnswerFor(result: ParkingRules, permits: readonly SavedPer
 
 /** The sign reader's weekly restriction kinds that no permit lets a car stay into. */
 const NO_PERMIT_STAYS_KINDS: readonly string[] = ['clearway', 'no_stopping', 'street_cleaning']
-/** The same in the rules' own words, which describe the sign in English. */
-const NO_PERMIT_STAYS_WORDS = /\b(?:clearway|no stopping|tow[ -]?away)\b/i
+/**
+ * The same in the sign's own words: the rules and each weekly restriction's
+ * label, which the reader writes in English whatever the app's language. A
+ * no parking or no standing time, a zone kept for loading, buses, taxis,
+ * trucks, mail or works, a bus or transit lane, and street sweeping the
+ * reader gives only in the rules (a re-check of a record saved before T3
+ * has no weekly list) or as kind 'other' (no parking is one).
+ */
+const NO_PERMIT_STAYS_WORDS =
+  /\b(?:clearway|no (?:stopping|standing|parking)|tow[ -]?away|(?:loading|bus|taxi|truck|mail|works?) zone|(?:bus|transit) lane|street (?:sweeping|cleaning))\b/i
 
 /**
  * The sign has a restriction no permit lets a car stay into: a clearway, a
- * no stopping time, street sweeping or a tow-away area. Its start is often
- * the answer's until: the recorded clearway reading (ef-clearway-resident)
- * answers "You can park here, Until 7:00 am", the clearway's start.
+ * no stopping, no standing or no parking time, a loading, bus, taxi, truck,
+ * mail or works zone, a bus or transit lane, street sweeping or a tow-away
+ * area. Its start is often the answer's until: the recorded clearway reading
+ * (ef-clearway-resident) answers "You can park here, Until 7:00 am", the
+ * clearway's start.
  */
 function hasRestrictionNoPermitExtends(result: Pick<ParkingRules, 'recurring_restrictions' | 'rules'>): boolean {
   const weekly: unknown = result.recurring_restrictions
   if (
     Array.isArray(weekly) &&
-    weekly.some((r) => !!r && typeof r === 'object' && NO_PERMIT_STAYS_KINDS.includes(String((r as { kind?: unknown }).kind)))
+    weekly.some((r) => {
+      if (!r || typeof r !== 'object') return false
+      const { kind, label } = r as { kind?: unknown; label?: unknown }
+      return NO_PERMIT_STAYS_KINDS.includes(String(kind)) || (typeof label === 'string' && NO_PERMIT_STAYS_WORDS.test(label))
+    })
   ) {
     return true
   }
@@ -238,11 +252,13 @@ function hasRestrictionNoPermitExtends(result: Pick<ParkingRules, 'recurring_res
  * when the driver holds a usable permit that can apply to this sign (not a
  * permit for another area), the sign prints no exception for any of their
  * permit types, and the standard answer is a time limit (you can park now,
- * until a set time). Never on a sign with a clearway, a no stopping time,
- * street sweeping or a tow-away area: the time may be its start, and no
- * permit gives more time there (UI review of December 2026). ParkProof
- * never says how much more. The result screen also leaves it out under a
- * card that says not to park without a permit (answer-state.ts).
+ * until a set time). Never on a sign with a restriction no permit lets a car
+ * stay into (hasRestrictionNoPermitExtends: a clearway, a no stopping or no
+ * parking time, a loading or bus zone, street sweeping, a tow-away area and
+ * the like): the time may be its start, and no permit gives more time there
+ * (the UI review and the delta review of December 2026). ParkProof never
+ * says how much more. The result screen also leaves it out under a card
+ * that says not to park without a permit (answer-state.ts).
  */
 export function showsMayAllowMore(result: ParkingRules, permits: readonly SavedPermit[]): boolean {
   const relevant = permitsForSign(result, permits)
