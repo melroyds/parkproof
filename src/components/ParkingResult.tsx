@@ -842,12 +842,20 @@ export default function ParkingResult({
             {headlineIcon.glyph}
           </div>
         </div>
+        {/* The headline's size: 36 px, down to 28 px on a 320 px phone,
+            where at 36 px the longer headlines (the conditions, and Italian,
+            Greek and Indonesian words) didn't fit a word to a line and broke
+            inside it. Korean keeps its words whole, as it writes spaces
+            between them; break-words is left only for a word too long for
+            any line. No automatic hyphens: they split words that fit on the
+            next line, "probably" in English among them (UI review of the
+            audit fixes). */}
         <h2
           id={headlineId}
           ref={verdictRef}
           tabIndex={-1}
           aria-describedby={hasAnswerLines ? linesId : undefined}
-          className={`font-display text-4xl font-extrabold tracking-tight leading-[1.05] outline-none break-words ${
+          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] font-extrabold tracking-tight leading-[1.05] outline-none break-words [&:lang(ko)]:break-keep ${
             answerState.kind === 'stop' ? 'text-red-700' : 'text-ink-900'
           }`}
         >

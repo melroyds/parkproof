@@ -458,3 +458,19 @@ describe('who the card tells "With your permit: You can park here"', () => {
     expect(mayAllowMore()).toBeNull()
   })
 })
+
+// The UI review of the audit fixes: at 36 px in the 208 px column of a 320 px phone, Greek, Italian and
+// Indonesian headlines broke inside words (Greek ended on a lone final sigma), and Korean at every width.
+// Measured in a real browser in all 9 languages at 320 and 390 px: no word breaks with these classes.
+describe("the headline's size and line breaks", () => {
+  it('shrinks to 28 px on a 320 px phone, keeps Korean words whole, and adds no automatic hyphens', () => {
+    show(answer({ requires_disabled_permit: true }))
+    const classes = headline().className.split(/\s+/)
+    expect(classes).toContain('text-[length:clamp(1.75rem,9vw,2.25rem)]')
+    expect(classes).not.toContain('text-4xl')
+    expect(classes).toContain('[&:lang(ko)]:break-keep')
+    // Only a word too long for any line may still break.
+    expect(classes).toContain('break-words')
+    expect(classes.some((c) => c.startsWith('hyphens-'))).toBe(false)
+  })
+})
