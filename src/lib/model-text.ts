@@ -42,7 +42,7 @@ const ARROW_SCOPES: Record<string, { arrow: ScopeArrow; key: ScopeKey }> = {
 }
 
 /** Arrows the reader may put before a scope's words (with an emoji variation selector), and spaces. */
-const LEADING_ARROWS = /^[\s\u2190-\u21FF\u27A1\u27F5-\u27F7\u2B05-\u2B0D\uFE0E\uFE0F]+/u
+const LEADING_ARROWS = /^(?:[\s\u2190-\u21FF\u27A1\u27F5-\u27F7\u2B05-\u2B0D]|\uFE0E|\uFE0F)+/u
 
 /** "Bay 12", "Bay 12A", "Bay [12]": the bay number. */
 const BAY = /^bay\s*\[?\s*([a-z0-9][a-z0-9-]*)\s*\]?$/i
