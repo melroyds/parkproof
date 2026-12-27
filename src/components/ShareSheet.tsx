@@ -123,7 +123,7 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
               readOnly
               value={step.url}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full bg-paper-50 text-ink-900 border border-paper-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full bg-paper-50 text-ink-900 border border-ink-400 rounded-lg px-3 py-2.5 text-sm font-mono focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
         )}

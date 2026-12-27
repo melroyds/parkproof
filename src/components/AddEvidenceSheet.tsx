@@ -17,6 +17,7 @@ import { usePhotoSlots } from '../lib/use-photo-slots'
 import PhotoAngleGrid from './PhotoAngleGrid'
 import ProofPhotoSection from './ProofPhotoSection'
 import Button from './ui/Button'
+import Textarea from './ui/Textarea'
 
 export type AddEvidenceKind = 'condition' | 'compliance'
 
@@ -151,7 +152,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
             <label htmlFor="add-evidence-note" className="block text-xs uppercase tracking-widest font-semibold text-ink-600 mt-4 mb-1">
               {t('logger.condition.noteLabel')}
             </label>
-            <textarea
+            <Textarea
               id="add-evidence-note"
               value={note}
               onChange={(e) => setNote(e.target.value.slice(0, CONDITION_NOTE_MAX))}
@@ -159,7 +160,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
               rows={2}
               disabled={busy}
               placeholder={t('logger.condition.notePlaceholder')}
-              className="w-full text-sm text-ink-900 bg-paper-50 border border-paper-300 rounded-xl p-3 leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-y"
+              className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-y"
             />
             <p className="text-2xs text-ink-600 font-mono text-right">
               {note.length}/{CONDITION_NOTE_MAX}

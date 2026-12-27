@@ -52,7 +52,7 @@ const CHIP_CLASS =
   'relative inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] min-w-[44px] rounded-full text-sm font-semibold border-2 transition-colors cursor-pointer select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-offset-2'
 // A time or select beside its checkbox: the Input look, at its own width.
 const INLINE_FIELD_CLASS =
-  'bg-white text-ink-900 border border-paper-300 rounded-lg px-3 py-2.5 min-h-[44px] text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
+  'bg-white text-ink-900 border border-ink-400 rounded-lg px-3 py-2.5 min-h-[44px] text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 const chipTone = (on: boolean) =>
   on ? 'bg-brand-500 border-brand-500 text-white' : 'bg-white border-paper-300 text-ink-700 hover:border-brand-300'
 

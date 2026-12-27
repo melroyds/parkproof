@@ -242,7 +242,7 @@ describe('focus ring', () => {
     let targets = 0
     for (const [file, src] of componentSources()) {
       targets += src.split('tabIndex={-1}').length - 1
-      for (const control of ['a', 'button', 'input', 'textarea', 'select', 'summary', 'Button', 'BackButton', 'Input']) {
+      for (const control of ['a', 'button', 'input', 'textarea', 'select', 'summary', 'Button', 'BackButton', 'Input', 'Textarea']) {
         for (const { line, attrs } of openingTags(src, control)) {
           // The camera and library inputs are never on screen: a button opens them.
           if (attrs.includes('type="file"')) continue

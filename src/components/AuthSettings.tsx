@@ -229,7 +229,7 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 disabled={deleteStage === 'busy'}
-                className="mt-1 w-full border border-paper-300 rounded-lg px-3 py-2 text-sm font-mono focus:border-accent-500 focus:outline-none"
+                className="mt-1 w-full border border-ink-400 rounded-lg px-3 py-2 text-sm font-mono focus:border-accent-500 focus:outline-none"
               />
             </label>
             <div className="flex gap-2">

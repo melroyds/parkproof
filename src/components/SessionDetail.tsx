@@ -29,6 +29,7 @@ import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
+import Textarea from './ui/Textarea'
 import { HIT_AREA_44 } from './ui/hit-area'
 import { useNow } from '../lib/use-now'
 import { formatCountdownLocalized } from '../lib/countdown'
@@ -716,7 +717,7 @@ export default function SessionDetail({
         </div>
         {noteEditing ? (
           <div className="space-y-2">
-            <textarea
+            <Textarea
               value={noteDraft}
               onChange={(e) =>
                 setNoteDraft(e.target.value.slice(0, NOTE_MAX_LENGTH))
@@ -727,7 +728,7 @@ export default function SessionDetail({
               aria-labelledby="session-note-label"
               aria-invalid={noteError ? true : undefined}
               aria-describedby={noteError ? 'session-note-error' : undefined}
-              className="w-full text-sm text-ink-900 bg-paper-50 border border-paper-300 rounded-xl p-3 leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-y"
+              className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-y"
             />
             <div className="flex items-center justify-between gap-2">
               <span className="text-2xs text-ink-600 font-mono">

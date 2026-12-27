@@ -363,7 +363,7 @@ function PermitFormFields({
           id={`${ids}-state`}
           value={form.state}
           onChange={(e) => set({ state: e.target.value as Jurisdiction | '' })}
-          className="w-full min-h-[44px] bg-white text-ink-900 border border-paper-300 rounded-lg px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+          className="w-full min-h-[44px] bg-white text-ink-900 border border-ink-400 rounded-lg px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         >
           <option value="">{t('prefs.stateNotSet')}</option>
           {STATE_CODES.map((code) => (

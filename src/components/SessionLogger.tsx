@@ -54,6 +54,7 @@ import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
 import Input from './ui/Input'
+import Textarea from './ui/Textarea'
 import { HIT_AREA_44 } from './ui/hit-area'
 
 interface Props {
@@ -909,7 +910,7 @@ export default function SessionLogger({
               autoFocus
               aria-invalid={editError ? true : undefined}
               aria-describedby={editError ? 'logger-address-error' : undefined}
-              className="w-full border border-paper-300 rounded-lg px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full border border-ink-400 rounded-lg px-3 py-2 text-sm placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
             {editError && (
               <p id="logger-address-error" role="alert" className="text-xs text-accent-700">
@@ -1098,7 +1099,7 @@ export default function SessionLogger({
           <label htmlFor={`${recordId}-damage`} className="block text-xs uppercase tracking-widest font-semibold text-ink-600 mt-4 mb-1">
             {t('logger.condition.noteLabel')}
           </label>
-          <textarea
+          <Textarea
             id={`${recordId}-damage`}
             value={conditionNote}
             onChange={(e) => setConditionNote(e.target.value.slice(0, CONDITION_NOTE_MAX))}
@@ -1107,7 +1108,7 @@ export default function SessionLogger({
             disabled={submitting}
             placeholder={t('logger.condition.notePlaceholder')}
             aria-describedby={`${recordId}-damage-count`}
-            className="w-full text-sm text-ink-900 bg-paper-50 border border-paper-300 rounded-xl p-3 leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-y"
+            className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-y"
           />
           <p id={`${recordId}-damage-count`} className="text-2xs text-ink-600 font-mono text-right">
             {conditionNote.length}/{CONDITION_NOTE_MAX}

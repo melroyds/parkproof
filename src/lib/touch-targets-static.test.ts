@@ -204,8 +204,8 @@ const HIT_AREA_SITES: Record<string, { count: number; controls: string }> = {
  */
 const HIT_AREA_TAGS = ['a', 'button', 'Button', 'label', 'div', 'span', 'li', 'p', 'summary']
 
-/** Replaced elements, and Input, which renders one: an ::after never shows on them, so HIT_AREA_44 would add nothing. */
-const REPLACED = ['input', 'Input', 'textarea', 'select', 'img']
+/** Replaced elements, and Input and Textarea, which render one: an ::after never shows on them, so HIT_AREA_44 would add nothing. */
+const REPLACED = ['input', 'Input', 'textarea', 'Textarea', 'select', 'img']
 
 /** Every opening tag whose className uses HIT_AREA_44. */
 function hitAreaUses(src: string): { line: number; tag: string; attrs: string }[] {
