@@ -9,7 +9,7 @@ import {
   preselectedComplianceType,
   recordProofGates,
 } from '../lib/evidence-photos'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { addCompliancePhoto, addConditionPhotos, discardUnreferencedPhotos } from '../lib/record-photos'
 import { getSession, isStorageFullError } from '../lib/storage'
 import { useModalFocus } from '../lib/use-modal-focus'
@@ -27,7 +27,7 @@ interface Props {
   kind: AddEvidenceKind
   /** After the part was queued: App mirrors the record to the cloud when signed in. */
   onAdded: (sessionId: string) => void
-  /** Closes the sheet (after an add, Cancel, Escape or a tap outside). */
+  /** Closes the sheet (after an add, Cancel, Escape, or a tap outside while it holds no photo or note). */
   onClose: () => void
   /**
    * Where focus goes on close when the button that opened the sheet has
@@ -67,6 +67,12 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
     onClose()
   }
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: cancel, returnFocus })
+  // A tap outside closes the sheet only while it holds nothing to lose
+  // (audit A11Y-08): not while adding, and not once a photo is taken or a
+  // note typed. Cancel, Escape and back still close it and delete them.
+  const backdrop = useBackdropClose(cancel, {
+    blocked: () => busy || Object.keys(slots.slots).length > 0 || note.trim() !== '',
+  })
 
   const ready =
     !slots.saving && slots.savedCount > 0 && (kind === 'condition' || type !== null)
@@ -125,9 +131,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e) && !busy) cancel()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"

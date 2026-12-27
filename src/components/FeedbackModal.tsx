@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { submitUserFeedback } from '../lib/user-feedback'
 import type { UserFeedbackContext } from '../lib/user-feedback'
 import { useBackLayer } from '../lib/use-back-nav'
@@ -36,7 +36,9 @@ export default function FeedbackModal({ open, onClose, context }: Props) {
  *   - On error, shows the message inline and keeps the form populated so the
  *     user can retry without retyping
  *   - Esc closes when not loading; closes after success-state delay
- *   - Backdrop click closes (same rules)
+ *   - A completed click on the backdrop closes (same rules), but not once
+ *     a message or an email is typed, which it would throw away (audit
+ *     A11Y-08): Cancel, the close button and Esc still do
  */
 function FeedbackModalBody({
   onClose,
@@ -128,6 +130,10 @@ function FeedbackModalBody({
     return () => window.removeEventListener('keydown', onKey)
   }, [submitting, success, onClose])
 
+  const backdrop = useBackdropClose(onClose, {
+    blocked: () => submitting || success || message.trim() !== '' || email.trim() !== '',
+  })
+
   // Auto-close after success — 2 second pause to read the thank-you copy.
   useEffect(() => {
     if (!success) return
@@ -169,9 +175,7 @@ function FeedbackModalBody({
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e) && !submitting && !success) onClose()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4 sm:safe-p-6"
       role="dialog"
       aria-modal="true"

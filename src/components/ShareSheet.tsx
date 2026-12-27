@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { makeShareToken } from '../lib/share-link'
 import { shareLink } from '../lib/deep-link'
 import { shareOrCopy, type ShareNavigator } from '../lib/share-out'
@@ -45,6 +45,8 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [step, setStep] = useState<Step>({ kind: 'confirm' })
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: onClose, returnFocus })
+  // Not while the link is with the phone's share sheet.
+  const backdrop = useBackdropClose(onClose, { blocked: () => step.kind === 'busy' })
 
   const signed = isCompleteBundle(session.signature)
 
@@ -71,9 +73,7 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e) && step.kind !== 'busy') onClose()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"

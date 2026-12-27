@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ParkingSession, PhotoRef } from '../types'
 import type { DepartureFixRequest } from '../lib/departure'
 import { formatAccuracy } from '../lib/accuracy'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { canTakeReturnPhotos, gridRoles } from '../lib/evidence-photos'
 import { discardUnreferencedPhotos } from '../lib/record-photos'
 import { endConfirmText } from '../lib/record-status'
@@ -53,7 +53,7 @@ interface Props {
  * stored (the tap time, from the phone's clock; a late tap names that
  * time), shows one location status line while the GPS fix comes in, and
  * offers "Confirm I've left" and "Cancel". Modal: focus stays inside,
- * Escape and a tap outside cancel.
+ * Escape cancels, and so does a tap outside until a photo is taken.
  */
 export default function DepartureSheet({ session, fix, confirmKey, onConfirm, onCancel, returnFocus }: Props) {
   const { t } = useTranslation()
@@ -88,6 +88,10 @@ export default function DepartureSheet({ session, fix, confirmKey, onConfirm, on
   }
   // Focus starts on the title, so neither action fires on a stray Enter.
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: cancel, returnFocus })
+  // Once a return photo is taken, a tap outside leaves the sheet open
+  // (audit A11Y-08): one stray touch on the dimmed area used to delete
+  // them. Cancel, Escape and back still cancel.
+  const backdrop = useBackdropClose(cancel, { blocked: () => Object.keys(returnSlots.slots).length > 0 })
 
   const confirm = () => {
     if (confirmed.current || photosSettled.current) return
@@ -118,9 +122,7 @@ export default function DepartureSheet({ session, fix, confirmKey, onConfirm, on
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e)) cancel()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"

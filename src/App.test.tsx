@@ -20,6 +20,7 @@ import { appendAddendum, getSession, saveSession, setArrivalSignature } from './
 import { ORPHAN_PHOTO_AGE_MS, createMemoryPhotoBackend, putPhoto, setPhotoBackendForTests } from './lib/photo-store'
 import { endedStatusTime } from './lib/record-status'
 import { SYNC_ON_RETURN_INTERVAL_MS } from './lib/sync'
+import { clickOn } from './lib/test-support/click-on'
 import type { PushCancelResult } from './lib/push'
 import { buildArrivalContext } from './lib/evidence-chain'
 import type { AddendumKind, GateAcks, LogDraft, ParkingRules, ParkingSession, SignatureBundle, SignedAddendum } from './types'
@@ -505,7 +506,7 @@ describe('App.handleEndSession — one end path', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     open()
-    fireEvent.mouseDown(screen.getByRole('dialog'))
+    clickOn(screen.getByRole('dialog'))
     expect(screen.queryByRole('dialog')).toBeNull()
 
     expect(getSession('rec-1')?.ended_at).toBeUndefined()

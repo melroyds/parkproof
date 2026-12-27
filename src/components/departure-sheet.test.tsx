@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import type { DepartureFixRequest, DepartureFixState } from '../lib/departure'
+import { clickOn } from '../lib/test-support/click-on'
 import type { ParkingSession } from '../types'
 import DepartureSheet from './DepartureSheet'
 
@@ -124,11 +125,11 @@ describe('DepartureSheet', () => {
 
   it('Escape and a tap outside cancel; a tap inside does not', () => {
     const { onCancel } = renderSheet()
-    fireEvent.mouseDown(screen.getByText(i18n.t('active.iveLeftConfirm')))
+    clickOn(screen.getByText(i18n.t('active.iveLeftConfirm')))
     expect(onCancel).not.toHaveBeenCalled()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onCancel).toHaveBeenCalledTimes(1)
-    fireEvent.mouseDown(screen.getByRole('dialog'))
+    clickOn(screen.getByRole('dialog'))
     expect(onCancel).toHaveBeenCalledTimes(2)
   })
 
