@@ -174,13 +174,21 @@ section:last-of-type { padding-bottom: var(--section-gap); }
   gap: 12px;
   text-decoration: none;
   color: var(--ink-900);
-  flex: none;
+  /* It gives way first, so the call to action stays whole on a narrow phone. */
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .nav-brand-text {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 24px;
   letter-spacing: -0.018em;
+}
+/* Below 360px (a 320px phone, or 400% zoom) the wordmark and "Check a sign"
+   don't fit side by side, and the page scrolled sideways. The mark stays, and
+   the link keeps its name from aria-label="ParkProof home". */
+@media (max-width: 359px) {
+  .nav-brand-text { display: none; }
 }
 .nav-links {
   display: none;

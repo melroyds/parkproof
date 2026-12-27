@@ -185,6 +185,34 @@ describe('the closing call to action', () => {
   })
 })
 
+describe('the header on a narrow phone', () => {
+  // At 320px (or 400% zoom) the wordmark and the call to action didn't fit
+  // side by side, and the page scrolled sideways. The accuracy page shares
+  // the stylesheet and the header.
+  it('the brand link can shrink below its content', () => {
+    expect(declared(rules, '.nav-brand', 'min-width')).toBe('0')
+    const flex = declared(rules, '.nav-brand', 'flex')
+    expect(flex).toBeDefined()
+    expect(flex!.split(/\s+/)[1]).toBe('1') // flex-shrink
+  })
+
+  it('below 360px the wordmark goes, and only the wordmark', () => {
+    const narrow = rules.filter((r) => r.media === '(max-width: 359px)')
+    expect(narrow.map((r) => [r.selectors, r.decls])).toEqual([[['.nav-brand-text'], { display: 'none' }]])
+  })
+
+  for (const page of ['index.html', 'accuracy/index.html']) {
+    it(`${page}: with the wordmark gone, the brand link keeps its name and its mark`, () => {
+      const page_ = inertDocument(read(page))
+      const brand = page_.querySelector('header.nav a.nav-brand')
+      expect(brand).not.toBeNull()
+      expect(brand!.getAttribute('aria-label')).toBe('ParkProof home')
+      expect(brand!.querySelector('img')?.getAttribute('alt')).toBe('')
+      expect(brand!.querySelector('.nav-brand-text')?.textContent).toBe('ParkProof')
+    })
+  }
+})
+
 describe('the footer', () => {
   it('links to the signature check, right after Accuracy', () => {
     const links = [...doc.querySelectorAll('footer .footer-meta a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')])
