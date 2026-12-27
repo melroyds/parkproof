@@ -4,6 +4,7 @@ import type { AppealDraft, ParkingSession } from '../types'
 import type { CapturedNotice } from '../lib/notice-read'
 import { draftAppeal, type NoticeWhen } from '../lib/claude'
 import { resizeImageFile } from '../lib/image'
+import { useAutoGrow } from '../lib/use-auto-grow'
 import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import Icon from './Icon'
 import BrandMark from './BrandMark'
@@ -67,6 +68,9 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
   const [stage, setStage] = useState<Stage>(() => (initialNotice ? { name: 'drafting' } : { name: 'capture' }))
   useScreenTitleFocus(stage.name)
   const [editedLetter, setEditedLetter] = useState<string>('')
+  // The letter's box is as tall as the letter: no scroll inside the page's
+  // scroll (design audit F43).
+  const letterRef = useAutoGrow(editedLetter)
   const [copied, setCopied] = useState(false)
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const libraryInputRef = useRef<HTMLInputElement>(null)
@@ -232,6 +236,13 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
           </p>
         </Card>
 
+        {/* The caution comes before the letter, so it is read before the
+            letter is copied or downloaded (design audit F43: it sat under
+            the buttons). */}
+        <p className="text-xs mb-4 leading-relaxed" style={{ color: '#A9CFBE' }}>
+          {t('appeal.reviewDisclaimer')}
+        </p>
+
         <Card className="mb-6">
           <div className="flex items-baseline justify-between mb-2">
             <h3 id="appeal-letter-label" className="text-xs uppercase tracking-widest font-semibold text-ink-600">
@@ -246,14 +257,17 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
           </div>
           {/* ParkProof drafts the letter in English, for the council, in any
               app language: lang="en" has a screen reader voice set to the
-              driver's language read it as English (WCAG 3.1.2). */}
+              driver's language read it as English (WCAG 3.1.2). The box
+              grows with the letter (useAutoGrow), so the page is the only
+              thing that scrolls; its rows are the shortest it gets. */}
           <Textarea
+            ref={letterRef}
             value={editedLetter}
             onChange={(e) => setEditedLetter(e.target.value)}
-            rows={16}
+            rows={6}
             lang="en"
             aria-labelledby="appeal-letter-label"
-            className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-y"
+            className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-none overflow-hidden"
           />
         </Card>
 
@@ -290,10 +304,6 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
             </div>
           )}
         </div>
-
-        <p className="text-xs mt-4 text-center leading-relaxed" style={{ color: '#A9CFBE' }}>
-          {t('appeal.reviewDisclaimer')}
-        </p>
       </div>
     )
   }
