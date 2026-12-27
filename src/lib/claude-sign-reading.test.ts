@@ -92,6 +92,7 @@ describe('the permit and state inputs (seam for T4)', () => {
         { type: 'accessible', area: null },
       ],
       parking_state: 'VIC',
+      app_language: 'en',
     })
 
     await refreshInterpretation(refreshPriorOf(record()), null, { user_permits: [{ type: 'business' }] })

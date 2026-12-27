@@ -413,6 +413,22 @@ describe('APPEAL_SYSTEM_PROMPT', () => {
     expect(APPEAL_SYSTEM_PROMPT).not.toContain('—')
     expect(APPEAL_SYSTEM_PROMPT).toContain("Don't use em-dashes. Use commas or full stops.")
   })
+
+  // Design audit F4: since the sign reader writes its notes and the side
+  // labels in the app's language, a record can carry them in Hindi or
+  // Korean, and "Quote the notes as given" would put them in an English
+  // letter to the council.
+  it('writes the letter in English when the notes or the side are in the driver\'s app language', () => {
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      "About the sign's condition:\n- The sign condition line is an AI reading of the driver's photo",
+    )
+    const condition = APPEAL_SYSTEM_PROMPT.slice(APPEAL_SYSTEM_PROMPT.indexOf("About the sign's condition:"))
+    expect(condition).toContain(
+      '- The notes and the side the driver selected may be written in the language the driver uses ParkProof in. Write every field in English all the same: give the meaning of such a note or side in English rather than quoting it, and keep any words printed on the sign exactly as printed.',
+    )
+    // Right after the line that says to quote the notes, which it narrows.
+    expect(condition.indexOf('Quote the notes as given.')).toBeLessThan(condition.indexOf('may be written in the language the driver uses'))
+  })
 })
 
 describe('handleDraftAppeal', () => {
