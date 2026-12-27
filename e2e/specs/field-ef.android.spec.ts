@@ -230,6 +230,11 @@ test('[E10] the privacy policy says what leaves the phone without an account', a
   await expect(noAccount.getByText(exactly('privacy.anonymousIntro'))).toBeVisible()
   // What goes to the AI with each scan: the photo, its location, the saved permit types.
   await expect(noAccount.getByText(exactly('privacy.anonymousAnthropic'))).toBeVisible()
+  // And the app's language, in the same item (audit F4).
+  await expect(noAccount.getByText(exactly('privacy.anonymousScanLanguage'))).toBeVisible()
+  await expect(
+    noAccount.getByRole('listitem').filter({ has: page.getByText(exactly('privacy.anonymousScanLanguage')) }),
+  ).toContainText(t('privacy.anonymousAnthropic').replace(/<\/?strong>/g, ''))
   // Notice photos.
   await expect(noAccount.getByText(exactly('privacy.anonymousFineNotice'))).toBeVisible()
   // Weekly push reminders, kept only while they're on.

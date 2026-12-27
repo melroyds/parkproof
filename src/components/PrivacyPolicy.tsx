@@ -42,9 +42,13 @@ export default function PrivacyPolicy({ onBack }: Props) {
             {/* With each scan and re-check, the app's language goes too
                 (design audit F4), so the reading's questions and notes can
                 come back in it. On its own line in the same item, so no
-                language needs a space it doesn't use between sentences. */}
+                language needs a space it doesn't use between sentences.
+                Each sentence is an element of its own, so either can be
+                found whole (the e2e suite's E10 finds the first). */}
             <li>
-              <Trans i18nKey="privacy.anonymousAnthropic" components={{ strong: <strong /> }} />
+              <span>
+                <Trans i18nKey="privacy.anonymousAnthropic" components={{ strong: <strong /> }} />
+              </span>
               <span className="block mt-1">{t('privacy.anonymousScanLanguage')}</span>
             </li>
             <li>
