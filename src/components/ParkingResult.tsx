@@ -858,10 +858,11 @@ export default function ParkingResult({
             and below their letters, and at a 1.05 line height a line's
             marks met the next line's (up to 8.8 px of overlap in Hindi, 6.1
             in Punjabi and 3.1 in Vietnamese, measured in the delta review),
-            so they get taller lines. text-wrap: pretty keeps the last line
-            from holding one word or character alone: the zone's number ("...
-            Giấy phép / 25") or a single Chinese character ("在此停 / 车").
-            A browser without it wraps as before. */}
+            so they get taller lines. text-wrap: pretty keeps the zone's
+            number ("... Giấy phép / 25") or a single Chinese character
+            ("在此停 / 车") from ending the headline alone, though a short
+            last word still can ("Permit holders / only"). A browser without
+            it wraps as before. */}
         <h2
           id={headlineId}
           ref={verdictRef}
