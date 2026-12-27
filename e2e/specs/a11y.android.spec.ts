@@ -8,7 +8,9 @@
 // review of the fixes found Tab going on to controls entirely under it: I've
 // left, Delete record, Export as PDF, Settings (WCAG 2.4.11, Focus Not
 // Obscured). Now the page keeps the room it covers clear while it shows
-// (Toast.tsx, index.css), and Escape closes it.
+// (Toast.tsx, index.css), and Escape closes it. The delta review found it
+// over the sheets' Confirm and Cancel too, where that room can't help: now
+// an open sheet covers it.
 //
 // The notice comes from quota recovery, when the phone's storage was full.
 // The test sends the event quota recovery sends rather than filling the
@@ -91,6 +93,42 @@ async function checkScreen(page: Page, where: string): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--toast-space'))).toBe('')
 }
 
+interface SheetStop {
+  name: string
+  /** The control itself is what shows at its centre: nothing (the notice) is drawn over it. */
+  onTop: boolean
+}
+
+/** Tab round an open sheet `times` times and say, for each control, whether it shows on top where it is. */
+async function tabRoundSheet(page: Page, times: number): Promise<SheetStop[]> {
+  const stops: SheetStop[] = []
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.press('Tab')
+    stops.push(
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        const box = el.getBoundingClientRect()
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        const name = (el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 50)
+        return { name, onTop: !!top && el.contains(top) }
+      }),
+    )
+  }
+  return stops
+}
+
+/** Whether the notice's Close is what shows at its own centre. */
+async function noticeCloseOnTop(page: Page): Promise<boolean> {
+  return page.evaluate((noticeText) => {
+    const region = [...document.querySelectorAll('[role="alert"]')].find((r) => (r.textContent ?? '').includes(noticeText))
+    const close = region?.querySelector('button')
+    if (!close) return false
+    const box = close.getBoundingClientRect()
+    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    return !!top && close.contains(top)
+  }, NOTICE_TEXT)
+}
+
 for (const viewport of [null, { width: 320, height: 568 }]) {
   const size = viewport ? `${viewport.width} x ${viewport.height}` : 'a Pixel 7'
   test(`[a11y] the storage notice never hides the control keyboard focus is on, on Home and a record, on ${size}`, async ({ app, page }) => {
@@ -102,5 +140,36 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
     await checkScreen(page, 'Home')
     await app.openActiveRecord()
     await checkScreen(page, 'the record')
+  })
+
+  // The delta review of the fixes: the notice sat over the bottom of the sheets the app shows in place (I've
+  // left, Share, Hand the car over, Add photos, feedback), on Confirm I've left and Cancel. A sheet is fixed, so
+  // the page's room can't help it, focus is trapped in it, and the notice's Close couldn't be reached. Now an
+  // open sheet covers the notice, and the notice is back when the sheet closes.
+  test(`[a11y] an open sheet covers the storage notice, so nothing focused in the sheet is under it, on ${size}`, async ({ app, page }) => {
+    if (viewport) await page.setViewportSize(viewport)
+    await app.open()
+    await quickNoSignRecord(app)
+    expect(await app.waitForHome()).toBe('home')
+    await app.openActiveRecord()
+    await storageWasFull(page)
+    await expect(storageNotice(page)).toBeVisible()
+    await page.getByRole('button', { name: t('session.endSession') }).first().click()
+    const sheet = page.getByRole('dialog', { name: t('active.iveLeft') })
+    await expect(sheet).toBeVisible()
+    const stops = await tabRoundSheet(page, 6)
+    expect(stops.map((s) => s.name), 'Tab reaches the sheet\'s Confirm and Cancel').toEqual(
+      expect.arrayContaining([t('departure.confirm'), t('common.cancel')]),
+    )
+    expect(
+      stops.filter((s) => !s.onTop).map((s) => s.name),
+      'every control focus lands on shows on top, not under the notice',
+    ).toEqual([])
+    expect(await noticeCloseOnTop(page), 'the notice is under the sheet').toBe(false)
+    // Escape closes the sheet, not the notice, and the notice is back on top with its Close.
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await expect(storageNotice(page)).toBeVisible()
+    expect(await noticeCloseOnTop(page), 'the notice is on top again').toBe(true)
   })
 }

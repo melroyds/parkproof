@@ -43,9 +43,14 @@ export const TOAST_RING_ROOM_PX = 8
  * under it (WCAG 2.4.11, the UI review of the audit fixes). So while it
  * shows, it puts the height it covers in TOAST_SPACE_VAR, and index.css
  * keeps that room clear: a control that takes focus scrolls up clear of the
- * toast, and the last ones on a screen can scroll above it. Escape closes
- * it too, unless a sheet is open or a list or a section is expanded, where
- * Escape may be meant for that.
+ * toast, and the last ones on a screen can scroll above it. A sheet is
+ * fixed too, so that room can't help it: the toast sits under every sheet
+ * and dialog (z-40 against their z-50 and the backup prompt's z-60), so an
+ * open sheet's backdrop covers it, and it is back when the sheet closes. It
+ * sat over the bottom of the I've left, share, handover and add photos
+ * sheets, on their Confirm and Cancel, where focus was trapped (the delta
+ * review of the audit fixes). Escape closes it too, unless a sheet is open
+ * or a list or a section is expanded, where Escape may be meant for that.
  *
  * Its alert region is on the page before its text and stays there, empty
  * while there is nothing to say (audit A11Y-04): a region that arrives with
@@ -134,7 +139,7 @@ export default function Toast({ notice, onClose }: { notice: ToastNotice | null;
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
           }}
-          className="fixed safe-bottom-4 safe-inset-x-4 z-50 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
+          className="fixed safe-bottom-4 safe-inset-x-4 z-40 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
         >
           <p className="text-sm leading-relaxed flex-1">{notice.text}</p>
           <button

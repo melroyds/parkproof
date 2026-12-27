@@ -138,6 +138,33 @@ describe('safe areas (installed iPhone app)', () => {
     expect(code).toMatch(/\nbody\s*\{[^}]*padding-bottom:\s*var\(--toast-space,\s*0px\)/)
   })
 
+  // The delta review of the audit fixes: the toast (z-50, after the sheets in the page) sat over the bottom
+  // of every sheet App renders in place, on its Confirm and Cancel, where focus is trapped and the toast's
+  // Close can't be reached. A sheet is fixed, so the room above can't help it: the toast goes under it.
+  it('keeps the toast under every sheet and dialog, so an open sheet covers it', () => {
+    const zOf = (classes: string[]) => {
+      const z = classes.map((c) => c.match(/^z-(?:\[(\d+)\]|(\d+))$/)).find(Boolean)
+      return z ? Number(z[1] ?? z[2]) : null
+    }
+    const toast = classNameLiterals(read('components/Toast.tsx')).filter((l) => l.classes.includes('fixed'))
+    expect(toast, 'the toast has one fixed layer').toHaveLength(1)
+    const toastZ = zOf(toast[0].classes)
+    expect(toastZ, 'the toast sets its z-index').not.toBeNull()
+    const sheets: string[] = []
+    const above: string[] = []
+    for (const [file, src] of componentSources()) {
+      for (const { line, classes } of classNameLiterals(src)) {
+        if (!classes.includes('fixed') || !classes.includes('inset-0')) continue
+        sheets.push(`${file}:${line}`)
+        const z = zOf(classes)
+        if (z === null || z <= (toastZ as number)) above.push(`${file}:${line} z-${z}`)
+      }
+    }
+    // The departure, share, handover, add-evidence, feedback, weekly and workday sheets and the backup prompt.
+    expect(sheets.length, 'the scan found the sheets').toBeGreaterThanOrEqual(8)
+    expect(above, `sheets at or under the toast's z-${toastZ}`).toEqual([])
+  })
+
   it('keeps the vault background on body, so it still draws under the status bar', () => {
     const body = css.match(/\nbody\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(body).toMatch(/background-color:\s*var\(--color-brand-800\)/)
