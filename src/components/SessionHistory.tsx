@@ -8,6 +8,10 @@ import { sessionTimezone } from '../lib/timezone'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { HISTORY_HEADING_ID } from '../lib/focus-targets'
 import { getWorkday, isActiveRecord } from '../lib/storage'
+import { clearStorageNotice, useStorageNotice } from '../lib/storage-notice'
+import { deviceTimeZone } from '../lib/recurring'
+import { formatInZone } from '../lib/time-format'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { historyEntries } from '../lib/workday-flow'
 import Icon from './Icon'
 import VerifiedSeal from './VerifiedSeal'
@@ -97,6 +101,13 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
   // lands while History is open shows up without leaving the screen.
   const sessions = useLiveRecords()
   const now = useNow()
+  // What quota recovery deleted on this device to make space, kept until the
+  // driver closes it here (audit A11Y-09, lib/storage-notice.ts): the toast
+  // that said so may never have been seen. The time is the phone's own.
+  const storageNotice = useStorageNotice()
+  const storageWhen = storageNotice ? formatInZone(storageNotice.at, deviceTimeZone(), { withYear: true }) : ''
+  // Close takes the notice and itself off the page: focus goes to the title.
+  useFocusAfterChange(storageNotice !== null, (wasShown) => (wasShown ? document.getElementById(HISTORY_HEADING_ID) : null))
 
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
@@ -110,6 +121,31 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
         {t('history.header')}
       </h2>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>{t('history.intro')}</p>
+
+      {storageNotice && (
+        <div className="mb-6 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-2 min-w-0">
+            {storageNotice.evicted > 0 && (
+              <p className="text-sm text-amber-900 leading-snug">
+                {t('history.storageEvicted', { count: storageNotice.evicted, when: storageWhen })}
+              </p>
+            )}
+            {storageNotice.trimmedPhotosFrom > 0 && (
+              <p className="text-sm text-amber-900 leading-snug">
+                {t('history.storagePhotos', { count: storageNotice.trimmedPhotosFrom, when: storageWhen })}
+              </p>
+            )}
+          </div>
+          {/* The same 44 px box as the banners' Close on Home: its negative
+              margins reach into the notice's padding and the gap. */}
+          <button
+            onClick={clearStorageNotice}
+            className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
+          >
+            {t('common.close')}
+          </button>
+        </div>
+      )}
 
       {sessions.length === 0 ? (
         <div className="gf-card bg-white p-8 text-center">

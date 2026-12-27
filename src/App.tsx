@@ -38,6 +38,7 @@ import WorkdayStart, { type WorkdayStartInput } from './components/WorkdayStart'
 import WorkdayCard from './components/WorkdayCard'
 import WorkdayView from './components/WorkdayView'
 import WorkdayEndDialog from './components/WorkdayEndDialog'
+import Toast, { type ToastNotice } from './components/Toast'
 import { refreshInterpretation, translateSign } from './lib/claude'
 import {
   deleteSession,
@@ -61,6 +62,7 @@ import {
   updateSession,
 } from './lib/storage'
 import { deleteSessionPhotos, sweepOrphanPhotos } from './lib/photo-store'
+import { recordStorageLoss } from './lib/storage-notice'
 import {
   getSessionPhoto,
   notifyPhotoSourceChanged,
@@ -467,31 +469,6 @@ function settleSyncRun(run: Promise<InitialSyncResult>, setUnreachable: (unreach
 }
 
 /**
- * Transient bottom-of-screen notice. Used for save-time events the user would
- * otherwise never learn about: a photo that failed to back up to the cloud, or
- * evidence photos stripped to recover localStorage quota.
- */
-function Toast({ message, onClose }: { message: string | null; onClose: () => void }) {
-  const { t } = useTranslation()
-  if (!message) return null
-  return (
-    <div
-      role="alert"
-      className="fixed safe-bottom-4 safe-inset-x-4 z-50 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
-    >
-      <p className="text-sm leading-relaxed flex-1">{message}</p>
-      <button
-        onClick={onClose}
-        aria-label={t('common.close')}
-        className="text-white/70 hover:text-white text-sm font-semibold shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-2.5 -mr-2"
-      >
-        ✕
-      </button>
-    </div>
-  )
-}
-
-/**
  * Views a share link opened in an already open tab may replace at once
  * (T7). Every other view is mid-flow (a scan being read, the logger with
  * unsaved photos, a form being filled in): there the link waits, and opens
@@ -549,8 +526,12 @@ function App() {
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
-  // Transient save-time notice (quota recovery, photo-sync failure). Auto-clears.
-  const [notice, setNotice] = useState<string | null>(null)
+  // Save-time notice (quota recovery, photo-sync failure), shown by Toast.
+  // The storage notices stay until closed (audit A11Y-09); the photo one
+  // closes by itself, and never replaces a storage notice still showing:
+  // the record keeps its own line for the photo, with a Retry.
+  const [notice, setNotice] = useState<ToastNotice | null>(null)
+  const showNotice = (next: ToastNotice) => setNotice((shown) => (shown?.sticky && !next.sticky ? shown : next))
   // The "I've left" departure sheet, open over home or the record screen.
   const [departureSheet, setDepartureSheet] = useState<DepartureSheetState | null>(null)
   // Set when Confirm I've left takes a record to its top (confirmDeparture),
@@ -577,29 +558,28 @@ function App() {
   const auth = useAuth()
   const { t } = useTranslation()
 
-  useEffect(() => {
-    if (!notice) return
-    const id = setTimeout(() => setNotice(null), 7000)
-    return () => clearTimeout(id)
-  }, [notice])
-
   // Any write that only fitted after quota recovery stripped photos from or
   // deleted older records tells the driver, including the background
   // evidence-chain writes (link 0 and link 1 bundles, the departure
   // catch-up) that land after the save itself. Silently deleting evidence
   // contradicts the whole "your evidence is safe" promise. Whole records
-  // deleted is the bigger loss, so it gets its own message.
+  // deleted is the bigger loss, so it gets its own message. The toast stays
+  // until it is closed, and the loss is kept for History too, until the
+  // driver closes it there (audit A11Y-09, lib/storage-notice.ts).
   useEffect(
     () =>
       subscribeStorageRecovered((report) => {
         console.info(
           `[storage] freed space: stripped photos from ${report.trimmedPhotosFrom}, evicted ${report.evicted} old record(s).`,
         )
-        setNotice(
-          report.evicted > 0
-            ? t('errors.storageEvicted', { count: report.evicted })
-            : t('errors.storageRecovered', { count: report.trimmedPhotosFrom }),
-        )
+        recordStorageLoss(report)
+        setNotice({
+          text:
+            report.evicted > 0
+              ? t('errors.storageEvicted', { count: report.evicted })
+              : t('errors.storageRecovered', { count: report.trimmedPhotosFrom }),
+          sticky: true,
+        })
       }),
     [t],
   )
@@ -1134,7 +1114,7 @@ function App() {
             } catch (e) {
               console.warn('[sync] could not flag photo-sync failure:', e)
             }
-            setNotice(t('errors.photoSyncFailed'))
+            showNotice({ text: t('errors.photoSyncFailed'), sticky: false })
           }
         })
       }
@@ -1766,7 +1746,7 @@ function App() {
         <ReminderOptions session={view.session} onDone={() => setView({ name: 'home' })} />
         {/* Save-time notice (quota recovery / photo-sync failure) lands here —
             the reminder screen is the view shown immediately after save. */}
-        <Toast message={notice} onClose={() => setNotice(null)} />
+        <Toast notice={notice} onClose={() => setNotice(null)} />
       </main>
     )
   }
@@ -1850,7 +1830,7 @@ function App() {
         {!departureSheet && !recordSheetOpen && backupPrompt}
         {/* Background writes (the departure after I've left) can free
             space while this screen is open. */}
-        <Toast message={notice} onClose={() => setNotice(null)} />
+        <Toast notice={notice} onClose={() => setNotice(null)} />
       </main>
     )
   }
@@ -1979,7 +1959,7 @@ function App() {
         />
         {departureSheetView}
         {workdayEndDialog}
-        <Toast message={notice} onClose={() => setNotice(null)} />
+        <Toast notice={notice} onClose={() => setNotice(null)} />
       </main>
     )
   }
@@ -2341,7 +2321,7 @@ function App() {
         />
       )}
       {!departureSheet && !feedbackOpen && !shareSheet && !workdayEndId && backupPrompt}
-      <Toast message={notice} onClose={() => setNotice(null)} />
+      <Toast notice={notice} onClose={() => setNotice(null)} />
     </main>
   )
 }

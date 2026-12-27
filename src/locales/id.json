@@ -492,7 +492,11 @@
     "emptyHelp": "Pindai rambu dan catat parkirmu. Nanti muncul di sini.",
     "expired": "Waktu habis",
     "noExpiry": "Tanpa berakhir",
-    "noSignBadge": "Tidak ada larangan terpasang terekam"
+    "noSignBadge": "Tidak ada larangan terpasang terekam",
+    "storageEvicted_one": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi {{count}} catatan parkir lama dihapus untuk memberi ruang.",
+    "storageEvicted_other": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi {{count}} catatan parkir lama dihapus untuk memberi ruang.",
+    "storagePhotos_one": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi foto dari {{count}} catatan parkir lama dihapus untuk memberi ruang.",
+    "storagePhotos_other": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi foto dari {{count}} catatan parkir lama dihapus untuk memberi ruang."
   },
   "session": {
     "header": "Catatan parkir",
