@@ -60,6 +60,24 @@ function opaque(colour: Rgba): Rgb {
 /** Text in `text` on `bg`, a translucent text colour blended the way the browser does. */
 const ratio = (text: Rgba, bg: Rgb) => contrast(paint(text, bg), bg)
 
+/** Whether a colour reads as red: a saturated hue within 20 degrees of red. */
+function isRed({ rgb: [r, g, b], alpha }: Rgba): boolean {
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  if (alpha === 0 || max === min) return false
+  const saturation = (max - min) / max
+  const hue = max === r ? (60 * ((g - b) / (max - min)) + 360) % 360 : max === g ? 60 * ((b - r) / (max - min)) + 120 : 60 * ((r - g) / (max - min)) + 240
+  return saturation > 0.4 && (hue < 20 || hue > 340)
+}
+
+/** Every colour the rules for exactly this selector paint, var(--x) resolved. */
+function coloursOf(selector: string): Rgba[] {
+  return ['color', 'background', 'background-color', 'border', 'border-color'].flatMap((property) => {
+    const value = declared(rules, selector, property)
+    return value === undefined ? [] : coloursIn(resolveVars(value, vars))
+  })
+}
+
 describe('the link to the signature check, in the evidence section', () => {
   const link = doc.getElementById('landing-verify-link')
   const section = opaque(backgroundOf('.evidence'))
@@ -94,6 +112,76 @@ describe('the link to the signature check, in the evidence section', () => {
   it('is underlined, at body size', () => {
     expect(declared(rules, '.evidence-link', 'text-decoration')).toMatch(/\bunderline\b/)
     expect(declared(rules, '.evidence-link', 'font-size')).toBe('1rem')
+  })
+})
+
+describe('the problem section', () => {
+  const section = opaque(backgroundOf('.problem'))
+
+  it('"absurd." is mint and bold, not red', () => {
+    const span = [...doc.querySelectorAll('.problem h2 span')].find((s) => s.textContent?.trim() === 'absurd.')
+    expect(span).toBeDefined()
+    const style = span!.getAttribute('style') ?? ''
+    const colour = style.match(/(?:^|;)\s*color\s*:\s*([^;]+)/)?.[1]
+    expect(colour).toBeDefined()
+    expect(colour!.trim()).toBe('var(--mint)')
+    expect(ratio(parseColour(resolveVars(colour!, vars)), section)).toBeGreaterThanOrEqual(4.5)
+    expect(style).toMatch(/font-weight\s*:\s*700/)
+  })
+
+  it('its eyebrow is the colour of every other section eyebrow, not red', () => {
+    const others = ['.reasoning-eyebrow', '.evidence-eyebrow', '.privacy-eyebrow'].map((s) => declared(rules, s, 'color'))
+    expect(new Set(others).size).toBe(1)
+    expect(declared(rules, '.problem-eyebrow', 'color')).toBe(others[0])
+    expect(isRed(colourOf('.problem-eyebrow'))).toBe(false)
+    expect(ratio(colourOf('.problem-eyebrow'), section)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('its question marks are vault on mint, at 4.5:1 or more', () => {
+    const badge = '.problem .question-list li::before'
+    expect(coloursOf(badge).some(isRed)).toBe(false)
+    expect(ratio(colourOf(badge), opaque(backgroundOf(badge))).toFixed(2)).toBe('8.05')
+  })
+})
+
+describe('the comparison with OCR-only tools', () => {
+  const section = opaque(backgroundOf('.reasoning'))
+  // Each side is a glass card over the section.
+  const card = paint(backgroundOf('.compare-side'), section)
+
+  it('fades neither side, nor anything in it', () => {
+    const faded = rules
+      .filter((r) => r.selectors.some((s) => /compare-side|verdict-mini|vm-/.test(s)))
+      .filter((r) => 'opacity' in r.decls && parseFloat(r.decls.opacity) < 1)
+      .map((r) => r.selectors.join(', '))
+    expect(faded).toEqual([])
+  })
+
+  it("the other tools' tag is a neutral glass one, at 4.5:1 or more", () => {
+    const tag = '.compare-side.them .compare-tag'
+    expect(declared(rules, tag, 'background')).toBe('var(--glass-bg)')
+    expect(coloursOf(tag).some(isRed)).toBe(false)
+    expect(ratio(colourOf(tag), paint(backgroundOf(tag), card))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it("the other tools' answer is white on a red deep enough for it, its second line too", () => {
+    const answer = '.compare-side.them .verdict-mini'
+    expect(ratio(colourOf(answer), opaque(backgroundOf(answer))).toFixed(2)).toBe('6.47')
+    // The second line inherits the white, at full strength.
+    expect(declared(rules, '.compare-side .verdict-mini .vm-sub', 'color')).toBeUndefined()
+    expect(declared(rules, '.compare-side .verdict-mini .vm-sub', 'opacity')).toBeUndefined()
+  })
+})
+
+describe('the closing call to action', () => {
+  it('its last line is at 4.5:1 or more on the panel, as strong as the lede above it', () => {
+    // The panel's glow is an ellipse centred high on the right, which ends
+    // above this bottom line.
+    const panel = opaque(backgroundOf('.cta-final-inner'))
+    const meta = colourOf('.cta-final .meta')
+    expect(meta.alpha).toBeGreaterThanOrEqual(0.85)
+    expect(meta.alpha).toBe(colourOf('.cta-final .lede').alpha)
+    expect(ratio(meta, panel).toFixed(2)).toBe('5.84')
   })
 })
 
