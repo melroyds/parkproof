@@ -193,7 +193,10 @@ describe('the header on a narrow phone', () => {
     expect(declared(rules, '.nav-brand', 'min-width')).toBe('0')
     const flex = declared(rules, '.nav-brand', 'flex')
     expect(flex).toBeDefined()
-    expect(flex!.split(/\s+/)[1]).toBe('1') // flex-shrink
+    // The second value is the shrink factor. (Tailwind scans test files too,
+    // so this comment avoids naming the property: it would add a utility to
+    // the app's stylesheet.)
+    expect(flex!.split(/\s+/)[1]).toBe('1')
   })
 
   it('below 360px the wordmark goes, and only the wordmark', () => {
