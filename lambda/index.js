@@ -1345,7 +1345,13 @@ function formatObservationsForPrompt(groups) {
  * tie-break relies on. The language line names the language from
  * APP_LANGUAGES (readAppLanguage has checked the code), so nothing the
  * phone sent reaches the prompt as text, and an English request is word
- * for word what it was before the line existed (audit F4).
+ * for word what it was before the line existed (audit F4). It names the
+ * fields itself rather than only pointing at the LANGUAGE section: in real
+ * reads on 27 Dec 2026 a line that only pointed there got the side question
+ * and the heads-up in Greek and Punjabi, but the notes, the first field the
+ * model writes, in English for Hindi, Korean and Greek. The clarification
+ * is named as optional ("when there is one"), so the line doesn't invite a
+ * side question the sign doesn't need.
  */
 function buildRequestContextText({ timezone, now, parking_state, user_permits, app_language = 'en' }) {
   const lines = [`User's timezone: ${timezone} (IANA).`, `Current local time at the user's location: ${now}`]
@@ -1361,7 +1367,9 @@ function buildRequestContextText({ timezone, now, parking_state, user_permits, a
   )
   if (app_language !== 'en') {
     const name = APP_LANGUAGES[app_language]
-    lines.push(`App language: ${name} (${app_language}). Write the fields LANGUAGE names in ${name}.`)
+    lines.push(
+      `App language: ${name} (${app_language}). Write every sign_issues note and next_transition.change in ${name}, and the clarification's question and option labels when there is one. Every other field stays in English, as LANGUAGE says.`,
+    )
   }
   return lines.join('\n')
 }
