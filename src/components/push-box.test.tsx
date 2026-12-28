@@ -26,6 +26,7 @@ const push = vi.hoisted(() => ({
   subscribed: false,
   subscribe: (async () => ({ ok: true })) as () => Promise<{ ok: true } | { ok: false; reason: string }>,
   unsubscribe: (async () => true) as () => Promise<boolean>,
+  reconnect: (async () => ({ ok: true })) as () => Promise<{ ok: true } | { ok: false; reason: string }>,
   subscribeCalls: 0,
 }))
 vi.mock('../lib/push', async (original) => ({
@@ -37,6 +38,7 @@ vi.mock('../lib/push', async (original) => ({
     return push.subscribe()
   },
   unsubscribeFromPush: () => push.unsubscribe(),
+  reconnectPush: () => push.reconnect(),
 }))
 
 function deferred<T>() {
@@ -174,6 +176,21 @@ describe('focus in the push box', () => {
     const busy = screen.getByRole('button', { name: i18n.t('settings.pushRequesting') })
     expect(document.activeElement).toBe(busy)
     await act(async () => done.resolve(true))
+    expect(document.activeElement).toBe(enable())
+  })
+
+  it('a Reconnect that leaves no subscription hands focus to Enable push, which takes its place', async () => {
+    push.subscribed = true
+    render(<PushManagementSection />)
+    const reconnect = await screen.findByRole('button', { name: i18n.t('reminders.reconnect.cta') })
+    // The failed reconnect took the subscription with it.
+    push.reconnect = async () => {
+      push.subscribed = false
+      return { ok: false, reason: 'subscribe_failed' }
+    }
+    reconnect.focus()
+    fireEvent.click(reconnect)
+    await waitFor(() => expect(enable()).not.toBeNull())
     expect(document.activeElement).toBe(enable())
   })
 

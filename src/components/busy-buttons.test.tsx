@@ -28,6 +28,7 @@ import FeedbackModal from './FeedbackModal'
 import PushReconnect from './PushReconnect'
 import RecurringRuleEditor from './RecurringRuleEditor'
 import SessionDetail from './SessionDetail'
+import Settings from './Settings'
 import ShareSheet from './ShareSheet'
 import WorkdayReadinessNote from './WorkdayReadinessNote'
 import WorkdayStart from './WorkdayStart'
@@ -56,6 +57,8 @@ function gate<T>() {
 }
 
 const g = vi.hoisted(() => ({}) as Record<string, ReturnType<typeof gate<unknown>>>)
+/** Whether this browser holds a push subscription, as hasActiveSubscription answers. */
+const browser = vi.hoisted(() => ({ subscribed: false }))
 
 vi.mock('../lib/pdf-fonts', () => ({ prefetchPdfFont: async () => {} }))
 // No canvas to resize with in happy-dom.
@@ -95,7 +98,7 @@ vi.mock('../lib/federated-auth', async (original) => ({
 vi.mock('../lib/push', async (original) => ({
   ...(await original<typeof import('../lib/push')>()),
   getPushPermissionState: () => 'default',
-  hasActiveSubscription: async () => false,
+  hasActiveSubscription: async () => browser.subscribed,
   subscribeToPush: () => g.subscribe.start(),
   reconnectPush: () => g.reconnect.start(),
 }))
@@ -166,6 +169,7 @@ beforeAll(async () => {
 })
 beforeEach(() => {
   localStorage.clear()
+  browser.subscribed = false
   for (const name of ['pdf', 'evidenceFile', 'exportData', 'deleteAccount', 'mirror', 'signIn', 'signUp', 'confirmSignUp', 'resend', 'forgot', 'confirmForgot', 'subscribe', 'reconnect', 'feedback', 'permission']) {
     g[name] = gate<unknown>()
   }
@@ -272,6 +276,19 @@ describe('Account', () => {
     expectBusyWithFocus(forever)
     fireEvent.click(forever)
     expect(g.deleteAccount.calls()).toBe(1)
+  })
+})
+
+describe('Settings', () => {
+  it('Save name, off once saved, keeps focus where "Saved" is read out, and ignores a tap with nothing to save', () => {
+    render(withAuth(<Settings onBack={noop} onOpenAccount={noop} onSignIn={noop} onOpenPrivacy={noop} />))
+    const save = screen.getByRole('button', { name: t('prefs.saveName') })
+    tap(save)
+    expect(screen.getByRole('status').textContent).toBe('')
+    fireEvent.change(screen.getByLabelText(new RegExp(t('prefs.driverNameLabel'))), { target: { value: 'Sam' } })
+    tap(save)
+    expect(screen.getByRole('status').textContent).toBe(t('prefs.saved'))
+    expectBusyWithFocus(save)
   })
 })
 
@@ -383,6 +400,18 @@ describe('push and reminders', () => {
     expect(document.activeElement?.textContent).toBe(t('about.push.subscribed'))
   })
 
+  it("About's failed Reconnect hands focus to Try again, which takes its place", async () => {
+    browser.subscribed = true
+    render(<AboutFeatures onBack={noop} onTryIt={noop} />)
+    const reconnect = await screen.findByRole('button', { name: t('reminders.reconnect.cta') })
+    tap(reconnect)
+    // The failed reconnect took the subscription with it.
+    browser.subscribed = false
+    await act(async () => g.reconnect.open({ ok: false, reason: 'subscribe_failed' }))
+    const retry = await screen.findByRole('button', { name: t('about.push.errorRetry') })
+    expect(document.activeElement).toBe(retry)
+  })
+
   it("the weekly editor's Save keeps focus while it asks for notifications, and ignores another tap", () => {
     const rule = blankRule({ id: 'aaaaaaaa-2222-4111-8111-111111111111', now: Date.now(), timezone: 'Australia/Melbourne', address: null })
     render(<RecurringRuleEditor initial={{ ...rule, push: true }} isNew onSaved={noop} onCancel={noop} />)
@@ -463,6 +492,28 @@ describe('workday mode (off in production)', () => {
     expectBusyWithFocus(start)
     fireEvent.click(start)
     expect(onStart).toHaveBeenCalledTimes(1)
+  })
+
+  it('"Use the car\'s current park as the first stop" keeps focus once tapped, and ignores another tap', async () => {
+    const onStart = vi.fn()
+    const parked = { ...RECORD, ended_at: undefined, place: { state_code: 'AU-QLD' } } as ParkingSession
+    render(
+      <WorkdayStart
+        activeRecord={parked}
+        firstWorkday
+        onStart={onStart}
+        onBack={noop}
+        locate={okFix}
+        lookup={async () => ({ address: 'Queen St', road: 'Queen St', suburb: 'Brisbane City', state_code: 'AU-QLD' })}
+        readinessEnv={env()}
+      />,
+    )
+    const useCurrent = await screen.findByRole('button', { name: t('workday.start.useCurrent') })
+    tap(useCurrent)
+    expectBusyWithFocus(useCurrent)
+    fireEvent.click(useCurrent)
+    expect(onStart).toHaveBeenCalledTimes(1)
+    expect(onStart).toHaveBeenCalledWith({ jurisdiction: 'QLD', firstStopId: RECORD.id })
   })
 
   it('"Turn on notifications" keeps focus while it asks, and ignores another tap', () => {
