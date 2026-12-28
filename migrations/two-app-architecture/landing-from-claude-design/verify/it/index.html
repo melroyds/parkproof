@@ -10,9 +10,57 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- The fonts, without waiting for them (audit PERF-01). A stylesheet holds
+     up the page until it arrives, so where Google's font host hangs (a
+     network that blocks it) the page stayed blank for 12 seconds. One for
+     print holds up nothing, and its onload puts it to use on screen, as the
+     app's index.html does. With scripts off, the noscript copy loads them the
+     old way. Until they land, the text is in the fallback faces below. -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 
 <style>
+  /* Stand-ins for the web fonts until they arrive, or for good where Google's
+     font host is blocked: local fonts scaled to the width each web font takes
+     on this page's own text and sizes (measured in Chromium), with its line
+     metrics, so the page barely moves when the real fonts land (the swap
+     shifted it 0.104, audit PERF-01). A system without the local font skips
+     the face and takes the next font in the stack. */
+  @font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial'), local('ArialMT');
+    font-weight: 400 500;
+    size-adjust: 107.4%;
+    ascent-override: 90.3%;
+    descent-override: 22.3%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    font-weight: 600 800;
+    size-adjust: 101.5%;
+    ascent-override: 95.6%;
+    descent-override: 23.6%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'Fraunces Fallback';
+    src: local('Georgia Bold'), local('Georgia-Bold');
+    font-weight: 700 900;
+    size-adjust: 96%;
+    ascent-override: 102.1%;
+    descent-override: 27.1%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono Fallback';
+    src: local('Courier New'), local('CourierNewPSMT');
+    size-adjust: 100%;
+    ascent-override: 102%;
+    descent-override: 30%;
+    line-gap-override: 0%;
+  }
   :root {
     --brand-50:  #EAEFFF;
     --brand-100: #CDD9FF;
@@ -26,9 +74,9 @@
     --sage:      #C8DCCF;
     --emerald:   #10B981;
     --red:       #EF4444;
-    --font-display: 'Fraunces', Georgia, serif;
-    --font-sans:    'Inter', system-ui, sans-serif;
-    --font-mono:    'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+    --font-display: 'Fraunces', 'Fraunces Fallback', Georgia, serif;
+    --font-sans:    'Inter', 'Inter Fallback', system-ui, sans-serif;
+    --font-mono:    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'Cascadia Code', monospace;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -188,6 +236,35 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
+
   .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -321,9 +398,17 @@
 
   <nav class="locale-switcher" aria-label="Language"><span class="marker" aria-hidden="true">🌏</span> <a href="/verify/" hreflang="en" lang="en">English</a> <span class="sep">·</span> <a href="/verify/zh-CN/" hreflang="zh-CN" lang="zh-CN">简体中文</a> <span class="sep">·</span> <a href="/verify/vi/" hreflang="vi" lang="vi">Tiếng Việt</a> <span class="sep">·</span> <a href="/verify/id/" hreflang="id" lang="id">Bahasa Indonesia</a> <span class="sep">·</span> <a href="/verify/ko/" hreflang="ko" lang="ko">한국어</a> <span class="sep">·</span> <span class="active" lang="it">Italiano</span> <span class="sep">·</span> <a href="/verify/el/" hreflang="el" lang="el">Ελληνικά</a> <span class="sep">·</span> <a href="/verify/hi/" hreflang="hi" lang="hi">हिन्दी</a> <span class="sep">·</span> <a href="/verify/pa/" hreflang="pa" lang="pa">ਪੰਜਾਬੀ</a></nav>
 
+  <main>
   <div class="eyebrow">Controllo delle firme</div>
   <h1>Controlla le firme di un <span class="accent">record ParkProof</span>.</h1>
   <p class="lede">Ogni PDF di prova ParkProof contiene un'appendice di firma crittografica, e ogni record si può salvare come file delle prove. Questa pagina mostra a chiunque, per esempio un funzionario del comune, un assicuratore, un cancelliere o il conducente stesso, come verificare offline che un record non è cambiato da quando ParkProof lo ha firmato.</p>
+
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">Verifica nel browser</h2>
+    <p>Il modo più rapido è lo strumento di verifica di ParkProof. Scegli il file delle prove del record (un file .json): verifica ogni firma con la chiave pubblica di ParkProof, controlla che gli anelli siano collegati in ordine e confronta ogni foto del file con la sua impronta digitale firmata. Funziona nel tuo browser: il file non viene caricato.</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=it">Verifica un file delle prove</a></p>
+    <p class="small">Un PDF non si può verificare in questo modo. Segui i passaggi qui sotto, oppure chiedi al conducente il file delle prove. I passaggi qui sotto sono la via indipendente: verificano le stesse cose con openssl, senza l'app di ParkProof.</p>
+  </section>
 
   <div class="callout">
     <strong>In tutta onestà.</strong> Una firma valida mostra l'<em>integrità</em>: i dettagli e le impronte digitali delle foto firmati sono esattamente quelli che ParkProof ha firmato, all'ora della firma. Non mostra che il record sia <em>vero</em> (l'AI potrebbe aver letto male il cartello), chi guidava, dove si trovava l'auto, né quando è arrivata o ripartita, e non stabilisce quale peso abbia il record. Questo spetta a chi lo esamina.
@@ -457,6 +542,7 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>Domande?</h2>
   <p>Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Rispondiamo.</p>
+  </main>
 
   <footer>
     <span>parkproof.com.au · controllo delle firme</span>

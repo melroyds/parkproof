@@ -314,6 +314,8 @@ const SCREENS: Record<View['name'], Way> = {
   },
   privacy: { open: () => tap('common.privacy'), title: 'privacy.header' },
   about: { open: () => tap('common.about'), title: 'about.title' },
+  // /verify's button opens it at startup (app-file-check.test.tsx); inside the app, About leads there.
+  check: { open: () => tap('common.about', 'fileCheck.title'), title: 'fileCheck.title', back: 'about.title' },
   recurring: { open: () => tap('recurring.homeRow'), title: 'recurring.title' },
   shared: { open: shareLinkArrives, title: 'share.receivedTitle' },
   workdayStart: { open: () => tap('home.startWorkday'), title: 'workday.start.title' },

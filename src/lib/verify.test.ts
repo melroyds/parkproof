@@ -962,6 +962,28 @@ describe('verifyRecord: photos', () => {
     expect(r.links[0].status).toBe('invalid')
     expect(r.photos).toEqual([])
   })
+
+  // The evidence file check (design audit F31) hands over the file's photos:
+  // the record's own photos on this device must never stand in for them.
+  it('a photoHasher replaces the photo store and the record fields: what it says is all that counts', async () => {
+    const s = await newRecord({ photo: 'legacy' })
+    const signSha = await hashDataUrlImage(SIGN_PHOTO)
+    await putPhoto(s.id, SIGN_PHOTO)
+    const asked: string[] = []
+    const hasher = (answer: string | 'unreadable' | null) => async (role: string, sha: string) => {
+      asked.push(`${role}/${sha}`)
+      return answer
+    }
+    expect((await verify(s, { photoHasher: hasher(null) })).photos[0]).toMatchObject({ status: 'not_on_device', local_sha256: null })
+    expect(asked).toEqual([`sign/${signSha}`])
+    expect((await verify(s, { photoHasher: hasher(signSha) })).photos[0]).toMatchObject({ status: 'matches', local_sha256: signSha })
+    const other = await hashDataUrlImage(OTHER_PHOTO)
+    expect((await verify(s, { photoHasher: hasher(other) })).photos[0]).toMatchObject({ status: 'differs', local_sha256: other })
+    expect((await verify(s, { photoHasher: hasher('unreadable') })).photos[0]).toMatchObject({ status: 'differs', local_sha256: null })
+    // localPhotos is ignored with it.
+    const r = await verify(s, { photoHasher: hasher(null), localPhotos: new Map([['sign', SIGN_PHOTO]]) })
+    expect(r.photos[0].status).toBe('not_on_device')
+  })
 })
 
 // ─── Shared copies and single bundles ────────────────────────────────────

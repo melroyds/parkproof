@@ -21,6 +21,7 @@ import el from '../locales/el.json'
 import hi from '../locales/hi.json'
 import pa from '../locales/pa.json'
 import { buildEvidenceFile } from './evidence-bundle'
+import { fileCheckLink, parseDeepLink } from './deep-link'
 import {
   contrast,
   cssRules,
@@ -350,6 +351,82 @@ describe('the generated /verify pages', () => {
     expect(run.stdout + run.stderr).toContain('all 9 verify pages match')
     expect(run.status).toBe(0)
   }, 60_000) // spawns python; slow CI runners need more than the 5 s default
+})
+
+// Design audit F31: the page names a council officer, an insurer and a court
+// clerk among its readers, and gave them only a terminal. Its first section
+// now opens the app's evidence file check, which runs the same checks in the
+// reader's browser and uploads nothing; the commands stay below it as the
+// independent route.
+describe('the in-browser check comes first (design audit F31)', () => {
+  const APP_TITLE: Record<(typeof LOCALES)[number], string> = {
+    en: en.fileCheck.title,
+    'zh-CN': zhCN.fileCheck.title,
+    vi: vi.fileCheck.title,
+    id: id.fileCheck.title,
+    ko: ko.fileCheck.title,
+    it: it_.fileCheck.title,
+    el: el.fileCheck.title,
+    hi: hi.fileCheck.title,
+    pa: pa.fileCheck.title,
+  }
+
+  for (const locale of LOCALES) {
+    it(`${locale}: right after the lede, a link styled as a button opens the app's check, before the honest framing and every command`, async () => {
+      const html = await page(locale)
+      const doc = inertDocument(html)
+      const section = doc.querySelector('main > section.quick-check')
+      expect(section).not.toBeNull()
+      expect(section!.previousElementSibling?.classList.contains('lede')).toBe(true)
+      expect(section!.nextElementSibling?.classList.contains('callout')).toBe(true)
+      // Named by its own heading, and the first h2 on the page.
+      const heading = doc.getElementById(section!.getAttribute('aria-labelledby') ?? '')
+      expect(heading?.tagName).toBe('H2')
+      expect(section!.contains(heading)).toBe(true)
+      expect(doc.querySelector('h2')).toBe(heading)
+      // Nothing here that the command checks above take for the first of its kind.
+      expect(section!.querySelector('pre, h3, ul, ol, .callout')).toBeNull()
+      expect(html.indexOf('class="quick-check"')).toBeLessThan(html.indexOf('<pre>'))
+      // The link: the app's own deep link, at the app's path, and it says what the screen it opens is called.
+      const links = section!.querySelectorAll('a')
+      expect(links).toHaveLength(1)
+      const link = links[0]
+      expect(link.classList.contains('quick-check-button')).toBe(true)
+      const url = new URL(link.getAttribute('href')!, 'https://www.parkproof.com.au')
+      expect(url.pathname).toBe('/app/') // vite.config.ts's base
+      expect(parseDeepLink(url.search, url.hash)).toEqual({ kind: 'check' })
+      // The app's own link, and, from another language's page, that language
+      // (i18next reads ?lng= first, as from the landing's language chip). The
+      // English page adds none, so it never switches a driver's app to English.
+      const search = new URLSearchParams(url.search)
+      expect(`?check=${search.get('check')}`).toBe(fileCheckLink().slice(import.meta.env.BASE_URL.length))
+      expect(search.get('lng')).toBe(locale === 'en' ? null : locale)
+      expect([...search.keys()]).toEqual(locale === 'en' ? ['check'] : ['check', 'lng'])
+      expect(link.textContent).toBe(APP_TITLE[locale])
+      // It opens in the same tab: the reader comes back with the browser's Back.
+      expect(link.hasAttribute('target')).toBe(false)
+      // It says a PDF can't be checked this way.
+      expect(section!.textContent).toContain('PDF')
+    })
+  }
+
+  it('the button and the words around it clear 4.5:1 on the card, in every locale', async () => {
+    for (const locale of LOCALES) {
+      const html = await page(locale)
+      const rules = cssRules(pageCss(html))
+      const vars = rootVars(rules)
+      const colour = (selector: string, property = 'color') => parseColour(resolveVars(declared(rules, selector, property)!, vars))
+      const card = colour('.quick-check', 'background')
+      const button = colour('a.quick-check-button', 'background')
+      expect([card.alpha, button.alpha]).toEqual([1, 1])
+      expect(contrast(colour('a.quick-check-button').rgb, button.rgb), `${locale} button`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(colour('p').rgb, card.rgb), `${locale} p`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(colour('p.small').rgb, card.rgb), `${locale} p.small`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(colour('h2').rgb, card.rgb), `${locale} h2`).toBeGreaterThanOrEqual(4.5)
+      // At least 48px tall, as a button.
+      expect(parseFloat(declared(rules, 'a.quick-check-button', 'min-height') ?? '0')).toBeGreaterThanOrEqual(48)
+    }
+  })
 })
 
 describe("the language chip, run in this test's document as a browser runs it", () => {

@@ -1728,5 +1728,20 @@
     "offerShare": "Bạn có thể gửi cho người đó một liên kết đến vị trí xe.",
     "line": "Bản ghi của bạn nói xe đã được giao cho {{to_driver}} lúc {{time}} (đồng hồ điện thoại).",
     "lineFromTo": "Bản ghi của bạn nói {{from_driver}} đã giao xe cho {{to_driver}} lúc {{time}} (đồng hồ điện thoại)."
+  },
+  "fileCheck": {
+    "title": "Kiểm tra tệp bằng chứng",
+    "intro": "Chọn một tệp bằng chứng ParkProof (.json) để kiểm tra chữ ký và ảnh của tệp ngay trong trình duyệt này. Không có gì được tải lên.",
+    "choose": "Chọn tệp bằng chứng",
+    "pdfNote": "Không thể kiểm tra PDF ở đây. Hãy dùng các lệnh trên <a>trang kiểm tra chữ ký</a>, hoặc xin tài xế tệp bằng chứng.",
+    "isPdf": "Tệp này là PDF nên không thể kiểm tra ở đây. Hãy dùng các lệnh trên trang kiểm tra chữ ký, hoặc xin tài xế tệp bằng chứng.",
+    "unreadable": "Không thể kiểm tra tệp này. Đây không phải tệp bằng chứng ParkProof, hoặc tệp đã bị thay đổi nên không đọc được.",
+    "tooBig": "Tệp này quá lớn, không thể là tệp bằng chứng ParkProof.",
+    "validPhotosNotInFile_one": "Tất cả chữ ký đều hợp lệ ({{count}}). Một số ảnh không có trong tệp này nên không thể so với dấu vân tay số của chúng. Điều đó không cho thấy nội dung bản ghi là đúng.",
+    "validPhotosNotInFile_other": "Tất cả chữ ký đều hợp lệ ({{count}}). Một số ảnh không có trong tệp này nên không thể so với dấu vân tay số của chúng. Điều đó không cho thấy nội dung bản ghi là đúng.",
+    "chainBroken": "Không thể kiểm tra vị trí của phần này trong bản ghi. Phần được ký trước nó không có trong tệp này hoặc không khớp.",
+    "photoNotInFile": "Ảnh này không có trong tệp này. Dấu vân tay số đã ký: {{fingerprint}}.",
+    "photoNotInFileDevKey": "Ảnh này không có trong tệp này. Dấu vân tay số: {{fingerprint}}. Đã ký bằng khóa phát triển.",
+    "photoUnsigned": "Không có chữ ký hợp lệ nào chứa dấu vân tay số của ảnh này, nên không thể kiểm tra ảnh."
   }
 }

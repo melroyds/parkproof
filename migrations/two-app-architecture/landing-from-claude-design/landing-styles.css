@@ -2,6 +2,58 @@
    Mobile-first, fluid responsive (390 → 1440).
    "Greenfield / Verified Pine" — full dark vault, matched to the app redesign. */
 
+/* Stand-ins for the web fonts (audit PERF-01). The pages load Google's font
+   stylesheet without waiting for it, so they paint in these first; then the
+   fonts swap in. Each is a local font scaled to the width its web font takes
+   on the landing's own text and sizes (measured in Chromium), with the web
+   font's line metrics, so neither the stylesheet's arrival nor the swap moves
+   the page. A system without the local font skips the face and takes the next
+   font in the stack. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT');
+  font-weight: 400 500;
+  size-adjust: 107%;
+  ascent-override: 90.7%;
+  descent-override: 22.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 600 800;
+  size-adjust: 102%;
+  ascent-override: 95.1%;
+  descent-override: 23.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Space Grotesk Fallback';
+  src: local('Arial'), local('ArialMT');
+  font-weight: 400 500;
+  size-adjust: 107%;
+  ascent-override: 91.6%;
+  descent-override: 27.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Space Grotesk Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 600 800;
+  size-adjust: 99.6%;
+  ascent-override: 98.4%;
+  descent-override: 29.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('Courier New'), local('CourierNewPSMT');
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
 :root {
   /* Brand — pine ramp */
   --brand-500: #0E5C3A;
@@ -40,9 +92,9 @@
   --red-700: #FCA5A5;
 
   /* Type */
-  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+  --font-display: 'Space Grotesk', 'Space Grotesk Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'SF Mono', monospace;
 
   /* Radii */
   --r-pill: 9999px;

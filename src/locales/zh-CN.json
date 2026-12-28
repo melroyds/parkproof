@@ -1728,5 +1728,20 @@
     "offerShare": "你可以把车辆位置的链接发给对方。",
     "line": "你的记录写的是,车辆在 {{time}} 交给了 {{to_driver}}(手机时钟)。",
     "lineFromTo": "你的记录写的是,{{from_driver}} 在 {{time}} 把车交给了 {{to_driver}}(手机时钟)。"
+  },
+  "fileCheck": {
+    "title": "核验证据文件",
+    "intro": "选择一个 ParkProof 证据文件（.json），在这个浏览器中核验它的签名和照片。不会上传任何内容。",
+    "choose": "选择证据文件",
+    "pdfNote": "PDF 无法在这里核验。请使用<a>签名核对页面</a>上的命令，或者向驾驶员索取证据文件。",
+    "isPdf": "这个文件是 PDF，所以无法在这里核验。请使用签名核对页面上的命令，或者向驾驶员索取证据文件。",
+    "unreadable": "无法核验这个文件。它不是 ParkProof 证据文件，或者被改动过，已无法读取。",
+    "tooBig": "这个文件太大了，不可能是 ParkProof 证据文件。",
+    "validPhotosNotInFile_one": "{{count}} 个签名有效。有些照片不在这个文件中,无法与其指纹比对。但这不能说明记录的内容属实。",
+    "validPhotosNotInFile_other": "{{count}} 个签名均有效。有些照片不在这个文件中,无法与其指纹比对。但这不能说明记录的内容属实。",
+    "chainBroken": "无法核对这部分在记录中的位置。在它之前签名的那部分不在这个文件中,或者对不上。",
+    "photoNotInFile": "这个文件中没有这张照片。已签名的指纹 {{fingerprint}}。",
+    "photoNotInFileDevKey": "这个文件中没有这张照片。指纹 {{fingerprint}}。使用开发密钥签名。",
+    "photoUnsigned": "没有任何有效的签名包含这张照片的指纹，所以无法核验它。"
   }
 }

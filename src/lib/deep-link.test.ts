@@ -1,6 +1,15 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest'
-import { appUrl, clearDeepLinkParams, parseDeepLink, recurringLink, sessionLink, shareLink, shareTokenFromHash } from './deep-link'
+import {
+  appUrl,
+  clearDeepLinkParams,
+  fileCheckLink,
+  parseDeepLink,
+  recurringLink,
+  sessionLink,
+  shareLink,
+  shareTokenFromHash,
+} from './deep-link'
 
 describe('deep links', () => {
   it('points inside the PWA scope, not at the marketing landing', () => {
@@ -25,6 +34,18 @@ describe('deep links', () => {
     expect(recurringLink()).toBe(`${import.meta.env.BASE_URL}?recurring=open`)
     expect(parseDeepLink(new URL(recurringLink(), 'https://x.test').search)).toEqual({ kind: 'recurring' })
     expect(parseDeepLink('?recurring=1')).toBeNull()
+  })
+
+  it("opens the evidence file check from /verify's button (design audit F31)", () => {
+    expect(fileCheckLink()).toBe(`${import.meta.env.BASE_URL}?check=open`)
+    expect(parseDeepLink(new URL(fileCheckLink(), 'https://x.test').search)).toEqual({ kind: 'check' })
+    expect(parseDeepLink('?check=1')).toBeNull()
+    expect(parseDeepLink('?check=')).toBeNull()
+    // A reminder's record still wins over it.
+    expect(parseDeepLink('?session=abc-123&check=open')).toEqual({ kind: 'session', sessionId: 'abc-123' })
+    window.history.replaceState({}, '', '/app/?check=open')
+    clearDeepLinkParams()
+    expect(window.location.search).toBe('')
   })
 
   it('ignores unrelated params, including the OAuth ones', () => {
