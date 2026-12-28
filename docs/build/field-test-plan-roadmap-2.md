@@ -451,6 +451,7 @@ Needs T7 merged. Uses Record A.
    - Expected: no second photo step, one draft (not two), and no "Strong evidence" style label.
    - Read the draft. It must not say "verified", "GPS-verified", or that the signature proves when the car arrived, left or where it was. Note any sentence that does.
    - Expected: neither the letter nor the note to you calls the I've left tap a departure time. The note says "the time you tapped I've left". Note any sentence that doesn't.
+   - Expected: nothing in the draft says or suggests that ParkProof, its reading or the sign let you park there, or until when. The sign's limit is given only in the sign's own words.
    - Expected: the letter's box grows with the letter (no scrolling inside it), and the caution "The AI draft is a starting point..." sits above the letter, not under the buttons.
 7. **Export evidence PDF**. Expected: Record A's PDF opens.
 
@@ -459,6 +460,7 @@ Needs T7 merged. Uses Record A.
    - "Driver (entered on the phone, not checked)" and a handover section.
    - Departure rows: "Tapped I've left (phone clock)" apart from "Signed by ParkProof (server clock)".
    - "Sign condition: Readable in the photo".
+   - "ParkProof Guidance": "You can park. Move by ..." while the 2P limit is ahead, or "Parking time ended at ..." after it. Never "Free to park".
    - The Windows paragraph in the verify steps (`certutil -decode`, `curl.exe`).
    - The closing statement: "It is not a legal finding about what happened. The council or court decides that."
    - No em-dashes anywhere. "Verified" only inside the openssl step ("Expect "Verified OK"").
@@ -468,6 +470,14 @@ Needs T7 merged. Uses Record A.
 10. Paste https://www.parkproof.com.au/?v=11 into a chat. Expected: the preview card's image has no "verified" claim.
 11. iPhone: switch the language to Tiếng Việt, open Record A and Settings, and look for the long em-dash. Switch back to English.
     - Expected: Record A's dates and times are in Vietnamese (the zone stays AEDT) and its AI confidence is translated. In the installed app the switch is instant and needs no connection.
+
+**What the PDF says ParkProof told you (iPhone, 4 min)**
+12. Scan a sign that doesn't let you park now: a No Stopping sign, a Clearway in its hours, a Bus Zone or a Loading Zone near you, or a clear photo of one.
+    - Expected: the headline "Don't park here" and, under the card, "Think this is wrong? You can still log this spot as evidence." with **Log it anyway**.
+    - Tap **Log it anyway**, skip the photos, **Save record**. This is **Record X**. Expected on the reminder screen: "Set reminders" and the check-in chips (1 hour and the rest), with no line saying "No posted expiry here". Go Home.
+    - Open Record X from History. **Export evidence PDF**. Expected: no "ParkProof Guidance" row anywhere in its table, and "Expires at" is a dash. Before this fix the row said "Free to park. No expiry shown on the sign."
+    - Optional (about 2 US cents): **Got a fine? Start here** with photo 6, set the date and time to while Record X was saved, **Draft an appeal with this record**. Expected: the letter quotes the sign's words and asks the council to review, and never says or suggests that ParkProof, its reading or the sign let you park.
+13. Open Record P (F9 and F10: your saved Area 25 permit, Yes to its question) from History. **Export evidence PDF**. Expected: the "ParkProof Guidance" row is there: "You can park. Move by ..." or, after that time, "Parking time ended at ...". With no time on the answer it says "You can park. No expiry shown on the sign."
 
 **Clean-up (not counted)**
 - Delete "Test sweep" and "Test sweep 2". Keep the clearway rule from F only if you want tonight's or tomorrow's alert as a bonus check.
@@ -481,6 +491,7 @@ Needs T7 merged. Uses Record A.
 - [ ] Driver and handover lines appear from real records
 - [ ] Appeal draft has no verdict label and no "verified" or "proves" claims, and never calls the tap a departure time
 - [ ] No em-dashes and no banned claims in the PDF, landing, verify, accuracy pages or one other language
+- [ ] Record X (saved after "Don't park here"): its PDF has no "ParkProof Guidance" row and its reminder screen no "No posted expiry here"; Record P's PDF keeps the row
 
 ---
 
@@ -511,6 +522,7 @@ A reminder counts as late when it lands more than 5 minutes after its time with 
 - A changed share link shows any details or the Directions link.
 - A shared copy offers I've left, photos, handover or share, or shows as an active card.
 - The notice comparison or the appeal draft says a signature proves when or where the car was, or uses "verified" about the record.
+- A PDF of a record saved after "Don't park here" says "You can park", "Free to park" or anything else that says ParkProof let you park, or an appeal draft from it says ParkProof or the sign let you park.
 - A back button on the installed iPhone can't be tapped.
 - Claude finds a permit type (accessible, resident or business) in the server logs.
 
