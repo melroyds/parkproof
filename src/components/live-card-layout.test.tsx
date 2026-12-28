@@ -2,8 +2,18 @@
 //
 // Home's live card (design audit, December 2026).
 //
+// RESP-04: Share and "+N more" sat over the card's top right, absolutely
+// placed, with a fixed padding on the heading for them. It was too little:
+// with two records, the label ran under them (48 px at 320 px in English, 73
+// in Italian) and a tap meant for the card could open Share. They now sit in
+// the heading's own row, which wraps, and the button that opens the record
+// is stretched under them, so a tap on the card's words still opens it.
+//
 // A11Y-17: the live dot pinged for as long as the car was parked.
-import { cleanup, render, screen } from '@testing-library/react'
+//
+// Only a browser lays the card out: e2e/specs/layout.android.spec.ts
+// measures it at 320 px, on a Pixel 7 and at 200%, in three languages.
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import type { ParkingSession } from '../types'
@@ -12,10 +22,11 @@ import workdayCardSource from './WorkdayCard.tsx?raw'
 
 vi.mock('../lib/use-session-photo', () => ({ useSessionPhoto: () => ({ status: 'missing' }) }))
 
+const ADDRESS = '123 Example Street, Melbourne VIC 3000'
 const record: ParkingSession = {
   id: 'rec-layout',
   arrived_at: new Date(Date.now() - 600_000).toISOString(),
-  location: { lat: -37.8136, lng: 144.9631, address: '123 Example Street, Melbourne VIC 3000' },
+  location: { lat: -37.8136, lng: 144.9631, address: ADDRESS },
   sign_photo: null,
   car_photo: null,
   rules: '2P',
@@ -42,6 +53,77 @@ function renderCard() {
 }
 
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)
+const zOf = (el: Element) => Number(classesOf(el).find((c) => /^z-\d+$/.test(c))?.slice(2) ?? NaN)
+
+describe('the live card with two records (audit RESP-04)', () => {
+  it("puts Share and +N more in the heading's own row, which wraps, never over the heading", () => {
+    const { share, more } = renderCard()
+    const controls = share.parentElement!
+    expect(more.parentElement).toBe(controls)
+    // Not placed over the card any more, and nothing on the card is padded for them.
+    expect(classesOf(controls)).not.toContain('absolute')
+    const card = controls.closest('.gf-card-lg')!
+    const padded = [card, ...card.querySelectorAll('*')].filter((el) => classesOf(el).some((c) => /^pr-\d+$/.test(c)))
+    expect(padded.map((el) => el.outerHTML.slice(0, 80))).toEqual([])
+    // The row holds the heading (the label and the address) and the two, and wraps them on a
+    // narrow screen rather than squeezing the heading under them.
+    const row = controls.parentElement!
+    expect(classesOf(row)).toEqual(expect.arrayContaining(['flex', 'flex-wrap']))
+    const heading = [...row.children].find((child) => child.contains(screen.getByText(ADDRESS)))
+    expect(heading, 'the address is in a block of the same row').toBeDefined()
+    expect(heading!.contains(screen.getByText(i18n.t('active.currentlyParked')))).toBe(true)
+    // The heading block has a width it keeps before the two wrap under it, and the label wraps.
+    expect(classesOf(heading!).some((c) => /^flex-\[1_1_[\d.]+rem\]$/.test(c))).toBe(true)
+    const label = screen.getByText(i18n.t('active.currentlyParked'))
+    expect(classesOf(label).filter((c) => /nowrap|truncate/.test(c))).toEqual([])
+  })
+
+  it('opens the record from a tap on its words, and Share and +N more keep their own taps', () => {
+    const { open, share, more, onOpen, onShare, onShowMore } = renderCard()
+    // No button inside a button: the open button holds neither.
+    expect(open.contains(share) || open.contains(more)).toBe(false)
+    fireEvent.click(share)
+    expect(onShare).toHaveBeenCalledWith(record)
+    fireEvent.click(more)
+    expect(onShowMore).toHaveBeenCalledTimes(1)
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(open)
+    expect(onOpen).toHaveBeenCalledWith(record)
+    // It is stretched over the heading and the countdown, under the two.
+    expect(classesOf(open)).toContain('absolute')
+    expect(classesOf(open).some((c) => /^-?inset-/.test(c))).toBe(true)
+    expect(zOf(share.parentElement!)).toBeGreaterThan(zOf(open))
+    expect(open.parentElement).toBe(share.parentElement!.parentElement)
+  })
+
+  it('reads as before: Share and +N more first, then the record, named by what its covered words say', () => {
+    const { open, share, more } = renderCard()
+    // Tab and a screen reader reach Share and +N more before the record, as before.
+    expect(share.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(more.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The words under the button are read as its name, not again on their own.
+    const name = open.getAttribute('aria-label') ?? ''
+    expect(name).toContain(ADDRESS)
+    for (const text of [ADDRESS, i18n.t('active.currentlyParked')]) {
+      expect(screen.getByText(text).closest('[aria-hidden="true"]'), `"${text}" is hidden from screen readers`).not.toBeNull()
+    }
+    // Share and +N more are never hidden.
+    expect(share.closest('[aria-hidden="true"]')).toBeNull()
+    expect(more.closest('[aria-hidden="true"]')).toBeNull()
+    // Each keeps a 44 px box of its own.
+    for (const control of [share, more]) expect(classesOf(control)).toEqual(expect.arrayContaining(['min-h-[44px]', 'min-w-[44px]']))
+  })
+
+  it('lets the walk back row stack, and its link wrap, when the words beside it would get too narrow (RESP-08)', () => {
+    renderCard()
+    const link = screen.getByRole('link', { name: i18n.t('active.walkBackAria') })
+    expect(classesOf(link).filter((c) => /nowrap/.test(c))).toEqual([])
+    const row = link.parentElement!
+    expect(classesOf(row)).toContain('flex-wrap')
+    const words = [...row.children].find((child) => child !== link)!
+    expect(classesOf(words).some((c) => /^flex-\[1_1_[\d.]+rem\]$/.test(c))).toBe(true)
+  })
+})
 
 /** The ping animation of a class list: its duration in seconds, its iteration count, and whether it waits for motion-safe. */
 function pingOf(classes: string[]): { seconds: number; count: number; motionSafe: boolean; others: string[] } {
