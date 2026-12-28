@@ -1,8 +1,8 @@
 // @vitest-environment node
 //
 // The guidance line on every PDF of a record ("You can park. Move by ..."),
-// written by scripts/_i18n_inject_pdf_free_to_park.mjs (the last script in
-// the i18n inject order). It means parking is allowed, never that it costs
+// written by scripts/_i18n_inject_pdf_free_to_park.mjs (after pdf_windows
+// in the i18n inject order). It means parking is allowed, never that it costs
 // nothing: English said "Free to park", which reads both ways, and from 22
 // May 2026 the Korean and Indonesian PDFs said "주차 무료" and "Bebas parkir",
 // which read as free of charge, on a document meant for a dispute. Italian

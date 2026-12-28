@@ -4,12 +4,15 @@
  * ParkingResult.tsx). Idempotent: running it twice leaves the files
  * byte-identical after the first run.
  *
- * Run order: LAST, after scripts/_i18n_inject_pdf_windows.mjs. The full
- * chain is fix_push, t6a, t8, t3, t5, t2, t4, t7, t6bc, fixlist_final,
- * copy_pass, t10_review, last_lows, delete_hardening, android_install,
- * pdf_windows, then this script. Never re-run the T0a to T1b scripts. The T4
- * script still carries the old `result.permit.noStandardApplies`, so running
- * T4 again brings it back until this script runs too. The copy pass
+ * Run order: after scripts/_i18n_inject_pdf_free_to_park.mjs. The full chain
+ * (CLAUDE.md, "The i18n inject order") is fix_push, t6a, t8, t3, t5, t2, t4,
+ * t7, t6bc, fixlist_final, copy_pass, t10_review, last_lows,
+ * delete_hardening, android_install, pdf_windows, pdf_free_to_park, this
+ * script, audit_language, audit_a11y, audit_leftovers, perf_language,
+ * audit_words, file_check and deleted_records. Never re-run the T0a to T1b
+ * scripts. The T4 script still carries the old
+ * `result.permit.noStandardApplies`, so running T4 again brings it back
+ * until this script runs too. The copy pass
  * (scripts/copy-pass/<locale>.json) and the T10 review
  * (scripts/t10-review/<locale>.json) must not carry any key this script
  * owns, which is checked below before anything is written, so running either
@@ -492,7 +495,10 @@ function main() {
   if (problems.length) fail(`\n  ${problems.join('\n  ')}`)
 
   for (const locale of LOCALES) {
-    const next = JSON.stringify(data[locale], null, 2) + '\n'
+    // Keep the file's own line endings (a Windows checkout has CRLF), so a
+    // run that changes no string writes nothing, as the scripts after it do.
+    const eol = original[locale].includes('\r\n') ? '\r\n' : '\n'
+    const next = (JSON.stringify(data[locale], null, 2) + '\n').replace(/\n/g, eol)
     if (next === original[locale]) {
       console.log(`unchanged ${locale}.json`)
       continue

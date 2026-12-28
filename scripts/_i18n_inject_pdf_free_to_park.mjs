@@ -7,13 +7,16 @@
  * Idempotent: running it twice leaves the files byte-identical after the
  * first run.
  *
- * Run order: LAST, after scripts/_i18n_inject_pdf_windows.mjs. The full chain
- * is fix_push, t6a, t8, t3, t5, t2, t4, t7, t6bc, fixlist_final, copy_pass,
- * t10_review, last_lows, delete_hardening, android_install, pdf_windows, then
- * this script. Never re-run the T0a to T1b scripts. No earlier script writes
- * these two keys. The copy pass (scripts/copy-pass/<locale>.json) and the T10
- * review (scripts/t10-review/<locale>.json) must not carry either, which is
- * checked below before anything is written.
+ * Run order: after scripts/_i18n_inject_pdf_windows.mjs, where PR #17 put
+ * it. The full chain (CLAUDE.md, "The i18n inject order") is fix_push, t6a,
+ * t8, t3, t5, t2, t4, t7, t6bc, fixlist_final, copy_pass, t10_review,
+ * last_lows, delete_hardening, android_install, pdf_windows, this script,
+ * audit_answers, audit_language, audit_a11y, audit_leftovers, perf_language,
+ * audit_words, file_check and deleted_records. None of the scripts after it
+ * writes either key. Never re-run the T0a to T1b scripts. No earlier script
+ * writes these two keys. The copy pass (scripts/copy-pass/<locale>.json) and
+ * the T10 review (scripts/t10-review/<locale>.json) must not carry either,
+ * which is checked below before anything is written.
  *
  * REWRITES (keys that were already there), all 9 locales:
  *   - `pdf.evidence.guidanceFree`: "You can park. Move by {{when}}."

@@ -4,12 +4,13 @@
  * make space on the device. Idempotent: running it twice leaves the files
  * byte-identical after the first run.
  *
- * Run order: at the end of the chain, after
- * scripts/_i18n_inject_pdf_windows.mjs. The full chain is fix_push, t6a, t8,
- * t3, t5, t2, t4, t7, t6bc, fixlist_final, copy_pass, t10_review,
- * last_lows, delete_hardening, android_install, pdf_windows, then the Tier 1
- * audit scripts: audit_answers and audit_language (written on another
- * branch) and this one, last. None of the three writes another's keys.
+ * Run order: after scripts/_i18n_inject_audit_language.mjs. The full chain
+ * (CLAUDE.md, "The i18n inject order") is fix_push, t6a, t8, t3, t5, t2, t4,
+ * t7, t6bc, fixlist_final, copy_pass, t10_review, last_lows,
+ * delete_hardening, android_install, pdf_windows, pdf_free_to_park, the Tier
+ * 1 audit scripts (audit_answers, audit_language and this one), then
+ * audit_leftovers, perf_language, audit_words, file_check and
+ * deleted_records. None of the three Tier 1 scripts writes another's keys.
  * Never re-run the T0a to T1b scripts. No other inject script or data file
  * writes the keys this script owns: the copy pass
  * (scripts/copy-pass/<locale>.json) and the T10 review
@@ -330,7 +331,10 @@ function main() {
   if (problems.length) fail(`\n  ${problems.join('\n  ')}`)
 
   for (const locale of LOCALES) {
-    const next = JSON.stringify(data[locale], null, 2) + '\n'
+    // Keep the file's own line endings (a Windows checkout has CRLF), so a
+    // run that changes no string writes nothing, as the scripts after it do.
+    const eol = original[locale].includes('\r\n') ? '\r\n' : '\n'
+    const next = (JSON.stringify(data[locale], null, 2) + '\n').replace(/\n/g, eol)
     if (next === original[locale]) {
       console.log(`unchanged ${locale}.json`)
       continue

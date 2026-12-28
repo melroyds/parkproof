@@ -15,12 +15,12 @@
  * upload of a deleted record names neither the account nor the record, so
  * this sentence adds no log disclosure.
  *
- * Run order: after scripts/_i18n_inject_file_check.mjs. The full
- * chain (CLAUDE.md, "The i18n inject order") is fix_push, t6a, t8, t3, t5,
- * t2, t4, t7, t6bc, fixlist_final, copy_pass, t10_review, last_lows,
- * delete_hardening, android_install, pdf_windows, audit_answers,
- * audit_language, audit_a11y, audit_leftovers, perf_language, audit_words,
- * file_check, deleted_records. It writes no other script's
+ * Run order: after scripts/_i18n_inject_file_check.mjs. The full chain
+ * (CLAUDE.md, "The i18n inject order") is fix_push, t6a, t8, t3, t5, t2, t4,
+ * t7, t6bc, fixlist_final, copy_pass, t10_review, last_lows,
+ * delete_hardening, android_install, pdf_windows, pdf_free_to_park,
+ * audit_answers, audit_language, audit_a11y, audit_leftovers, perf_language,
+ * audit_words, file_check, deleted_records. It writes no other script's
  * keys. Never re-run the T0a to T1b scripts. No other inject script or data
  * file writes the key this script owns: the copy pass
  * (scripts/copy-pass/<locale>.json) and the T10 review

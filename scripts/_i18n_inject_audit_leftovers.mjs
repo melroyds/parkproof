@@ -6,20 +6,21 @@
  * first run.
  *
  * Run order: after scripts/_i18n_inject_audit_a11y.mjs. The full chain
- * (CLAUDE.md, "The i18n inject order") is fix_push, t6a, t8, t3, t5, t2,
- * t4, t7, t6bc, fixlist_final, copy_pass, t10_review, last_lows,
- * delete_hardening, android_install, pdf_windows, audit_answers,
- * audit_language, audit_a11y, this one, then the Tier 2 scripts
- * perf_language, audit_words, file_check and deleted_records. Never re-run
- * the T0a to T1b scripts. No other inject script or data file writes the keys this
- * script owns: the copy pass (scripts/copy-pass/<locale>.json) and the T10
- * review (scripts/t10-review/<locale>.json) must not carry any of them,
- * which is checked below before anything is written, so running either of
- * them again after this script changes nothing. Both are new keys rather
- * than rewrites: the T10 review carries `result.permit.accessibleQuestion`
- * (el, id, vi), and `result.permitRequired.copy` keeps its reviewed text as
- * the Victorian line. The T4 script still writes the old question, which
- * nothing shows any more.
+ * (CLAUDE.md, "The i18n inject order") is fix_push, t6a, t8, t3, t5, t2, t4,
+ * t7, t6bc, fixlist_final, copy_pass, t10_review, last_lows,
+ * delete_hardening, android_install, pdf_windows, pdf_free_to_park,
+ * audit_answers, audit_language, audit_a11y, this one, then the Tier 2
+ * scripts perf_language, audit_words, file_check and deleted_records. Never
+ * re-run the T0a to T1b scripts. No other inject script or data file writes
+ * the keys this script owns: the copy pass (scripts/copy-pass/<locale>.json)
+ * and the T10 review (scripts/t10-review/<locale>.json) must not carry any
+ * of them, which is checked below before anything is written, so running
+ * either of them again after this script changes nothing. Both are new keys
+ * rather than rewrites: the T10 review carries
+ * `result.permit.accessibleQuestion` (el, id, vi), and
+ * `result.permitRequired.copy` keeps its reviewed text as the Victorian
+ * line. The T4 script still writes the old question, which nothing shows any
+ * more.
  *
  * ADDITIONS (new keys), both on the result screen:
  *   - `result.permit.accessibleHolderQuestion`: the question for a saved
