@@ -5,12 +5,13 @@
  * Idempotent: running it twice leaves the files byte-identical after the
  * first run.
  *
- * Run order: at the end of the chain, after
- * scripts/_i18n_inject_audit_a11y.mjs. The full chain is fix_push, t6a, t8,
- * t3, t5, t2, t4, t7, t6bc, fixlist_final, copy_pass, t10_review,
- * last_lows, delete_hardening, android_install, pdf_windows, audit_answers,
- * audit_language, audit_a11y, then this one, last. Never re-run the T0a to
- * T1b scripts. No other inject script or data file writes the keys this
+ * Run order: after scripts/_i18n_inject_audit_a11y.mjs. The full chain
+ * (CLAUDE.md, "The i18n inject order") is fix_push, t6a, t8, t3, t5, t2,
+ * t4, t7, t6bc, fixlist_final, copy_pass, t10_review, last_lows,
+ * delete_hardening, android_install, pdf_windows, audit_answers,
+ * audit_language, audit_a11y, this one, then the Tier 2 scripts
+ * perf_language, audit_words, file_check and deleted_records. Never re-run
+ * the T0a to T1b scripts. No other inject script or data file writes the keys this
  * script owns: the copy pass (scripts/copy-pass/<locale>.json) and the T10
  * review (scripts/t10-review/<locale>.json) must not carry any of them,
  * which is checked below before anything is written, so running either of

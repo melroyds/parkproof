@@ -2,7 +2,7 @@
 //
 // The line under the language button when a language can't be downloaded
 // (design audit PERF-02: only English is in the main chunk now), written by
-// scripts/_i18n_inject_perf_language.mjs (last in the i18n inject order).
+// scripts/_i18n_inject_perf_language.mjs (after audit_leftovers in the i18n inject order).
 // Every locale carries the script's text, so running it again changes
 // nothing and a hand edit shows up here. It takes no value: the language on
 // screen says it, whichever one was picked. Nothing in it is for a lawyer.
@@ -68,5 +68,51 @@ describe('the line when a language does not download', () => {
   it('the en line follows the reconnect line it is modelled on', () => {
     expect(at(en, 'language.loadFailed')).toBe("Couldn't load this language. Check your connection and try again.")
     expect(String(at(en, 'reminders.reconnect.failed'))).toMatch(/Check your connection and try again\.$/)
+  })
+})
+
+// node:fs, node:os, node:path, node:url and node:child_process through dynamic imports, so the browser
+// tsconfig needs no Node types.
+interface Fs {
+  mkdtempSync: (prefix: string) => string
+  readFileSync: (p: string) => Uint8Array
+  writeFileSync: (p: string, data: string) => void
+  rmSync: (p: string, o: { recursive: true; force: true }) => void
+}
+const fs = (await import('node:fs' as string)) as Fs
+const os = (await import('node:os' as string)) as { tmpdir: () => string }
+const path = (await import('node:path' as string)) as { join: (...parts: string[]) => string }
+const url = (await import('node:url' as string)) as { fileURLToPath: (u: URL) => string }
+const child = (await import('node:child_process' as string)) as {
+  execFileSync: (cmd: string, args: string[], o: { encoding: 'utf8' }) => string
+}
+const nodeBinary = (globalThis as unknown as { process: { execPath: string } }).process.execPath
+const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+
+// The locale files are CRLF in a Windows checkout (core.autocrlf). Like the other inject scripts written
+// since audit_leftovers, this one keeps each file's own line endings: it wrote LF, so its first run on a
+// Windows checkout rewrote all nine files, and every later script then kept the LF.
+describe('running the script', () => {
+  it.each([
+    ['CRLF', '\r\n'],
+    ['LF', '\n'],
+  ])('keeps %s line endings, and with its key already in every file writes nothing', (_name, eol) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-perf-language-'))
+    try {
+      const before: Record<string, string> = {}
+      for (const locale of script.LOCALES) {
+        const source = decode(fs.readFileSync(url.fileURLToPath(new URL(`../locales/${locale}.json`, import.meta.url))))
+        before[locale] = source.replace(/\r\n/g, '\n').replace(/\n/g, eol)
+        fs.writeFileSync(path.join(dir, `${locale}.json`), before[locale])
+      }
+      const scriptPath = url.fileURLToPath(new URL('../../scripts/_i18n_inject_perf_language.mjs', import.meta.url))
+      const out = child.execFileSync(nodeBinary, [scriptPath, '--dir', dir], { encoding: 'utf8' })
+      expect(out.match(/^unchanged /gm)).toHaveLength(script.LOCALES.length)
+      for (const locale of script.LOCALES) {
+        expect(decode(fs.readFileSync(path.join(dir, `${locale}.json`))), locale).toBe(before[locale])
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
