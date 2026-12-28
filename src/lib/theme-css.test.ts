@@ -8,11 +8,17 @@
 // in the installed app and in a tab, losing the photo, the answer or the
 // save form.
 //
+// THEME-08: no colour scheme, so the browser drew its own parts for a light
+// page on the dark vault; a contrast theme on Windows lost every card's
+// edge; and a printed record lost the vault and kept its light text on
+// white paper.
+//
 // RESP-07: nine 14 px text fields, and an iPhone zooms the page in when a
 // field under 16 px takes focus, and stays zoomed.
-import { describe, expect, it } from 'vitest'
-import { INDEX_CSS } from './test-support/css-colors'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { INDEX_CSS, colour, contrast } from './test-support/css-colors'
 import { allBlocks, blockAt, parseCss } from './test-support/css-blocks'
+import { navigationUrlForPoint } from './walk-back'
 
 interface Fs {
   readFileSync: (p: URL, enc: 'utf8') => string
@@ -24,6 +30,10 @@ const fs = (await import('node:fs' as string)) as Fs
 const SRC = new URL('../', import.meta.url)
 const read = (rel: string) => fs.readFileSync(new URL(rel, SRC), 'utf8')
 const CSS = parseCss(INDEX_CSS)
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 /** Every non-test .tsx file under src/, as [path relative to src, source]. */
 function componentSources(): [string, string][] {
@@ -55,6 +65,14 @@ function openingTags(src: string, names: string[]): { name: string; attrs: strin
   return out
 }
 
+/** The light surfaces of the focus ring's rule, as written in it (.bg-white, .bg-paper-50...). */
+function focusRingLightList(): string[] {
+  const code = INDEX_CSS.replace(/\/\*[\s\S]*?\*\//g, '')
+  const m = code.match(/:where\(([^)]*)\)\s*:is\([^)]*\):focus-visible\s*\{[^}]*outline-color/)
+  if (!m) throw new Error("index.css's focus ring rule for light surfaces moved: update this test")
+  return m[1].split(',').map((s) => s.trim())
+}
+
 describe('pull to refresh (audit RESP-10)', () => {
   it('is off on the page, in a tab as well as in the installed app, and only up and down', () => {
     const rule = blockAt(CSS, 'html, body')
@@ -63,6 +81,71 @@ describe('pull to refresh (audit RESP-10)', () => {
     // The sideways overscroll is the browser's own back and forward swipe: never touched.
     const anyOverscroll = allBlocks(CSS).flatMap(({ block }) => [...block.decls.keys()].filter((k) => k.startsWith('overscroll-behavior')))
     expect(anyOverscroll).toEqual(['overscroll-behavior-y'])
+  })
+})
+
+describe('colour scheme (audit THEME-08)', () => {
+  it('is dark on the vault and light on every light surface, the focus ring\'s list', () => {
+    expect(blockAt(CSS, ':root')?.decls.get('color-scheme')).toBe('dark')
+    const light = allBlocks(CSS).find(({ block, around }) => around.length === 0 && block.decls.get('color-scheme') === 'light')
+    expect(light, 'a top-level rule that makes light surfaces light').toBeDefined()
+    const list = light!.block.prelude.match(/^:where\((.*)\)$/)?.[1].split(',').map((s) => s.trim())
+    // The same surfaces, so a native checkbox, select or date picker is light wherever the focus
+    // ring turns dark, and a new light surface goes in both (focus-ring-contrast.test.ts keeps that
+    // list whole).
+    expect(list).toEqual(focusRingLightList())
+  })
+})
+
+describe('contrast themes (audit THEME-08)', () => {
+  it('give every card and glass row on the vault a border, and nothing changes outside them', () => {
+    const rule = blockAt(CSS, '@media (forced-colors: active)', '.gf-card, .gf-card-lg')
+    expect(rule, 'the rule in @media (forced-colors: active)').toBeDefined()
+    expect(rule!.decls.get('border')).toBe('1px solid CanvasText')
+    // Outside a contrast theme no rule gives a card a border, so nothing moves.
+    const outside = allBlocks(CSS).filter(
+      ({ block, around }) => !around.includes('@media (forced-colors: active)') && /gf-card/.test(block.prelude) && [...block.decls.keys()].some((k) => k.startsWith('border')),
+    )
+    expect(outside.map(({ block }) => block.prelude)).toEqual([])
+  })
+})
+
+describe('printing (audit THEME-08)', () => {
+  const print = (selector: string) => blockAt(CSS, '@media print', selector)
+
+  it('prints every text dark on white, with no shadow, glow or colour fade', () => {
+    expect(print('html, body')?.decls.get('background')).toBe('#fff !important')
+    const every = print('*, *::before, *::after')
+    expect(every).toBeDefined()
+    expect(Object.fromEntries(every!.decls)).toEqual({
+      color: 'var(--color-ink-900) !important',
+      background: 'transparent !important',
+      'box-shadow': 'none !important',
+      'text-shadow': 'none !important',
+      filter: 'none !important',
+      transition: 'none !important',
+    })
+    expect(contrast(colour('ink-900'), colour('white'))).toBeGreaterThan(7)
+  })
+
+  it('leaves out each screen\'s Back, the walking directions and what floats over the page, never the address', () => {
+    const hidden = (blockAt(CSS, '@media print')?.children ?? []).find((b) => b.decls.get('display') === 'none !important')
+    expect(hidden, 'a print rule that hides').toBeDefined()
+    const selectors = hidden!.prelude.split(',').map((s) => s.trim())
+    expect(selectors).toContain('.fixed')
+    const prefixes = selectors.map((s) => s.match(/^a\[href\^='([^']+)'\]$/)?.[1]).filter((p): p is string => !!p)
+    const hides = (url: string) => prefixes.some((p) => url.startsWith(p))
+    // Both kinds of walking directions src/lib/walk-back.ts makes: Apple Maps on an Apple device,
+    // Google Maps elsewhere.
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' })
+    expect(hides(navigationUrlForPoint({ lat: -37.81, lng: 144.96 })), 'Apple Maps directions').toBe(true)
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 7)' })
+    expect(hides(navigationUrlForPoint({ lat: -37.81, lng: 144.96 })), 'Google Maps directions').toBe(true)
+    // The record's address is a link to the map too: it is the address, so it prints.
+    expect(read('components/SessionDetail.tsx')).toContain('href={`https://www.google.com/maps?q=')
+    expect(hides('https://www.google.com/maps?q=-37.81,144.96'), 'the address').toBe(false)
+    // BackButton, every screen's Back, prints nothing.
+    expect(read('components/ui/BackButton.tsx')).toMatch(/className=\{`[^`]*\bprint:hidden\b/)
   })
 })
 

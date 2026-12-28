@@ -172,6 +172,20 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* ─── Colour scheme (audit THEME-08) ────────────────────────────────
+   The app sits on the dark vault, so the browser draws its own parts for a
+   dark page: scroll bars, and the defaults of a form control. Inside a light
+   surface it draws them for a light one, so a checkbox, a select, a date or
+   time field and their pickers on a white card or sheet stay light, as
+   before. The light surfaces are the focus ring's list (below): a new one
+   goes in both (src/lib/theme-css.test.ts). */
+:root {
+  color-scheme: dark;
+}
+:where(.bg-white, .bg-paper-50, .bg-paper-100, .bg-paper-200, .bg-brand-50, .bg-accent-50, .bg-amber-50, .bg-red-50) {
+  color-scheme: light;
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
@@ -295,6 +309,18 @@ html:lang(ko) {
 .gf-btn:hover { filter: drop-shadow(0 9px 20px rgba(11, 26, 20, 0.28)); }
 /* Its focus ring is drawn inside the clip: see "Focus ring" below. */
 
+/* ─── Contrast themes (audit THEME-08) ──────────────────────────────
+   A contrast theme on Windows (forced colours) takes away every fill and
+   shadow, and with them the edge of each card and of each glass row on
+   the vault, which are cards too. There they get a border in the theme's
+   own text colour. Nothing changes anywhere else. */
+@media (forced-colors: active) {
+  .gf-card,
+  .gf-card-lg {
+    border: 1px solid CanvasText;
+  }
+}
+
 /* ─── Landing-hero animation ───────────────────────────────────────────
    One-time sequence: the scan sweeps the sign, the verdict record rises in,
    the seal stamps on with a mint pulse. Each uses `both` fill so under
@@ -412,5 +438,40 @@ ul.overflow-hidden > li > button:focus-visible {
       select
     ):not(.text-base, .text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
     font-size: max(16px, 1em);
+  }
+}
+
+/* ─── Printing (audit THEME-08) ─────────────────────────────────────
+   A browser prints no backgrounds unless asked, so a printed record lost
+   the vault and kept its light text on white paper: 12 of its 34 runs of
+   text fell under 3:1. On paper every text is dark on white, with no
+   shadow or glow, and what only takes the driver somewhere else is left
+   out: each screen's Back (BackButton prints nothing), the walking
+   directions to the car (the two kinds src/lib/walk-back.ts makes, not the
+   address's own link to the map, which is the address) and what floats
+   over the page, the toasts and the sheets. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  body {
+    padding-bottom: 0 !important;
+  }
+  *,
+  *::before,
+  *::after {
+    color: var(--color-ink-900) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    /* So a control's colour fade can't leave its old light colour on paper. */
+    transition: none !important;
+  }
+  .fixed,
+  a[href^='https://maps.apple.com/?daddr='],
+  a[href^='https://www.google.com/maps/dir/'] {
+    display: none !important;
   }
 }
