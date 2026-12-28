@@ -29,6 +29,10 @@ export declare const MARKER_REMOVAL_TRIES: number
 export declare const MARKER_REMOVAL_BACKOFF_MS: number
 export declare function deletionMarkerKey(userId: string): string
 
+/** Deleted records: the refusal's code, and whether a row is a deleted record's tombstone. */
+export declare const ERR_RECORD_DELETED: 'ERR_RECORD_DELETED'
+export declare function isRecordTombstone(row: unknown): boolean
+
 export declare function isValidSessionId(id: unknown): boolean
 export declare function legacyPhotoKey(userId: string, sessionId: string, role: 'sign' | 'car' | 'ambient'): string
 export declare function refPhotoKey(userId: string, sessionId: string, sha256: string): string
@@ -46,7 +50,9 @@ export declare function readPhotoTarget(
 ): { sessionId: string; key: string; sha256?: string; role?: 'sign' | 'car' | 'ambient' }
 
 export declare function handleSessionsUpload(event: HandlerEvent): Promise<Row>
-export declare function handleSessionsList(event: HandlerEvent): Promise<{ sessions: Row[] }>
+export declare function handleSessionsList(
+  event: HandlerEvent,
+): Promise<{ sessions: Row[]; deleted: Array<{ id: string; deleted_at: string }> }>
 export declare function handleSessionsDelete(event: HandlerEvent): Promise<Row>
 export declare function handlePhotosPresign(event: HandlerEvent): Promise<Row>
 export declare function handlePhotosMaterialize(event: HandlerEvent): Promise<{ data_url: string | null }>

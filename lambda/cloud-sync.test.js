@@ -23,7 +23,15 @@ const fake = vi.hoisted(() => {
     const expr = input.ConditionExpression
     if (!expr) return true
     const values = input.ExpressionAttributeValues ?? {}
+    // A row that is there and isn't a deleted record's tombstone.
+    const live = current !== undefined && current.deleted_at === undefined
     if (expr === 'attribute_not_exists(#pk)') return current === undefined
+    if (expr === '#rev = :rev AND attribute_not_exists(#deleted_at)') return live && current.rev === values[':rev']
+    if (expr === 'attribute_exists(#pk) AND attribute_not_exists(#rev) AND attribute_not_exists(#deleted_at)') {
+      return live && current.rev === undefined
+    }
+    // The forms from before tombstones, as DynamoDB would judge them: a
+    // tombstone with the same rev passes, which is why they went.
     if (expr === '#rev = :rev') return current !== undefined && current.rev === values[':rev']
     if (expr === 'attribute_exists(#pk) AND attribute_not_exists(#rev)') return current !== undefined && current.rev === undefined
     throw new Error(`unexpected condition ${expr}`)
@@ -176,6 +184,7 @@ vi.mock('@aws-sdk/client-cognito-identity-provider', () => ({
 import {
   ALLOWED_SESSION_FIELDS,
   ERR_CONFLICT,
+  ERR_RECORD_DELETED,
   MAX_ADDENDA,
   MAX_UPLOAD_ATTEMPTS,
   MAX_USER_OBJECTS,
@@ -185,12 +194,14 @@ import {
   handleSessionsDelete,
   handleSessionsList,
   handleSessionsUpload,
+  isRecordTombstone,
   isValidSessionId,
   mergeAddendaRows,
   mergePhotoRefs,
   mergeSessionRows,
   refPhotoKey,
 } from './cloud-sync.js'
+import { handler } from './index.js'
 
 const USER = 'user-1111'
 const SID = '0f0e0d0c-0b0a-4908-8706-050403020100'
@@ -402,7 +413,9 @@ describe('POST /sessions/upload', () => {
   it('a row written before rev existed is updated under attribute_not_exists(rev)', async () => {
     fake.rows.set(`USER#${USER}|SESSION#${SID}`, { pk: `USER#${USER}`, sk: `SESSION#${SID}`, ...record({ signature: link0('old') }) })
     await handleSessionsUpload(event({ session: record() }))
-    expect(puts()[0].input.ConditionExpression).toBe('attribute_exists(#pk) AND attribute_not_exists(#rev)')
+    expect(puts()[0].input.ConditionExpression).toBe(
+      'attribute_exists(#pk) AND attribute_not_exists(#rev) AND attribute_not_exists(#deleted_at)',
+    )
     expect(storedRow().rev).toBe(1)
     expect(storedRow().signature.signature_base64).toBe('sig-old')
   })
@@ -572,13 +585,13 @@ describe('POST /photos/materialize', () => {
 })
 
 describe('POST /sessions/delete and GET /me/export', () => {
-  it('delete removes the row and every photo under the record, refs included, page by page', async () => {
+  it('delete replaces the row with a tombstone and removes every photo under the record, refs included, page by page', async () => {
     await handleSessionsUpload(event({ session: record() }))
     for (let i = 0; i < 1100; i++) fake.objects.set(`${USER}/${SID}/p/${String(i).padStart(64, '0')}.jpg`, { body: Buffer.from('') })
     fake.objects.set(`${USER}/${SID}/sign.jpg`, { body: Buffer.from('') })
     fake.objects.set(`${USER}/other/sign.jpg`, { body: Buffer.from('') })
     await handleSessionsDelete(event({ session_id: SID }))
-    expect(storedRow()).toBeUndefined()
+    expect(isRecordTombstone(storedRow())).toBe(true)
     expect([...fake.objects.keys()]).toEqual([`${USER}/other/sign.jpg`])
   })
 
@@ -590,6 +603,256 @@ describe('POST /sessions/delete and GET /me/export', () => {
       expect(s.chain_key).toBeUndefined()
       expect(s.rev).toBeUndefined()
     }
+  })
+})
+
+// The owner's test step C11 (XDEL-1): a record deleted on one device came
+// back from another, which found no row in its next listing and uploaded its
+// copy again. A tombstone now takes the row's place ("Deleted records" in
+// cloud-sync.js).
+describe('Deleted records: a tombstone in place of the row', () => {
+  const tombstoneOf = (id) => fake.rows.get(`USER#${USER}|SESSION#${id}`)
+  const setTombstone = (id, extra = {}) =>
+    fake.rows.set(`USER#${USER}|SESSION#${id}`, {
+      pk: `USER#${USER}`,
+      sk: `SESSION#${id}`,
+      id,
+      deleted_at: '2026-12-28T01:00:00.000Z',
+      rev: 1,
+      ...extra,
+    })
+  const addPhoto = (key) => fake.objects.set(key, { body: Buffer.from('late'), contentType: 'image/jpeg' })
+
+  it('keeps only the id, when it was deleted and a rev: none of the record, its secrets included', async () => {
+    await handleSessionsUpload(
+      event({
+        session: record({
+          note: 'by the bins',
+          chain_key: 'secret-chain-key',
+          permit_salt: 'f'.repeat(64),
+          permit_context: { type: 'accessible', area: null },
+          signature: link0('first'),
+          photos: [photoRef('sign', SHA_A)],
+        }),
+      }),
+    )
+    fake.calls.length = 0
+    const before = Date.now()
+    await expect(handleSessionsDelete(event({ session_id: SID }))).resolves.toEqual({ ok: true, session_id: SID })
+
+    const row = tombstoneOf(SID)
+    expect(Object.keys(row).sort()).toEqual(['deleted_at', 'id', 'pk', 'rev', 'sk'])
+    expect(row).toMatchObject({ pk: `USER#${USER}`, sk: `SESSION#${SID}`, id: SID, rev: 2 })
+    expect(Date.parse(row.deleted_at)).toBeGreaterThanOrEqual(before)
+    // Written unconditionally: the delete always wins, the upload's write is the conditional one.
+    const writes = puts()
+    expect(writes).toHaveLength(1)
+    expect(writes[0].input.ConditionExpression).toBeUndefined()
+    // The read that found the rev was strongly consistent.
+    const read = fake.calls.find((c) => c.service === 'ddb' && c.op === 'get')
+    expect(read.input.ConsistentRead).toBe(true)
+  })
+
+  it('a record with no row (its upload never landed) still gets a tombstone, for an upload still on its way', async () => {
+    await handleSessionsDelete(event({ session_id: SID }))
+    expect(tombstoneOf(SID)).toMatchObject({ id: SID, rev: 1 })
+    expect(isRecordTombstone(tombstoneOf(SID))).toBe(true)
+  })
+
+  it('deleting it again keeps the first tombstone and its time, and sweeps the photos again', async () => {
+    await handleSessionsDelete(event({ session_id: SID }))
+    const first = structuredClone(tombstoneOf(SID))
+    addPhoto(refPhotoKey(USER, SID, SHA_A))
+    fake.calls.length = 0
+    await handleSessionsDelete(event({ session_id: SID }))
+    expect(tombstoneOf(SID)).toEqual(first)
+    expect(puts()).toHaveLength(0)
+    expect([...fake.objects.keys()]).toEqual([])
+  })
+
+  it('the list keeps live rows in sessions as before, and gives tombstones in deleted, never as records', async () => {
+    for (const id of ['r1', 'r2', 'r3', 'r4']) await handleSessionsUpload(event({ session: record({ id }) }))
+    await handleSessionsDelete(event({ session_id: 'r2' }))
+    await handleSessionsDelete(event({ session_id: 'r4' }))
+    // A tombstone without its own id attribute: the sort key's.
+    setTombstone('r5')
+    delete tombstoneOf('r5').id
+    fake.objects.set(`${USER}/r1/sign.jpg`, { body: Buffer.from('x') })
+
+    const out = await handleSessionsList(event({}))
+    expect(out.sessions.map((s) => s.id)).toEqual(['r3', 'r1'])
+    for (const s of out.sessions) expect(s.deleted_at).toBeUndefined()
+    expect(out.deleted.map((d) => d.id)).toEqual(['r5', 'r4', 'r2'])
+    for (const d of out.deleted) {
+      expect(Object.keys(d).sort()).toEqual(['deleted_at', 'id'])
+      expect(typeof d.deleted_at).toBe('string')
+    }
+    // Live rows are hydrated as before.
+    expect(out.sessions.find((s) => s.id === 'r1').sign_photo).toBe(`https://signed.test/get/${USER}/r1/sign.jpg`)
+  })
+
+  it('refuses an upload of a deleted record with 409 ERR_RECORD_DELETED, writes nothing, and sweeps its photos again', async () => {
+    await handleSessionsUpload(event({ session: record() }))
+    await handleSessionsDelete(event({ session_id: SID }))
+    const tombstone = structuredClone(tombstoneOf(SID))
+    // A photo PUT through a URL presigned before the delete, landing after its sweep.
+    addPhoto(refPhotoKey(USER, SID, SHA_A))
+    addPhoto(refPhotoKey(USER, 'other', SHA_A))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    fake.calls.length = 0
+
+    await expect(handleSessionsUpload(event({ session: record({ note: 'still here' }) }))).rejects.toMatchObject({
+      statusCode: 409,
+      message: ERR_RECORD_DELETED,
+    })
+    expect(puts()).toHaveLength(0)
+    expect(tombstoneOf(SID)).toEqual(tombstone)
+    expect([...fake.objects.keys()]).toEqual([refPhotoKey(USER, 'other', SHA_A)])
+    // Names neither the account nor the record.
+    expect(console.log).toHaveBeenCalledWith('[parkproof.record] refused route=sessions/upload resweep_objects=1')
+  })
+
+  it("an upload racing the delete can't overwrite the tombstone, even with the rev it read", async () => {
+    // The delete read rev 4, an upload then wrote rev 5, and this upload read
+    // that rev 5. The tombstone lands just before this upload's write, with
+    // rev 4 + 1 = 5: a condition on the rev alone would let it through.
+    fake.rows.set(`USER#${USER}|SESSION#${SID}`, { pk: `USER#${USER}`, sk: `SESSION#${SID}`, rev: 5, ...record() })
+    let raced = false
+    fake.state.beforePut = async () => {
+      if (raced) return
+      raced = true
+      setTombstone(SID, { rev: 5 })
+    }
+    await expect(handleSessionsUpload(event({ session: record({ note: 'late' }) }))).rejects.toMatchObject({
+      statusCode: 409,
+      message: ERR_RECORD_DELETED,
+    })
+    expect(isRecordTombstone(tombstoneOf(SID))).toBe(true)
+    expect(tombstoneOf(SID).note).toBeUndefined()
+  })
+
+  it('a row from before rev existed: the tombstone landing first still wins', async () => {
+    fake.rows.set(`USER#${USER}|SESSION#${SID}`, { pk: `USER#${USER}`, sk: `SESSION#${SID}`, ...record() })
+    let raced = false
+    fake.state.beforePut = async () => {
+      if (raced) return
+      raced = true
+      const t = { pk: `USER#${USER}`, sk: `SESSION#${SID}`, id: SID, deleted_at: '2026-12-28T01:00:00.000Z' }
+      fake.rows.set(`USER#${USER}|SESSION#${SID}`, t)
+    }
+    await expect(handleSessionsUpload(event({ session: record({ note: 'late' }) }))).rejects.toMatchObject({ statusCode: 409 })
+    expect(isRecordTombstone(tombstoneOf(SID))).toBe(true)
+  })
+
+  it('a new record whose tombstone lands before its first write is refused too', async () => {
+    let raced = false
+    fake.state.beforePut = async () => {
+      if (raced) return
+      raced = true
+      setTombstone(SID)
+    }
+    await expect(handleSessionsUpload(event({ session: record() }))).rejects.toMatchObject({
+      statusCode: 409,
+      message: ERR_RECORD_DELETED,
+    })
+    expect(isRecordTombstone(tombstoneOf(SID))).toBe(true)
+  })
+
+  it(`answers ${ERR_CONFLICT}, not ${ERR_RECORD_DELETED}, only when the read after the last failed write finds no tombstone`, async () => {
+    await handleSessionsUpload(event({ session: record() }))
+    let writes = 0
+    fake.state.beforePut = async () => {
+      writes += 1
+      const row = storedRow()
+      // Every write meets another one first; the last one meets the delete.
+      if (writes === MAX_UPLOAD_ATTEMPTS) setTombstone(SID, { rev: row.rev + 1 })
+      else fake.rows.set(`USER#${USER}|SESSION#${SID}`, { ...row, rev: row.rev + 1 })
+    }
+    await expect(handleSessionsUpload(event({ session: record({ note: 'x' }) }))).rejects.toMatchObject({
+      statusCode: 409,
+      message: ERR_RECORD_DELETED,
+    })
+  })
+
+  it('an upload carrying deleted_at stores a record, never a tombstone', async () => {
+    await handleSessionsUpload(event({ session: { ...record(), deleted_at: '2026-12-28T01:00:00.000Z' } }))
+    expect(storedRow().deleted_at).toBeUndefined()
+    expect(isRecordTombstone(storedRow())).toBe(false)
+    expect(ALLOWED_SESSION_FIELDS).not.toContain('deleted_at')
+    // And the merge never takes it from a stored row either.
+    expect(mergeSessionRows({ ...record(), deleted_at: 'x' }, record()).deleted_at).toBeUndefined()
+  })
+
+  it('refuses a presign for a deleted record, even for a photo already stored, and sweeps its photos again', async () => {
+    await handleSessionsDelete(event({ session_id: SID }))
+    addPhoto(refPhotoKey(USER, SID, SHA_A))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    fake.calls.length = 0
+
+    await expect(handlePhotosPresign(event({ session_id: SID, sha256: SHA_A }))).rejects.toMatchObject({
+      statusCode: 409,
+      message: ERR_RECORD_DELETED,
+    })
+    await expect(handlePhotosPresign(event({ session_id: SID, role: 'car' }))).rejects.toMatchObject({ statusCode: 409 })
+    expect(s3Ops('head')).toHaveLength(0)
+    expect([...fake.objects.keys()]).toEqual([])
+    expect(console.log).toHaveBeenCalledWith('[parkproof.record] refused route=photos/presign resweep_objects=1')
+    // The record's row was read strongly consistent.
+    const reads = fake.calls.filter((c) => c.service === 'ddb' && c.op === 'get' && c.input.TableName === 'parkproof-sessions')
+    expect(reads).toHaveLength(2)
+    for (const r of reads) expect(r.input).toMatchObject({ Key: { pk: `USER#${USER}`, sk: `SESSION#${SID}` }, ConsistentRead: true })
+    // Another record of the account, saved or not yet, still gets its URL.
+    await expect(handlePhotosPresign(event({ session_id: 'r-new', sha256: SHA_B }))).resolves.toHaveProperty('url')
+  })
+
+  it('serves no photo of a deleted record, even one that landed after the sweep', async () => {
+    await handleSessionsDelete(event({ session_id: SID }))
+    addPhoto(refPhotoKey(USER, SID, SHA_A))
+    addPhoto(`${USER}/${SID}/sign.jpg`)
+    expect(await handlePhotosMaterialize(event({ session_id: SID, sha256: SHA_A }))).toEqual({ data_url: null })
+    expect(await handlePhotosMaterialize(event({ session_id: SID, role: 'sign' }))).toEqual({ data_url: null })
+    expect(s3Ops('get')).toHaveLength(0)
+  })
+
+  it('export leaves tombstones out, and its notes say what is kept of a deleted record', async () => {
+    for (const id of ['r1', 'r2']) await handleSessionsUpload(event({ session: record({ id }) }))
+    await handleSessionsDelete(event({ session_id: 'r2' }))
+    const out = await handleMeExport(event({}))
+    expect(out.sessions.map((s) => s.id)).toEqual(['r1'])
+    expect(out.notes).toContain('It leaves out the records you deleted')
+    expect(out.notes).toContain('random ID and when you deleted it')
+    expect(out.notes).not.toMatch(/\u2014/)
+  })
+
+  it('through index.js: 409 with exactly {"error":"ERR_RECORD_DELETED"}, an expected answer never logged as a handler error', async () => {
+    await handleSessionsDelete(event({ session_id: SID }))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const request = (path, body) =>
+      handler({
+        requestContext: {
+          http: { method: 'POST', path, sourceIp: '203.0.113.9' },
+          authorizer: { jwt: { claims: { sub: USER, email: 'x@example.test' } } },
+        },
+        body: JSON.stringify(body),
+      })
+    for (const [path, body] of [
+      ['/sessions/upload', { session: record() }],
+      ['/photos/presign', { session_id: SID, sha256: SHA_A }],
+    ]) {
+      const res = await request(path, body)
+      expect(res.statusCode, path).toBe(409)
+      expect(res.body, path).toBe('{"error":"ERR_RECORD_DELETED"}')
+    }
+    expect(errors).not.toHaveBeenCalled()
+    // A conflict is still an error worth logging.
+    fake.rows.set(`USER#${USER}|SESSION#r9`, { pk: `USER#${USER}`, sk: `SESSION#r9`, rev: 1, ...record({ id: 'r9' }) })
+    fake.state.beforePut = async () => {
+      const row = fake.rows.get(`USER#${USER}|SESSION#r9`)
+      fake.rows.set(`USER#${USER}|SESSION#r9`, { ...row, rev: row.rev + 1 })
+    }
+    expect((await request('/sessions/upload', { session: record({ id: 'r9' }) })).statusCode).toBe(409)
+    expect(errors).toHaveBeenCalledTimes(1)
   })
 })
 

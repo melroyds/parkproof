@@ -20,6 +20,7 @@ import webpush from 'web-push'
 import crypto from 'node:crypto'
 import tzlookup from 'tz-lookup'
 import {
+  ERR_RECORD_DELETED,
   handleMeDelete,
   handleMeExport,
   handlePhotosMaterialize,
@@ -3652,9 +3653,12 @@ export async function handler(event) {
         }
       } catch (err) {
         const status = err?.statusCode || 500
-        // 410 is a deleted account's other device being refused: expected,
-        // and cloud-sync.js has logged it as [parkproof.account] refused.
-        if (status !== 410) console.error(`${path} handler error (${status}):`, err)
+        // 410 is a deleted account's other device being refused, and 409
+        // ERR_RECORD_DELETED a deleted record's upload or presign: both
+        // expected, and cloud-sync.js has logged them as [parkproof.account]
+        // and [parkproof.record] refused.
+        const expected = status === 410 || (status === 409 && err?.message === ERR_RECORD_DELETED)
+        if (!expected) console.error(`${path} handler error (${status}):`, err)
         return {
           statusCode: status,
           headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
