@@ -215,6 +215,44 @@ html:lang(ko) {
   overflow-wrap: anywhere;
 }
 
+/* ─── Scripts with no capital letters (audit INT-12) ────────────────
+   Hindi and Punjabi join their letters along a line across the top: any
+   letter-spacing cuts it, and a label read as loose letters ("ਹੁਣ ਪਾਰਕ
+   ਕੀਤਾ ਹੋਇਆ"). Korean and Chinese have no capitals either, and spaced out
+   they read as loose syllables. So in those four languages the spaced,
+   capitalised labels and the headings' tightening go. In Greek the capitals
+   go (all-capital Greek drops its accents), and with them the spacing that
+   was there for capitals: spaced-out small letters read as loose letters
+   too. Keyed on the language of the text itself, so English inside
+   (lang="en") keeps its own look. src/lib/hero-layout.ts does the same for
+   the welcome drawing. */
+:is(:lang(hi), :lang(pa), :lang(ko), :lang(zh)):is(h1, h2, h3, h4, .font-display, .uppercase, [class*='tracking-']) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.uppercase:lang(el) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+/* Small text in Hindi and Punjabi: at 12 px, with marks above and below
+   its letters, it was hard to read in sun, and the marks met the next
+   line's. At least 14 px, and lines at least 1.6 tall (a taller line from
+   the component stays). */
+:is(:lang(hi), :lang(pa)):is(.text-xs, .text-2xs) {
+  font-size: 0.875rem;
+  line-height: max(1.6, var(--tw-leading, 1.6));
+}
+/* Display text keeps lines at least 1.1 tall in every language: the welcome
+   title's 0.95 let Hindi vowel marks touch the line below. A taller line a
+   component sets, in any language, stays: the answer card's headline keeps
+   1.4 in Hindi, 1.3 in Punjabi and 1.2 in Vietnamese (PR #18). Read from
+   --tw-leading, which every leading-* utility sets with its line height
+   (keywords and plain numbers only: a length there would make this rule
+   fall back to the parent's line height, src/lib/typography-css.test.ts). */
+:where(h1, h2, h3, h4, .font-display)[class*='leading-'] {
+  line-height: max(1.1, var(--tw-leading, 1.1));
+}
+
 /* Tabular figures for countdowns / timestamps so numbers feel measured. */
 .tnum { font-variant-numeric: tabular-nums; }
 
