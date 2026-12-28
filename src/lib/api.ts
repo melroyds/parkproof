@@ -189,6 +189,60 @@ export async function postJsonWithRetry<T>(
 }
 
 /**
+ * How long a job's status polls may go without an answer before the read is
+ * given up. A poll gets no answer when its request fails (a dead spot, a
+ * dropped connection, a phone gone offline) or when what comes back isn't
+ * JSON (a captive portal's sign-in page, answered with a 200). Either way
+ * the job runs on: the read is already paid for, and the job keeps its
+ * result for 10 minutes, so sending the poll again costs nothing, while
+ * giving up leaves the driver with Try again, a second paid read.
+ *
+ * 30 s is about 20 polls in a row at the poll's pace when each fails at
+ * once: enough for the dead spots between a sign and the car (a lift, a
+ * stairwell, a car park ramp, a cell handover), and well inside the 75 s
+ * budget, so a phone that has lost its connection for good hears so sooner.
+ * It is a time and not only a count because a request on a dead connection
+ * can take many seconds to fail: a count alone would multiply that wait.
+ * navigator.onLine doesn't change it: it stays true on a captive portal or
+ * a Wi-Fi with no internet, and is false in a tunnel the phone leaves a few
+ * seconds later, so it can't tell whether the next poll gets through.
+ */
+export const POLL_NO_ANSWER_LIMIT_MS = 30_000
+
+/** What one status poll got. */
+type PollAnswer =
+  /** The request failed, or what came back isn't JSON: no answer from the status route. */
+  | { kind: 'none' }
+  /** A transient 5xx (see TRANSIENT_STATUSES): the route is there, keep polling. */
+  | { kind: 'busy' }
+  /** Any other error status, with the route's own JSON body. */
+  | { kind: 'refused'; status: number; body: unknown }
+  /** The job's status, as JSON. */
+  | { kind: 'status'; body: unknown }
+
+/** One GET of a job's status route. Never throws. */
+async function pollStatus(url: string): Promise<PollAnswer> {
+  let resp: Response
+  try {
+    resp = await fetch(url, { method: 'GET' })
+  } catch {
+    return { kind: 'none' }
+  }
+  // Status endpoint is also fronted by API Gateway; a transient blip on a
+  // poll shouldn't fail the whole flow.
+  if (!resp.ok && TRANSIENT_STATUSES.has(resp.status)) return { kind: 'busy' }
+  let body: unknown
+  try {
+    body = JSON.parse(await resp.text())
+  } catch {
+    // Not JSON (the route answers in JSON, its errors too), or the
+    // connection dropped while the body came.
+    return { kind: 'none' }
+  }
+  return resp.ok ? { kind: 'status', body } : { kind: 'refused', status: resp.status, body }
+}
+
+/**
  * Async-polling helper. Some endpoints (sign-translate, draft-appeal) take
  * 30–50s on complex inputs — past API Gateway's hard 30s HTTP timeout. The
  * Lambda enqueues a job and returns 202 + job_id; we then poll the status
@@ -197,6 +251,12 @@ export async function postJsonWithRetry<T>(
  * Polling interval is intentionally aggressive (1500ms) because Claude
  * returns in a fairly tight window and a snappier user experience matters
  * more than the few extra DDB reads (cents per million).
+ *
+ * A poll that gets no answer (see POLL_NO_ANSWER_LIMIT_MS) is sent again at
+ * the same pace, within the same budget. Once polls have had no answer for
+ * that long, or the budget runs out while they have none, the read fails
+ * with the generic retry line (errors.genericRetry), never the browser's
+ * own words ("Failed to fetch", "Load failed").
  */
 export async function postJsonAndPoll<T>(
   path: string,
@@ -220,21 +280,31 @@ export async function postJsonAndPoll<T>(
   // polling if the work somehow goes missing.
   const POLL_INTERVAL_MS = 1500
   const MAX_POLLS = 50 // 50 × 1500ms = 75s ceiling
+  // Never the browser's own words for a failed request ("Failed to fetch").
+  const noAnswer = () => new ApiError(friendlyErrorFor(null), 0, false)
+  // When the first of the polls in a row with no answer was sent, or null
+  // while the last poll had one.
+  let noAnswerSince: number | null = null
 
   for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
     await sleep(POLL_INTERVAL_MS)
     const statusUrl = `${endpointUrl(path)}/status/${enqueueResp.job_id}`
-    const resp = await fetch(statusUrl, { method: 'GET' })
-    if (!resp.ok) {
-      if (TRANSIENT_STATUSES.has(resp.status)) {
-        // Status endpoint is also fronted by API Gateway; a transient blip
-        // on a poll shouldn't fail the whole flow. Keep trying.
-        continue
-      }
-      const detail = await safeReadDetail(resp)
-      throw new ApiError(friendlyErrorFor(detail, copy?.codes), resp.status, false, errCodeOf(detail))
+    const sentAt = Date.now()
+    const answer = await pollStatus(statusUrl)
+    if (answer.kind === 'none') {
+      // The job runs on and keeps its result: ask again, unless the polls
+      // have had no answer for too long (POLL_NO_ANSWER_LIMIT_MS).
+      noAnswerSince ??= sentAt
+      if (Date.now() - noAnswerSince >= POLL_NO_ANSWER_LIMIT_MS) throw noAnswer()
+      continue
     }
-    const payload = (await resp.json()) as {
+    noAnswerSince = null
+    if (answer.kind === 'busy') continue
+    if (answer.kind === 'refused') {
+      const detail = errorDetailOf(answer.body)
+      throw new ApiError(friendlyErrorFor(detail, copy?.codes), answer.status, false, errCodeOf(detail))
+    }
+    const payload = (answer.body ?? {}) as {
       status: 'pending' | 'done' | 'error'
       result: T | null
       error: string | null
@@ -253,9 +323,18 @@ export async function postJsonAndPoll<T>(
     }
     // 'pending' — keep polling
   }
+  // The budget ran out while the polls had no answer: the connection, not
+  // the server, as above.
+  if (noAnswerSince !== null) throw noAnswer()
   // Exhausted the poll budget still 'pending'. The work didn't finish in time,
   // which under load is heavy-load, not a too-complex sign.
   throw new ApiError(heavyLoad(), 504, true)
+}
+
+/** The error text in a JSON error body: its `error`, else the whole body (as safeReadDetail gives it). */
+function errorDetailOf(parsed: unknown): string {
+  const error = (parsed as { error?: unknown } | null)?.error
+  return typeof error === 'string' && error ? error : JSON.stringify(parsed)
 }
 
 async function safeReadDetail(resp: Response): Promise<string> {

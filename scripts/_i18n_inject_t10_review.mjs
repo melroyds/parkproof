@@ -286,11 +286,15 @@ const problems = checkParity(data)
 if (problems.length) fail(`\n  ${problems.join('\n  ')}`)
 
 for (const locale of LOCALES) {
-  const next = JSON.stringify(data[locale], null, 2) + '\n'
+  // Keep the file's own line endings (a Windows checkout has CRLF), so a
+  // run that changes no string writes nothing, as the scripts after it do.
+  const eol = original[locale].includes('\r\n') ? '\r\n' : '\n'
+  const next = (JSON.stringify(data[locale], null, 2) + '\n').replace(/\n/g, eol)
   if (next === original[locale]) {
     console.log(`unchanged ${locale}.json`)
     continue
   }
   writeFileSync(join(LOC, `${locale}.json`), next, 'utf8')
-  console.log(`updated   ${locale}.json (${Object.keys(review[locale]).length} reviewed)`)
+  // English is never reviewed, so it has no entry in `review`.
+  console.log(`updated   ${locale}.json (${Object.keys(review[locale] ?? {}).length} reviewed)`)
 }

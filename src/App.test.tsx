@@ -21,6 +21,8 @@ import { loadStorageNotice } from './lib/storage-notice'
 import { ORPHAN_PHOTO_AGE_MS, createMemoryPhotoBackend, putPhoto, setPhotoBackendForTests } from './lib/photo-store'
 import { endedStatusTime } from './lib/record-status'
 import { SYNC_ON_RETURN_INTERVAL_MS } from './lib/sync'
+import { pendingDeletes } from './lib/pending-deletes'
+import { isEndedOnThisDevice, markEndedOnThisDevice } from './lib/signing'
 import { clickOn } from './lib/test-support/click-on'
 import type { PushCancelResult } from './lib/push'
 import { buildArrivalContext } from './lib/evidence-chain'
@@ -886,7 +888,7 @@ describe('App and the photo store (T0b2)', () => {
   })
   afterEach(() => setPhotoBackendForTests(null))
 
-  it('Delete on the record screen runs the one delete path: record, photos, cloud copy, reminders', async () => {
+  it('Delete on the record screen runs the one delete path: record, photos, cloud copy, signing state, reminders', async () => {
     const sha = await putPhoto('rec-1', jpeg('sign'))
     await putPhoto('other', jpeg('other'))
     saveSession(
@@ -895,6 +897,7 @@ describe('App and the photo store (T0b2)', () => {
         photos: [{ role: 'sign', sha256: sha, captured_at: '2026-10-20T00:58:00.000Z', source: 'camera_input' }],
       }),
     )
+    markEndedOnThisDevice('rec-1')
     window.history.replaceState({}, '', '/app/?session=rec-1')
     renderApp(true)
 
@@ -904,19 +907,24 @@ describe('App and the photo store (T0b2)', () => {
     await waitFor(() => expect(photoKeys('rec-1')).toEqual([]))
     expect(photoKeys('other')).toHaveLength(1)
     expect(mocks.deleteCloudSession).toHaveBeenCalledWith('rec-1')
+    // Kept until the server confirms it, so a delete that fails is sent again.
+    expect([...pendingDeletes().keys()]).toEqual(['rec-1'])
+    // The signing state of a record that is gone, as for one deleted elsewhere.
+    expect(isEndedOnThisDevice('rec-1')).toBe(false)
     expect(mocks.cancelPushReminders).toHaveBeenCalledWith('rec-1')
     expect(mocks.cancelInTabReminders).toHaveBeenCalledWith('rec-1')
     // Back to History.
     expect(await screen.findByText(i18n.t('history.header'))).toBeTruthy()
   })
 
-  it('signed out, Delete leaves the cloud alone', () => {
+  it('signed out, Delete leaves the cloud alone for now, and keeps the delete for the sync after a sign-in', () => {
     saveSession(makeSession())
     window.history.replaceState({}, '', '/app/?session=rec-1')
     renderApp(false)
     click(i18n.t('session.deleteSession'))
     expect(getSession('rec-1')).toBeUndefined()
     expect(mocks.deleteCloudSession).not.toHaveBeenCalled()
+    expect([...pendingDeletes().keys()]).toEqual(['rec-1'])
   })
 
   it('startup GC deletes old photos of records that no longer exist, and nothing else', async () => {

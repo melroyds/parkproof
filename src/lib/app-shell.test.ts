@@ -23,6 +23,11 @@
 //
 // And what the page waits for: nothing from another site, or the app saved on
 // the phone stays blank on a weak signal.
+//
+// And the scripts the page runs: none from another site. A link with ?debug
+// used to load the latest eruda from jsDelivr, with no version and no
+// integrity check, into ParkProof's own origin, where the sign-in tokens, the
+// records and the photos are.
 import { describe, it, expect } from 'vitest'
 
 interface Fs {
@@ -381,6 +386,60 @@ describe('what the page waits for', () => {
       `<!-- <link ${outside} rel="stylesheet" /> -->`,
     ]
     expect(waitsFor([...waiting, ...fine].join('\n'))).toEqual(waiting)
+  })
+})
+
+/**
+ * What `html` would run from another site: a script tag's src, a script an
+ * inline script makes, and any absolute URL in an inline script's code.
+ * Comments don't count.
+ */
+function outsideScripts(html: string): string[] {
+  const found: string[] = []
+  for (const [, attrs, body] of html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    const src = /\ssrc=["']([^"']*)["']/.exec(attrs)?.[1]
+    if (src !== undefined && /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(src)) found.push(src)
+    if (/createElement\(\s*['"`]script['"`]\s*\)/.test(body)) found.push('createElement(script)')
+    for (const [, url] of body.matchAll(/['"`]((?:[a-z][a-z0-9+.-]*:)?\/\/[^'"`\s]+)['"`]/gi)) found.push(url)
+  }
+  return found
+}
+
+describe('the scripts the page runs', () => {
+  // Anyone can send a link. A script from another site runs as ParkProof,
+  // with the tokens in localStorage, the records and the photos, so a
+  // compromised package or CDN would have all of it.
+  it('are never from another site', () => {
+    expect(outsideScripts(fs.readFileSync(new URL('../index.html', SRC), 'utf8'))).toEqual([])
+  })
+
+  it('are found by the check above', () => {
+    const outside = [
+      '<script src="https://cdn.example/x.js"></script>',
+      '<script async src="//cdn.example/x.js"></script>',
+      // The block that loaded eruda behind ?debug.
+      `<script>
+        if (new URLSearchParams(window.location.search).has('debug')) {
+          var s = document.createElement('script')
+          s.src = 'https://cdn.example/npm/eruda'
+          document.head.appendChild(s)
+        }
+      </script>`,
+      "<script>import('https://cdn.example/m.js')</script>",
+    ]
+    const fine = [
+      '<script type="module" src="/src/main.tsx"></script>',
+      '<script>\n  window.global = window\n</script>',
+      `<!-- <script src="https://cdn.example/x.js"></script> -->`,
+      '<link rel="preconnect" href="https://fonts.example" />',
+    ]
+    expect(outsideScripts([...outside, ...fine].join('\n'))).toEqual([
+      'https://cdn.example/x.js',
+      '//cdn.example/x.js',
+      'createElement(script)',
+      'https://cdn.example/npm/eruda',
+      'https://cdn.example/m.js',
+    ])
   })
 })
 
