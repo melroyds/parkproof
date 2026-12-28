@@ -649,7 +649,9 @@
     "notANotice": "Ảnh đó có vẻ không phải là thông báo phạt đỗ xe. Hãy chụp chính tờ thông báo vi phạm.",
     "noticeHeavyLoad": "ParkProof đang quá tải nên chưa kịp đọc xong thông báo. Hãy đợi một phút rồi thử lại.",
     "noticeImageTooLarge": "Ảnh đó quá lớn. Hãy thử một ảnh khác của thông báo.",
-    "deleteAccountFailed": "Chưa xoá xong tài khoản của bạn. Các bản ghi của bạn trên thiết bị này vẫn còn nguyên. Hãy kiểm tra kết nối, rồi thử lại."
+    "deleteAccountFailed": "Chưa xoá xong tài khoản của bạn. Các bản ghi của bạn trên thiết bị này vẫn còn nguyên. Hãy kiểm tra kết nối, rồi thử lại.",
+    "signOutage": "ParkProof hiện không đọc được biển báo. Không phải do ảnh của bạn. Hãy thử lại sau vài phút.",
+    "tryAgainSamePhoto": "Thử lại với cùng ảnh đó"
   },
   "pdf": {
     "common": {

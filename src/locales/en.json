@@ -822,7 +822,9 @@
     "notANotice": "That photo doesn't look like a parking fine notice. Take a photo of the infringement notice itself.",
     "noticeHeavyLoad": "ParkProof is busy right now and couldn't finish reading the notice in time. Wait a minute and try again.",
     "noticeImageTooLarge": "That photo is too large. Try another photo of the notice.",
-    "deleteAccountFailed": "Couldn't finish deleting your account. Your records on this device are still here. Check your connection, then try again."
+    "deleteAccountFailed": "Couldn't finish deleting your account. Your records on this device are still here. Check your connection, then try again.",
+    "signOutage": "ParkProof can't read signs right now. It isn't your photo. Try again in a few minutes.",
+    "tryAgainSamePhoto": "Try again with the same photo"
   },
   "pdf": {
     "common": {

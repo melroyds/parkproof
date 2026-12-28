@@ -649,7 +649,9 @@
     "notANotice": "Quella foto non sembra un verbale di multa per sosta. Fotografa il verbale stesso.",
     "noticeHeavyLoad": "ParkProof è molto richiesto in questo momento e non è riuscito a finire di leggere il verbale in tempo. Aspetta un minuto e riprova.",
     "noticeImageTooLarge": "Quella foto è troppo grande. Prova con un'altra foto del verbale.",
-    "deleteAccountFailed": "Non siamo riusciti a completare l'eliminazione del tuo account. I tuoi record su questo dispositivo sono ancora qui. Controlla la connessione, poi riprova."
+    "deleteAccountFailed": "Non siamo riusciti a completare l'eliminazione del tuo account. I tuoi record su questo dispositivo sono ancora qui. Controlla la connessione, poi riprova.",
+    "signOutage": "ParkProof non riesce a leggere i cartelli in questo momento. Non dipende dalla tua foto. Riprova tra qualche minuto.",
+    "tryAgainSamePhoto": "Riprova con la stessa foto"
   },
   "pdf": {
     "common": {

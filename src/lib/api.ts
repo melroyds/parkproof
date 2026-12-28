@@ -58,12 +58,35 @@ export function endpointUrl(path: string): string {
 export class ApiError extends Error {
   status: number
   isTimeout: boolean
-  constructor(message: string, status: number, isTimeout: boolean) {
+  /** The server's ERR code when it gave one (ERR_SIGN_UNREADABLE and the like), else null. */
+  code: string | null
+  constructor(message: string, status: number, isTimeout: boolean, code: string | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.isTimeout = isTimeout
+    this.code = code
   }
+}
+
+/** The ERR code in a server's error text, or null for anything else (a raw message, an empty body). */
+function errCodeOf(raw: string | null | undefined): string | null {
+  return typeof raw === 'string' && /^ERR_[A-Z_]+$/.test(raw) ? raw : null
+}
+
+/**
+ * The codes that say the photo itself is the trouble: the sign in it can't
+ * be read, or the file is too big or of the wrong kind. Sending the same
+ * photo again would only fail again, and a read is paid, so the error
+ * screen's Try again opens the camera for these. For anything else (an
+ * outage, a timeout, the connection, a busy server) Try again sends the
+ * same photo again (design audit F13).
+ */
+const PHOTO_PROBLEM_CODES = new Set(['ERR_SIGN_UNREADABLE', 'ERR_IMAGE_TOO_LARGE', 'ERR_IMAGE_TYPE'])
+
+/** True when a failed sign reading failed because of its photo (see PHOTO_PROBLEM_CODES). */
+export function isPhotoProblem(err: unknown): boolean {
+  return err instanceof ApiError && err.code !== null && PHOTO_PROBLEM_CODES.has(err.code)
 }
 
 /**
@@ -72,20 +95,25 @@ export class ApiError extends Error {
  * friendly message rather than the raw HTTP detail. AWS API Gateway has
  * been observed returning 500 with body `{"message":"Service Unavailable"}`
  * when Lambda is slow OR when an integration upstream times out, so we
- * treat the whole 5xx range as transient.
+ * treat the whole 5xx range as transient. A second one in a row is a
+ * timeout when it is a 504 (nothing answered in time) and an outage
+ * otherwise: neither is the driver's photo (design audit F13).
  */
 const TRANSIENT_STATUSES = new Set([500, 502, 503, 504, 529])
+const TIMEOUT_STATUS = 504
 
 /** An i18n key and its English fallback (identical to en.json). */
 export type CopyKey = [key: string, fallback: string]
 
 /**
  * Copy for a route whose failures shouldn't be described as a sign scan
- * (the defaults talk about "this sign" and "your scan").
+ * (the defaults talk about reading signs and "your scan").
  */
 export interface ErrorCopy {
-  /** A second 5xx in a row. Default: errors.complexSignTimeout. */
+  /** A second 504 in a row: nothing answered in time. Default: errors.heavyLoad. */
   timeout?: CopyKey
+  /** A second 500, 502, 503 or 529 in a row: the server is failing. Default: errors.signOutage. */
+  outage?: CopyKey
   /** A job past its deadline, or polling that ran out. Default: errors.heavyLoad. */
   heavyLoad?: CopyKey
   /** Per ERR code, in place of the shared ERROR_CODE_KEYS entry. */
@@ -128,18 +156,22 @@ export async function postJsonWithRetry<T>(
         throw new ApiError(rateLimitedMessage(), 429, false)
       }
 
-      // Permanent / second-attempt failure → throw with a useful message
+      // A second 5xx in a row: a timeout (504) or an outage (the rest),
+      // never the photo's fault. It used to read "This sign took too long
+      // ... Try a clearer photo" whatever had failed (design audit F13).
+      if (TRANSIENT_STATUSES.has(resp.status)) {
+        const timedOut = resp.status === TIMEOUT_STATUS
+        const copy = timedOut ? opts.copy?.timeout : opts.copy?.outage
+        throw new ApiError(
+          copy ? tr(...copy) : timedOut ? heavyLoadMessage() : outageMessage(),
+          resp.status,
+          timedOut,
+        )
+      }
+
+      // Permanent failure → throw with a useful message, and its ERR code
       const detail = await safeReadDetail(resp)
-      const isTimeout = TRANSIENT_STATUSES.has(resp.status)
-      throw new ApiError(
-        isTimeout
-          ? opts.copy?.timeout
-            ? tr(...opts.copy.timeout)
-            : complexSignMessage()
-          : friendlyErrorFor(detail, opts.copy?.codes),
-        resp.status,
-        isTimeout,
-      )
+      throw new ApiError(friendlyErrorFor(detail, opts.copy?.codes), resp.status, false, errCodeOf(detail))
     } catch (err) {
       lastErr = err
       if (err instanceof ApiError) throw err
@@ -199,7 +231,8 @@ export async function postJsonAndPoll<T>(
         // on a poll shouldn't fail the whole flow. Keep trying.
         continue
       }
-      throw new ApiError(friendlyErrorFor(await safeReadDetail(resp), copy?.codes), resp.status, false)
+      const detail = await safeReadDetail(resp)
+      throw new ApiError(friendlyErrorFor(detail, copy?.codes), resp.status, false, errCodeOf(detail))
     }
     const payload = (await resp.json()) as {
       status: 'pending' | 'done' | 'error'
@@ -216,7 +249,7 @@ export async function postJsonAndPoll<T>(
       if (payload.error === 'JOB_TIMED_OUT') {
         throw new ApiError(heavyLoad(), 504, true)
       }
-      throw new ApiError(friendlyErrorFor(payload.error, copy?.codes), 500, false)
+      throw new ApiError(friendlyErrorFor(payload.error, copy?.codes), 500, false, errCodeOf(payload.error))
     }
     // 'pending' — keep polling
   }
@@ -243,25 +276,19 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Loads the friendly-error string for the timeout case. Pulled via the
- * react-i18next instance so the wording stays localised — but called from
- * non-React code, so we read it imperatively here rather than going through
- * the hook.
+ * The outage line, for a second 500, 502, 503 or 529 in a row on a sign
+ * reading: ParkProof can't read signs right now, and it isn't the photo.
+ * Read through the i18n instance on globalThis (this module stays free of
+ * React), with the English of en.json before it loads.
  */
-function complexSignMessage(): string {
-  // Lazy import the i18n instance — keeps this module free of React deps
-  // and lets callers run it in a worker if they ever want to.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const i18n = (globalThis as any).__parkproof_i18n
-  if (i18n && typeof i18n.t === 'function') {
-    const translated = i18n.t('errors.complexSignTimeout') as string
-    if (translated && translated !== 'errors.complexSignTimeout') return translated
-  }
-  // English fallback — matches the en.json copy. Keep them in sync.
-  return "This sign took too long to process. Usually means it has lots of stacked rules. Try a clearer photo, or crop in to just the rules that apply where you're parked."
+function outageMessage(): string {
+  return tr('errors.signOutage', "ParkProof can't read signs right now. It isn't your photo. Try again in a few minutes.")
 }
 
-/** Localised "we're under heavy load" message — used when a job is dropped/stuck. */
+/**
+ * Localised "we're under heavy load" message: a job dropped or stuck, and
+ * a second 504 in a row (a sign reading's timeout).
+ */
 function heavyLoadMessage(): string {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const i18n = (globalThis as any).__parkproof_i18n

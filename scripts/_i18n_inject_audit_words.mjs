@@ -56,6 +56,21 @@
  *   Each keeps the words of the locale's backup prompt for records, signed
  *   photos and browser, and zh-CN its full-width punctuation.
  *
+ * A sign reading the server failed (audit F13, src/lib/api.ts and the error
+ * screen in App.tsx). Any 500, 502, 503, 504 or 529 that survived its one
+ * retry read "This sign took too long ... Try a clearer photo", blaming the
+ * driver's photo for an outage, and Try again threw the photo away. A
+ * second 504 now reads as a timeout (errors.heavyLoad, as a job past its
+ * deadline already did), any other as an outage, and Try again sends the
+ * same photo. errors.complexSignTimeout stays in the files, unused: the
+ * copy pass writes it.
+ *   ADDITIONS:
+ *   - `errors.signOutage`: ParkProof can't read signs right now, it isn't
+ *     the photo, try again in a few minutes. Each locale's words for sign
+ *     and reading from its errors.offlineBody and errors.signUnreadable.
+ *   - `errors.tryAgainSamePhoto`: the error screen's Try again when it sends
+ *     the same photo, so the driver knows no new photo is needed.
+ *
  * Registers as the i18n rules set (CLAUDE.md): el εσύ, id kamu, zh-CN 你,
  * gender-neutral hi and pa. Terms from docs/legal-pdf-review-worksheet.md.
  * None of these keys is printed in a PDF, so the PDF fonts need no new
@@ -138,6 +153,28 @@ export const ADDITIONS = {
     el: 'Οι εγγραφές σου και οι υπογεγραμμένες φωτογραφίες τους φυλάσσονται μόνο σε αυτόν τον browser, σε αυτή τη συσκευή. Αν διαγράψεις τα δεδομένα του browser, διαγράφονται κι αυτές.',
     hi: 'आपके रिकॉर्ड और उनकी हस्ताक्षरित फोटो सिर्फ़ इस डिवाइस के इसी ब्राउज़र में रखी हैं। ब्राउज़र का डेटा मिटाने पर वे भी मिट जाती हैं।',
     pa: 'ਤੁਹਾਡੇ ਰਿਕਾਰਡ ਅਤੇ ਉਨ੍ਹਾਂ ਦੀਆਂ ਹਸਤਾਖਰਿਤ ਫੋਟੋਆਂ ਸਿਰਫ਼ ਇਸ ਡਿਵਾਈਸ ਦੇ ਇਸੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਰੱਖੀਆਂ ਹਨ। ਬ੍ਰਾਊਜ਼ਰ ਦਾ ਡੇਟਾ ਮਿਟਾਉਣ ਨਾਲ ਉਹ ਵੀ ਮਿਟ ਜਾਂਦੀਆਂ ਹਨ।',
+  },
+  'errors.signOutage': {
+    en: "ParkProof can't read signs right now. It isn't your photo. Try again in a few minutes.",
+    'zh-CN': 'ParkProof 现在无法读取标志。这不是你照片的问题。请过几分钟再试。',
+    vi: 'ParkProof hiện không đọc được biển báo. Không phải do ảnh của bạn. Hãy thử lại sau vài phút.',
+    id: 'ParkProof sedang tidak bisa membaca rambu. Ini bukan karena fotomu. Coba lagi beberapa menit lagi.',
+    ko: '지금은 ParkProof가 표지판을 읽을 수 없습니다. 사진 문제가 아닙니다. 몇 분 후 다시 시도해 주세요.',
+    it: 'ParkProof non riesce a leggere i cartelli in questo momento. Non dipende dalla tua foto. Riprova tra qualche minuto.',
+    el: 'Το ParkProof δεν μπορεί να διαβάσει πινακίδες αυτή τη στιγμή. Δεν φταίει η φωτογραφία σου. Δοκίμασε ξανά σε λίγα λεπτά.',
+    hi: 'ParkProof अभी साइन नहीं पढ़ पा रहा है। यह आपकी फोटो की वजह से नहीं है। कुछ मिनट बाद फिर कोशिश करें।',
+    pa: 'ParkProof ਇਸ ਵੇਲੇ ਚਿੰਨ੍ਹ ਨਹੀਂ ਪੜ੍ਹ ਪਾ ਰਿਹਾ। ਇਹ ਤੁਹਾਡੀ ਫੋਟੋ ਕਰਕੇ ਨਹੀਂ ਹੈ। ਕੁਝ ਮਿੰਟਾਂ ਬਾਅਦ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
+  },
+  'errors.tryAgainSamePhoto': {
+    en: 'Try again with the same photo',
+    'zh-CN': '用同一张照片重试',
+    vi: 'Thử lại với cùng ảnh đó',
+    id: 'Coba lagi dengan foto yang sama',
+    ko: '같은 사진으로 다시 시도',
+    it: 'Riprova con la stessa foto',
+    el: 'Δοκίμασε ξανά με την ίδια φωτογραφία',
+    hi: 'उसी फोटो से फिर कोशिश करें',
+    pa: 'ਉਸੇ ਫੋਟੋ ਨਾਲ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ',
   },
   'backupPrompt.addToHomeScreen': {
     en: 'Add to Home Screen',

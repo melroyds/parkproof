@@ -785,7 +785,9 @@
     "notANotice": "그 사진은 주차 벌금 통지서로 보이지 않습니다. 위반 통지서 자체를 찍어 주세요.",
     "noticeHeavyLoad": "지금 ParkProof에 요청이 많아 통지서를 제때 다 읽지 못했습니다. 1분 후 다시 시도해 주세요.",
     "noticeImageTooLarge": "사진이 너무 큽니다. 통지서를 다른 사진으로 찍어 보세요.",
-    "deleteAccountFailed": "계정 삭제를 완료하지 못했습니다. 이 기기에 있는 기록은 그대로 남아 있습니다. 연결 상태를 확인한 다음 다시 시도하세요."
+    "deleteAccountFailed": "계정 삭제를 완료하지 못했습니다. 이 기기에 있는 기록은 그대로 남아 있습니다. 연결 상태를 확인한 다음 다시 시도하세요.",
+    "signOutage": "지금은 ParkProof가 표지판을 읽을 수 없습니다. 사진 문제가 아닙니다. 몇 분 후 다시 시도해 주세요.",
+    "tryAgainSamePhoto": "같은 사진으로 다시 시도"
   },
   "pdf": {
     "common": {

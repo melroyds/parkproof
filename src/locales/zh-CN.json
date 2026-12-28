@@ -649,7 +649,9 @@
     "notANotice": "这张照片看起来不像停车罚款通知。请直接拍违章通知本身。",
     "noticeHeavyLoad": "ParkProof 目前繁忙,未能及时读完这张通知。请稍等一分钟后再试。",
     "noticeImageTooLarge": "这张照片太大了。请换一张通知的照片。",
-    "deleteAccountFailed": "账户删除没能完成。你在这台设备上的记录都还在。请检查网络连接，然后重试。"
+    "deleteAccountFailed": "账户删除没能完成。你在这台设备上的记录都还在。请检查网络连接，然后重试。",
+    "signOutage": "ParkProof 现在无法读取标志。这不是你照片的问题。请过几分钟再试。",
+    "tryAgainSamePhoto": "用同一张照片重试"
   },
   "pdf": {
     "common": {

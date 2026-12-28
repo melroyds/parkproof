@@ -39,6 +39,7 @@ import WorkdayCard from './components/WorkdayCard'
 import WorkdayView from './components/WorkdayView'
 import WorkdayEndDialog from './components/WorkdayEndDialog'
 import Toast, { type ToastNotice } from './components/Toast'
+import { isPhotoProblem } from './lib/api'
 import { refreshInterpretation, translateSign } from './lib/claude'
 import {
   deleteSession,
@@ -177,6 +178,17 @@ interface RecordView {
   back?: 'home' | 'actives'
 }
 
+/**
+ * What the error screen's Try again reads again, without a new photo
+ * (design audit F13): the photo just sent, with its place and capture time,
+ * or a record's re-check. Only for a failure that isn't the photo's own
+ * (isPhotoProblem): an outage, a timeout, a busy server or no connection.
+ * It is the driver's tap, and a paid read once it reaches the server.
+ */
+type ReadRetry =
+  | { kind: 'photo'; dataUrl: string; mediaType: string; coords: Coords; meta: PhotoCaptureMeta }
+  | { kind: 'recheck'; session: ParkingSession }
+
 interface ScanView<N extends 'clarify' | 'result' | 'logging' | 'noReadableSign'> {
   name: N
   result: ParkingRules
@@ -281,7 +293,8 @@ export type View =
    * the address bar.
    */
   | { name: 'shared'; token: string }
-  | { name: 'error'; message: string; offline?: boolean }
+  /** `retry`: a failed reading Try again sends again (ReadRetry). Without one, Try again opens the camera. */
+  | { name: 'error'; message: string; offline?: boolean; retry?: ReadRetry }
 
 /**
  * The departure sheet while it is open: the record being ended, the GPS fix
@@ -868,7 +881,13 @@ function App() {
     } catch (err) {
       if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
-      setView({ name: 'error', message, offline: isOffline() })
+      // Try again sends this photo again, unless the photo is the trouble
+      // (its sign unreadable, the file too big or the wrong kind): then a
+      // new one is needed, and the camera opens.
+      const retry: ReadRetry | undefined = isPhotoProblem(err)
+        ? undefined
+        : { kind: 'photo', dataUrl, mediaType, coords, meta: signPhotoMeta }
+      setView({ name: 'error', message, offline: isOffline(), retry })
     }
   }
 
@@ -977,8 +996,21 @@ function App() {
     } catch (err) {
       if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
-      setView({ name: 'error', message, offline: isOffline() })
+      // A re-check sends no photo: Try again runs the same re-check.
+      setView({ name: 'error', message, offline: isOffline(), retry: { kind: 'recheck', session } })
     }
+  }
+
+  /**
+   * The error screen's Try again, for a reading that failed through no
+   * fault of its photo (design audit F13): the same photo, or the same
+   * re-check, read again through the same path, so readSeq drops its
+   * answer if the driver goes back meanwhile. One tap, one read: nothing
+   * waits to send itself later, offline or not.
+   */
+  const retryRead = (retry: ReadRetry) => {
+    if (retry.kind === 'photo') void handleCapture(retry.dataUrl, retry.mediaType, retry.coords, retry.meta)
+    else void handleReuseSession(getSession(retry.session.id) ?? retry.session)
   }
 
   /**
@@ -1644,6 +1676,7 @@ function App() {
   }
 
   if (view.name === 'error') {
+    const retry = view.retry
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
         <div className="w-16 h-16 rounded-full bg-amber-50 border-2 border-amber-400 text-amber-700 flex items-center justify-center mb-4">
@@ -1658,11 +1691,13 @@ function App() {
           </p>
         </div>
         <div className="flex flex-col gap-2 w-full">
+          {/* With a reading to send again, Try again sends the same photo
+              (or re-check), and says so; otherwise it opens the camera. */}
           <button
-            onClick={openScan}
+            onClick={retry ? () => retryRead(retry) : openScan}
             className="bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 text-white font-semibold py-3 rounded-xl shadow-sm shadow-brand-900/10 transition-colors"
           >
-            {t('errors.tryAgain')}
+            {retry?.kind === 'photo' ? t('errors.tryAgainSamePhoto') : t('errors.tryAgain')}
           </button>
           <button
             onClick={goBack}

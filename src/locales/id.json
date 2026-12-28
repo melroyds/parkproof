@@ -785,7 +785,9 @@
     "notANotice": "Foto itu sepertinya bukan surat denda parkir. Foto langsung surat dendanya.",
     "noticeHeavyLoad": "ParkProof sedang sibuk saat ini dan tidak sempat selesai membaca surat denda. Tunggu sebentar lalu coba lagi.",
     "noticeImageTooLarge": "Foto itu terlalu besar. Coba foto lain dari surat dendanya.",
-    "deleteAccountFailed": "Akunmu belum selesai dihapus. Catatanmu di perangkat ini masih ada. Cek koneksimu, lalu coba lagi."
+    "deleteAccountFailed": "Akunmu belum selesai dihapus. Catatanmu di perangkat ini masih ada. Cek koneksimu, lalu coba lagi.",
+    "signOutage": "ParkProof sedang tidak bisa membaca rambu. Ini bukan karena fotomu. Coba lagi beberapa menit lagi.",
+    "tryAgainSamePhoto": "Coba lagi dengan foto yang sama"
   },
   "pdf": {
     "common": {
