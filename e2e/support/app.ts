@@ -430,6 +430,16 @@ export class ParkProofApp {
     await this.waitForHome()
   }
 
+  /**
+   * The whole of Home's card for an active record, for checking the words it
+   * shows. Since Tier 2 (RESP) the card's open button is an empty overlay that
+   * carries the card's name, with the words beside it, so text checks go
+   * through the card, not the button.
+   */
+  activeCardBox(): Locator {
+    return this.activeCard().locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " gf-card-lg ")][1]')
+  }
+
   /** Home's card for an active record ("Active parking record at ..., ... Tap for details."). */
   activeCard(): Locator {
     return this.page.getByRole('button', { name: startsWith('active.cardAria') })

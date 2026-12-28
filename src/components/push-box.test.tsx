@@ -150,7 +150,8 @@ describe('focus in the push box', () => {
     button.focus()
     fireEvent.click(button)
     await waitFor(() => expect(turnOff()).not.toBeNull())
-    expect(document.activeElement?.textContent).toBe(i18n.t('settings.pushSubscribed'))
+    // The hand-off runs in an effect after the render that shows the line, so wait for focus itself.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(i18n.t('settings.pushSubscribed')))
   })
 
   it('a refusal hands focus to the line that says notifications are blocked', async () => {
@@ -161,7 +162,7 @@ describe('focus in the push box', () => {
     button.focus()
     fireEvent.click(button)
     await screen.findByText(i18n.t('settings.pushDenied'))
-    expect(document.activeElement?.textContent).toBe(i18n.t('settings.pushDenied'))
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(i18n.t('settings.pushDenied')))
   })
 
   it('Turn off hands focus to Enable push, which takes its place', async () => {
@@ -191,7 +192,8 @@ describe('focus in the push box', () => {
     reconnect.focus()
     fireEvent.click(reconnect)
     await waitFor(() => expect(enable()).not.toBeNull())
-    expect(document.activeElement).toBe(enable())
+    // Enable push can render a tick before the effect that hands it focus runs (CI once caught it there).
+    await waitFor(() => expect(document.activeElement).toBe(enable()))
   })
 
   it('never takes focus for the check as the box opens', async () => {

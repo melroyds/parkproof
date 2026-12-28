@@ -223,7 +223,7 @@ test('[I3][I4][I5][I6][I7] the second browser opens the link: signed and unsigne
   await b.app.tap('common.done')
   expect(await b.app.waitForHome()).toBe('home')
   await expect(b.app.activeCard()).toHaveCount(1)
-  await expect(b.app.activeCard()).toContainText(t('active.noPostedRestrictions'))
+  await expect(b.app.activeCardBox()).toContainText(t('active.noPostedRestrictions'))
   await expect(b.page.getByText(exactly('active.morePill'))).toHaveCount(0)
   // History has the copy, once, marked Shared with you.
   await b.app.openHistory()
