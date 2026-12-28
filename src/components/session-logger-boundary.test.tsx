@@ -16,7 +16,7 @@ import { formatInZone, isSameDayInZone, zoneNameInZone } from '../lib/time-forma
 import type { ReverseGeocodeDetails } from '../lib/geocode'
 import type { StretchCheck } from '../lib/workday'
 import type { StopOutcome } from '../lib/workday-boundary'
-import type { LogDraft, ParkingRules, ParkingSession, RuleFlags } from '../types'
+import type { LogDraft, ParkingRules, ParkingSession, RuleFlags, SavedAnswer } from '../types'
 import BoundaryQuestion from './BoundaryQuestion'
 import SessionLogger from './SessionLogger'
 
@@ -93,11 +93,14 @@ const rules = (): ParkingRules => ({
   is_area_sign: false,
 })
 
-const draft = (): LogDraft => ({
+// The answer the result screen's card gave at Save, which the app always hands over: 'can_park' for the
+// parkable reading above. Only a 'can_park' record keeps the sign's until (savedExpiry).
+const draft = (saved_answer: SavedAnswer = 'can_park'): LogDraft => ({
   gate_acks: { meter_ticket: null, permit_zone: null, accessible_permit: null },
   permit_context: null,
   workday: { workday_id: W, leg_index: 1, previous_session_id: 'leg-0' },
   driver_name: null,
+  saved_answer,
 })
 
 type Fix = { lat: number; lng: number; accuracy: number } | 'pending'
@@ -133,10 +136,10 @@ afterEach(() => {
   setPhotoBackendForTests(null)
 })
 
-function renderLogger(r: ParkingRules = rules()) {
+function renderLogger(r: ParkingRules = rules(), savedAnswer: SavedAnswer = 'can_park') {
   const onComplete = vi.fn<(s: ParkingSession) => void>()
   const onCancel = vi.fn()
-  render(<SessionLogger rules={r} signPhoto={SIGN} draft={draft()} onComplete={onComplete} onCancel={onCancel} />)
+  render(<SessionLogger rules={r} signPhoto={SIGN} draft={draft(savedAnswer)} onComplete={onComplete} onCancel={onCancel} />)
   return { onComplete, onCancel }
 }
 const save = async () => {
@@ -213,6 +216,28 @@ describe('the boundary question', () => {
       screen.getByText(`Your limit on this stretch still runs from ${at(prev.arrived_at)}. Move the car off this stretch by ${at(signFirst)}.`),
     ).toBeTruthy()
     expect(screen.queryByText(new RegExp(`by ${at(prev.expires_at!)}`))).toBeNull()
+  })
+
+  // "Log it anyway" after "Don't park here": the record keeps no expiry of the sign's (savedExpiry), even when the
+  // reply carries an until. The line names the stretch's own limit, the one App saves the stop with
+  // (stopLimitFields, from the record's null expiry), never the sign's until the card didn't show.
+  it(`"I'm not sure" after "Don't park here": the line and the record leave out the sign's until`, async () => {
+    const prev = previousLeg() // the stretch's limit ends in 60 minutes
+    saveSession(prev)
+    const signFirst = new Date(now + 30 * MIN).toISOString()
+    const { onComplete } = renderLogger({ ...rules(), can_park_now: false, until: signFirst }, 'dont_park')
+    await waitFor(() => expect(question()).not.toBeNull())
+    fireEvent.click(screen.getByRole('radio', { name: "I'm not sure" }))
+    expect(
+      screen.getByText(`Your limit on this stretch still runs from ${at(prev.arrived_at)}. Move the car off this stretch by ${at(prev.expires_at!)}.`),
+    ).toBeTruthy()
+    expect(screen.queryByText(new RegExp(`by ${at(signFirst)}`))).toBeNull()
+    await save()
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+    const saved = onComplete.mock.calls[0][0]
+    expect(saved.saved_answer).toBe('dont_park')
+    expect(saved.expires_at).toBeNull()
+    expect(saved.boundary).toMatchObject({ answer: 'not_sure' })
   })
 
   it('a named boundary: the new-limit line, and the statement saved as the driver gave it', async () => {

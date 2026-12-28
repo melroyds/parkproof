@@ -11,7 +11,7 @@
 //     could park (saved_answer 'can_park');
 //   - no row at all after "Don't park here" or a permit condition's red
 //     line ('dont_park'). The live app printed "You can park. No expiry
-//     shown on the sign." there (a stop answer has no until), in the
+//     shown on the sign." there (such a record had no expiry), in the
 //     driver's own dispute document;
 //   - a record saved before the field: the lines when it has an expiry, no
 //     row when it has none (it can't tell);
@@ -149,7 +149,7 @@ describe('the guidance line in an evidence PDF', () => {
 
   it('a record saved after "Don\'t park here" prints no guidance row at all, in every language', async () => {
     for (const locale of ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa']) {
-      // A stop answer has no until; a permit condition's red line can have one.
+      // The logger saves no expiry for 'dont_park' (savedExpiry); one saved before that fix could have one.
       for (const expires_at of [null, EXPIRES]) {
         const text = await evidencePdfText(record({ expires_at, saved_answer: 'dont_park' }), locale)
         const compact = text.replace(/\s+/g, '')

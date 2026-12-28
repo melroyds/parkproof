@@ -363,8 +363,9 @@ export default function ReminderOptions({ session, onDone }: Props) {
 
   // === Empty states ===
   if (!session.expires_at) {
-    // No expiry: a no-sign park, an answer with no time limit, or a stop
-    // answer saved anyway. Different picker shape:
+    // No expiry: a no-sign park, an answer with no time limit, or a record
+    // saved after "Don't park here" or a permit condition's red line (it
+    // keeps none, savedExpiry). Different picker shape:
     // "remind me in N hours from now" instead of "X min before expiry".
     return <NoSignReminderPicker session={session} onDone={onDone} />
   }
@@ -481,8 +482,9 @@ export default function ReminderOptions({ session, onDone }: Props) {
 
 /**
  * Picker for OPEN-ENDED records: a no-sign park, an answer with no time
- * limit, or a record saved after "Don't park here" (a stop answer has no
- * until either). Different chips: instead of "X min before
+ * limit, or a record saved after "Don't park here" or a permit condition's
+ * red line (such a record keeps no expiry, whatever the reading's until:
+ * savedExpiry). Different chips: instead of "X min before
  * expiry", offer durations from now ("remind me in 1h / 2h / 4h / 8h").
  * "Remind me" books push and in-tab reminders just like the expiry path,
  * with absolute fire times; the calendar option stays.
@@ -589,9 +591,9 @@ function NoSignReminderPicker({ session, onDone }: Props) {
 
   // "No posted expiry here" says the sign gave no time limit: true after a
   // no-sign park, and after an answer that let the driver park with none.
-  // A record saved after "Don't park here" lands here too (a stop answer has
-  // no until), and so does one saved after a permit condition's red line
-  // with none: for them the line goes, and only the chips and their summary
+  // Every record saved after "Don't park here" or a permit condition's red
+  // line lands here too, since it keeps no expiry even when the reading had
+  // an until: for them the line goes, and only the chips and their summary
   // stay. A sign record that doesn't say what it was told gets none either.
   const intro = isNoSignReadRecord(session)
     ? t('unclearSign.remindIntro')

@@ -72,10 +72,14 @@
 // accessible permit holder ("DISABLED PERMIT HOLDERS 2P", say) is only in
 // the sign's own words, which the "With your permit" card below quotes.
 //
-// Nothing here changes what is signed: the gates, gate_acks, permit_context,
-// expires_at (until) and the reminders stay as they were. The record keeps
-// one thing more, unsigned: the answer the card gave when the driver saved
-// (savedAnswerFor, the record's saved_answer), which the PDFs read.
+// The gates, gate_acks and permit_context stay as they were. The record
+// keeps one thing more, unsigned: the answer the card gave when the driver
+// saved (savedAnswerFor, the record's saved_answer), which the PDFs and the
+// reminder screen read. That answer also decides the record's expiry: the
+// reading's until is saved, and signed in link 0, only for 'can_park', so a
+// record saved after "Don't park here" or the red line keeps no time the
+// card didn't show (savedExpiry in saved-answer.ts), and its reminders are
+// check-ins.
 import type { ParkingRules, SavedAnswer, SavedPermit } from '../types'
 import {
   matchPermitArea,

@@ -490,7 +490,7 @@ describe('the signed details of a shared record', () => {
     expect(screen.queryByText(/extra time from a permit/)).toBeNull()
   })
 
-  // A record saved after "Don't park here" has no limit (a stop answer has no until), and a link never
+  // A record saved after "Don't park here" has no limit (it keeps no expiry, savedExpiry), and a link never
   // says what the sender's result screen told them. "Limit read from the sign: No limit recorded" read
   // as leave to park with no limit, so with no limit the row names only what the record holds.
   it('with no limit signed, never says it was read from the sign', () => {

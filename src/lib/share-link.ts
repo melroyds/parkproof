@@ -162,13 +162,17 @@ export function shareExtrasOf(value: unknown): ShareExtras {
  * permit time is later than the standard limit): the standard limit then
  * equals the signed limit. A record whose own limit isn't its permit
  * context's `standard_until` (a sign exception gave the permit more time
- * in the signed limit itself) is permit-adjusted too.
+ * in the signed limit itself) is permit-adjusted too. A record with no
+ * limit of its own isn't: a record saved after "Don't park here" or a
+ * permit condition's red line keeps no expiry (savedExpiry), and its
+ * permit context's `standard_until` is then a time its card never showed.
  */
 export function permitAdjustedStandardUntil(session: ParkingSession): string | null {
   const standard = shareTime(session.permit_context?.standard_until)
   if (permitAdjustedUntil(session) !== null) return standard ?? shareTime(session.expires_at)
-  if (!standard) return null
-  return standard === shareTime(session.expires_at) ? null : standard
+  const signed = shareTime(session.expires_at)
+  if (!standard || !signed) return null
+  return standard === signed ? null : standard
 }
 
 export interface BuildShareOptions {

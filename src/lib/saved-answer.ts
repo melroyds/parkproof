@@ -36,3 +36,23 @@ export function isSavedAnswer(value: unknown): value is SavedAnswer {
 export function savedAnswerOf(session: Pick<ParkingSession, 'saved_answer'>): SavedAnswer | null {
   return isSavedAnswer(session.saved_answer) ? session.saved_answer : null
 }
+
+/**
+ * The expiry a record read from a sign is saved with (`expires_at`): the
+ * reading's until, as it came, when the card let the driver park
+ * ('can_park', a holder's time included), and none for any other answer.
+ * Link 0 signs it, and the countdown, Home's card, the reminders, the
+ * calendar file, a share and the PDF's "Expires at" all read it, so a time
+ * kept on a record saved after "Don't park here" or a permit condition's
+ * red line ("Don't park here without a permit.") read as leave to park
+ * until then, though the card showed that driver no time. It happened two
+ * ways: the red line over a reading with an until (an accessible bay ticked
+ * with no saved accessible permit, a zone tick where every saved zone permit
+ * is for another area, the accessible Yes at a zone that excepts accessible
+ * permits), and a stop answer that carries an until anyway, which the
+ * prompt asks the reader not to give and nothing enforces. A missing answer
+ * keeps none too: the result screen's Save always hands one over.
+ */
+export function savedExpiry(until: string | null | undefined, answer: unknown): string | null {
+  return answer === 'can_park' ? (until ?? null) : null
+}
