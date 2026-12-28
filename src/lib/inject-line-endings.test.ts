@@ -12,6 +12,12 @@
 // the ones CLAUDE.md says to run again after an earlier script, and
 // t10_review then threw at its log line (English has no review), before it
 // wrote the eight reviewed locales.
+//
+// The task scripts before copy_pass wrote LF too. Run again on today's
+// files they write their own keys back as they first wrote them (the copy
+// pass, the T10 review and the scripts after them write today's text back),
+// so they can't say "unchanged": each must write the same text on a CRLF
+// copy as on an LF copy, in the line endings it found.
 import { describe, expect, it } from 'vitest'
 
 // node:fs, node:os, node:path, node:url and node:child_process through dynamic imports, so the browser
@@ -52,6 +58,9 @@ const SCRIPTS = [
   'file_check',
   'deleted_records',
 ]
+
+/** The task scripts before copy_pass, in the order CLAUDE.md gives. */
+const EARLY_SCRIPTS = ['fix_push', 't6a', 't8', 't3', 't5', 't2', 't4', 't7', 't6bc', 'fixlist_final']
 
 const CASES = SCRIPTS.flatMap((script) => [
   [script, 'CRLF', '\r\n'],
@@ -101,6 +110,61 @@ describe('the inject scripts from copy_pass on', () => {
       }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+/** The dotted keys a script prints with --list (its own keys). */
+function listedKeys(scriptPath: string): string[] {
+  const out = child.execFileSync(nodeBinary, [scriptPath, '--list'], { encoding: 'utf8' })
+  return out
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/)[0])
+    .filter((key) => key.length > 0)
+}
+
+/** `source` (a locale file) without these dotted keys, as the scripts write JSON. */
+function withoutKeys(source: string, keys: string[]): string {
+  const data = JSON.parse(source) as Record<string, unknown>
+  for (const key of keys) {
+    const parts = key.split('.')
+    let node: unknown = data
+    for (const part of parts.slice(0, -1)) node = (node as Record<string, unknown> | undefined)?.[part]
+    if (node && typeof node === 'object') delete (node as Record<string, unknown>)[parts[parts.length - 1]]
+  }
+  return JSON.stringify(data, null, 2) + '\n'
+}
+
+describe('the task scripts before copy_pass', () => {
+  it.each(EARLY_SCRIPTS)('%s writes the same text on CRLF and LF copies, each in the line endings it found', (script) => {
+    const scriptPath = url.fileURLToPath(new URL(`../../scripts/_i18n_inject_${script}.mjs`, import.meta.url))
+    // t7's own-key guard refuses today's files, where the T10 review rewrote
+    // some of its keys, so its keys come out of the copy and it adds them.
+    const without = script === 't7' ? listedKeys(scriptPath) : []
+    expect(script !== 't7' || without.length > 0).toBe(true)
+    const results: Record<string, Record<string, string>> = {}
+    const updated: Record<string, number> = {}
+    for (const eol of ['\r\n', '\n']) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-inject-eol-'))
+      try {
+        for (const locale of LOCALES) {
+          const source = decode(fs.readFileSync(url.fileURLToPath(new URL(`../locales/${locale}.json`, import.meta.url))))
+          const lf = source.replace(/\r\n/g, '\n')
+          fs.writeFileSync(path.join(dir, `${locale}.json`), (without.length ? withoutKeys(lf, without) : lf).replace(/\n/g, eol))
+        }
+        const out = child.execFileSync(nodeBinary, [scriptPath, '--dir', dir], { encoding: 'utf8' })
+        updated[eol] = out.match(/^updated /gm)?.length ?? 0
+        results[eol] = Object.fromEntries(
+          LOCALES.map((locale) => [locale, decode(fs.readFileSync(path.join(dir, `${locale}.json`)))]),
+        )
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
+    }
+    // Only the files whose text it changes, whichever line endings it found.
+    expect(updated['\r\n']).toBe(updated['\n'])
+    for (const locale of LOCALES) {
+      expect(results['\r\n'][locale] === results['\n'][locale].replace(/\n/g, '\r\n'), `${script} ${locale}.json`).toBe(true)
     }
   })
 })
