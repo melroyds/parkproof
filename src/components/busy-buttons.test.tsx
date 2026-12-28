@@ -82,6 +82,11 @@ vi.mock('../lib/sync', async (original) => ({
 vi.mock('../lib/auth', async (original) => ({
   ...(await original<typeof import('../lib/auth')>()),
   signIn: () => g.signIn.start(),
+  signUp: () => g.signUp.start(),
+  confirmSignUp: () => g.confirmSignUp.start(),
+  resendConfirmationCode: () => g.resend.start(),
+  forgotPassword: () => g.forgot.start(),
+  confirmForgotPassword: () => g.confirmForgot.start(),
 }))
 vi.mock('../lib/federated-auth', async (original) => ({
   ...(await original<typeof import('../lib/federated-auth')>()),
@@ -161,7 +166,7 @@ beforeAll(async () => {
 })
 beforeEach(() => {
   localStorage.clear()
-  for (const name of ['pdf', 'evidenceFile', 'exportData', 'deleteAccount', 'mirror', 'signIn', 'subscribe', 'reconnect', 'feedback', 'permission']) {
+  for (const name of ['pdf', 'evidenceFile', 'exportData', 'deleteAccount', 'mirror', 'signIn', 'signUp', 'confirmSignUp', 'resend', 'forgot', 'confirmForgot', 'subscribe', 'reconnect', 'feedback', 'permission']) {
     g[name] = gate<unknown>()
   }
   setPhotoBackendForTests(createMemoryPhotoBackend())
@@ -282,6 +287,75 @@ describe('sign-in', () => {
     fireEvent.click(button)
     fireEvent.submit(button.closest('form')!)
     expect(g.signIn.calls()).toBe(1)
+  })
+
+  /** The sign-up step, filled in. */
+  function toSignUp() {
+    render(withAuth(<AuthFlow onDone={noop} onCancel={noop} />))
+    fireEvent.click(screen.getByRole('button', { name: t('auth.noAccount') }))
+    fireEvent.change(screen.getByLabelText(t('auth.email')), { target: { value: 'driver@example.com' } })
+    // On sign-up the password's label carries its help line too.
+    fireEvent.change(screen.getByLabelText(new RegExp(`^${t('auth.password')}`)), { target: { value: 'longpassword1' } })
+    return screen.getByRole('button', { name: t('auth.createAccountBtn') })
+  }
+
+  /** On to the verify step. */
+  async function toVerify() {
+    fireEvent.click(toSignUp())
+    await act(async () => g.signUp.open({ userSub: 'u-1' }))
+    fireEvent.change(screen.getByLabelText(t('auth.verificationCode')), { target: { value: '123456' } })
+  }
+
+  it('Create account keeps focus while it creates the account, and neither a tap nor Enter sends it again', () => {
+    const create = toSignUp()
+    tap(create)
+    expect(create.textContent).toBe(t('auth.creatingAccount'))
+    expectBusyWithFocus(create)
+    fireEvent.click(create)
+    fireEvent.submit(create.closest('form')!)
+    expect(g.signUp.calls()).toBe(1)
+  })
+
+  it('Verify keeps focus while it checks the code, and neither a tap nor Enter sends it again', async () => {
+    await toVerify()
+    const verify = screen.getByRole('button', { name: t('auth.verifyBtn') })
+    tap(verify)
+    expect(verify.textContent).toBe(t('auth.verifying'))
+    expectBusyWithFocus(verify)
+    fireEvent.click(verify)
+    fireEvent.submit(verify.closest('form')!)
+    expect(g.confirmSignUp.calls()).toBe(1)
+  })
+
+  it('Re-send the code keeps focus while it sends, and ignores another tap', async () => {
+    await toVerify()
+    const resend = screen.getByRole('button', { name: t('auth.resendCode') })
+    tap(resend)
+    expectBusyWithFocus(resend)
+    fireEvent.click(resend)
+    expect(g.resend.calls()).toBe(1)
+  })
+
+  it('Send reset code, then Reset password, each keep focus while they work', async () => {
+    render(withAuth(<AuthFlow onDone={noop} onCancel={noop} />))
+    fireEvent.click(screen.getByRole('button', { name: t('auth.forgotPasswordLink') }))
+    fireEvent.change(screen.getByLabelText(t('auth.email')), { target: { value: 'driver@example.com' } })
+    const send = screen.getByRole('button', { name: t('auth.sendResetCode') })
+    tap(send)
+    expect(send.textContent).toBe(t('auth.sending'))
+    expectBusyWithFocus(send)
+    fireEvent.submit(send.closest('form')!)
+    expect(g.forgot.calls()).toBe(1)
+
+    await act(async () => g.forgot.open(undefined))
+    fireEvent.change(screen.getByLabelText(t('auth.codeFromEmail')), { target: { value: '123456' } })
+    fireEvent.change(screen.getByLabelText(t('auth.newPassword')), { target: { value: 'longpassword2' } })
+    const reset = screen.getByRole('button', { name: t('auth.resetPasswordBtn') })
+    tap(reset)
+    expect(reset.textContent).toBe(t('auth.saving'))
+    expectBusyWithFocus(reset)
+    fireEvent.submit(reset.closest('form')!)
+    expect(g.confirmForgot.calls()).toBe(1)
   })
 })
 

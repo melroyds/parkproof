@@ -6,7 +6,8 @@
 // page from scrolling by hand while any aria-modal layer is open, stops a
 // panel's own scrolling at its ends, and keeps the scrollbar's room so the
 // page doesn't shift sideways. This reads the stylesheet and the sheets'
-// source; e2e/specs/sheet-scroll.android.spec.ts drags on a real browser.
+// source. e2e/specs/sheet-scroll.android.spec.ts drags a finger in a real
+// browser.
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
