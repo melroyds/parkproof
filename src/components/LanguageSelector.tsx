@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import AU from 'country-flag-icons/react/3x2/AU'
 import CN from 'country-flag-icons/react/3x2/CN'
@@ -9,7 +9,9 @@ import IT from 'country-flag-icons/react/3x2/IT'
 import GR from 'country-flag-icons/react/3x2/GR'
 import IN from 'country-flag-icons/react/3x2/IN'
 import { SUPPORTED_LANGUAGES, type LanguageCode } from '../lib/i18n'
+import { languageListPlacement, type ListPlacement } from '../lib/language-list-placement'
 import { useBackLayer } from '../lib/use-back-nav'
+import { TOAST_SPACE_VAR } from './Toast'
 
 /**
  * Map of ISO 3166-1 alpha-2 country code → flag component. Centralised so
@@ -55,6 +57,17 @@ const FLAG_COMPONENTS: Record<string, typeof AU> = {
  * off its right border, the focus ring's right side and the check mark, and
  * making the page scroll sideways (the delta review of the audit fixes). It
  * is never wider than the screen less 24 px each side (audit RESP-05).
+ *
+ * Top to bottom, it opens where all nine rows fit, under the button or over
+ * it; where they can't, on the side with more room, no taller than that
+ * room, and it scrolls inside itself. It stays clear of the notice at the
+ * bottom of the screen (the room the toast keeps, --toast-space), the
+ * screen's edges and the iPhone's safe areas, so every row can be reached
+ * without scrolling the page first: at 320 px its last rows sat under the
+ * storage notice, and on Home under the hero image they ran off the screen
+ * (the fourth review). lib/language-list-placement.ts decides; this measures
+ * the button and the list as the list opens, again when the screen changes
+ * size, and when a notice comes or goes while it is open.
  */
 export default function LanguageSelector({ align = 'center' }: { align?: 'center' | 'end' } = {}) {
   const { t, i18n } = useTranslation()
@@ -105,6 +118,39 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
     }
   }, [open, close])
 
+  // Where the open list goes and how tall it may be, measured as it opens,
+  // before the browser paints it (see above).
+  const [placement, setPlacement] = useState<ListPlacement | null>(null)
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const trigger = triggerRef.current
+    if (!open || !list || !trigger) return
+    const place = () => {
+      const button = trigger.getBoundingClientRect()
+      const cover = Number.parseFloat(document.documentElement.style.getPropertyValue(TOAST_SPACE_VAR)) || 0
+      setPlacement(
+        languageListPlacement({
+          triggerTop: button.top,
+          triggerBottom: button.bottom,
+          viewportHeight: window.innerHeight,
+          // Every row, whatever height the list has now, and its border.
+          listHeight: list.scrollHeight + list.offsetHeight - list.clientHeight,
+          bottomCover: cover,
+        }),
+      )
+    }
+    place()
+    window.addEventListener('resize', place)
+    // A notice coming or going changes the room it keeps on <html>.
+    const notices = new MutationObserver(place)
+    notices.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+    return () => {
+      window.removeEventListener('resize', place)
+      notices.disconnect()
+    }
+  }, [open])
+  const side = placement?.side ?? 'below'
+
   const handlePick = (code: LanguageCode) => {
     void i18n.changeLanguage(code)
     close()
@@ -145,7 +191,17 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
           aria-label={t('language.title')}
           // Escape closes the list, so the storage notice leaves that Escape to it (Toast.tsx).
           data-closes-on-escape=""
-          className={`absolute ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} mt-2 z-20 w-56 max-w-[calc(100vw-3rem)] bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden`}
+          data-side={side}
+          className={`absolute ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} ${side === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'} z-20 w-56 max-w-[calc(100vw-3rem)] bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-y-auto overscroll-contain`}
+          style={
+            placement
+              ? {
+                  maxHeight: placement.inset
+                    ? `calc(${placement.room}px - env(safe-area-inset-${placement.inset}, 0px))`
+                    : `${placement.room}px`,
+                }
+              : undefined
+          }
         >
           {SUPPORTED_LANGUAGES.map((lang) => {
             const Flag = FLAG_COMPONENTS[lang.country]

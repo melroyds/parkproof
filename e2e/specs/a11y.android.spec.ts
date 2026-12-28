@@ -21,6 +21,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, t } from '../support/test'
 import { quickNoSignRecord } from '../support/area-fixes'
+import { leave } from '../support/area-kd'
 
 const RECORDS_DELETED = 2
 
@@ -248,6 +249,99 @@ function languageButton(page: Page): Locator {
 /** The open language list. */
 function languageList(page: Page): Locator {
   return page.locator('ul[data-closes-on-escape]')
+}
+
+interface ListCheck {
+  /** Rows the list's own scrolling couldn't bring wholly inside its box, clear of the notice. */
+  unreachable: number[]
+  listTop: number
+  listBottom: number
+  /** The top of the storage notice, or the bottom of the screen without one. */
+  limit: number
+  /** How far the page moved while every row was brought into view. */
+  pageMoved: number
+}
+
+/**
+ * With the list open: its box, and each row brought into view as a keyboard or a
+ * swipe through the list would (scrollIntoView, nearest): it must land wholly
+ * inside the list's box, above the notice, with the page itself never moving.
+ */
+async function checkOpenList(page: Page): Promise<ListCheck> {
+  return page.evaluate((noticeText) => {
+    const ul = document.querySelector('ul[data-closes-on-escape]') as HTMLElement
+    const words = [...document.querySelectorAll('p')].find((p) => p.textContent === noticeText)
+    const limit = words?.parentElement ? words.parentElement.getBoundingClientRect().top : window.innerHeight
+    const startY = window.scrollY
+    const box = ul.getBoundingClientRect()
+    const unreachable: number[] = []
+    const rows = [...ul.querySelectorAll('li')]
+    rows.forEach((li, i) => {
+      li.scrollIntoView({ block: 'nearest' })
+      const r = li.getBoundingClientRect()
+      const inside = r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 && r.bottom <= limit + 0.5 && r.top >= -0.5
+      if (!inside) unreachable.push(i)
+    })
+    return { unreachable, listTop: box.top, listBottom: box.bottom, limit, pageMoved: Math.abs(window.scrollY - startY) }
+  }, NOTICE_TEXT)
+}
+
+/** Open the list, check it, and close it again with its button. */
+async function expectListFits(page: Page, where: string): Promise<void> {
+  await expect(languageList(page)).toHaveCount(0)
+  await languageButton(page).click()
+  await expect(languageList(page)).toBeVisible()
+  const check = await checkOpenList(page)
+  expect(check.listTop, `${where}: the list's top is on the screen`).toBeGreaterThanOrEqual(0)
+  expect(check.listBottom, `${where}: the list ends above the notice, or the screen's bottom`).toBeLessThanOrEqual(check.limit)
+  expect(check.unreachable, `${where}: every row can be brought into the list's box`).toEqual([])
+  expect(check.pageMoved, `${where}: the page itself never moved`).toBe(0)
+  await languageButton(page).click()
+  await expect(languageList(page)).toHaveCount(0)
+}
+
+// The fourth review of the fixes: at 320 px the open language list's last rows sat under the storage notice, and on
+// Home under the hero image (no live card) they ran off the bottom of the screen, reachable only by scrolling the
+// page first. The list now opens where its rows fit, else on the side with more room, no taller than that room, and
+// scrolls inside itself.
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+]) {
+  const size = `${viewport.width} x ${viewport.height}`
+  test(`[a11y] every row of the open language list can be reached above the notice without moving the page, on ${size}`, async ({ app, page }) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize(viewport)
+    expect(await app.open()).toBe('welcome')
+    await expectListFits(page, 'the welcome screen')
+    await storageWasFull(page)
+    await expect(storageNotice(page)).toBeVisible()
+    await expectListFits(page, 'the welcome screen with the notice')
+    await page.keyboard.press('Escape')
+    await expect(storageNotice(page)).toHaveCount(0)
+
+    // Home with a live card.
+    await quickNoSignRecord(app)
+    expect(await app.waitForHome()).toBe('home')
+    await expectListFits(page, 'Home with a card')
+    await storageWasFull(page)
+    await expect(storageNotice(page)).toBeVisible()
+    await expectListFits(page, 'Home with a card and the notice')
+    await page.keyboard.press('Escape')
+    await expect(storageNotice(page)).toHaveCount(0)
+
+    // Home with no live card: the button under the hero image.
+    await app.openActiveRecord()
+    await leave(app)
+    await app.goHome()
+    await expect(app.activeCard()).toHaveCount(0)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expectListFits(page, 'Home with no card')
+    await storageWasFull(page)
+    await expect(storageNotice(page)).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expectListFits(page, 'Home with no card and the notice')
+  })
 }
 
 // The audit's RESP-05, the part PR #18 left: the first-visit language list overflowed at every phone width, and at

@@ -254,3 +254,71 @@ describe('Where the list opens', () => {
     expect(appSource).toMatch(/<section className="[^"]*\bmax-w-md mx-auto w-full\b[^"]*">/)
   })
 })
+
+// The fourth review of the audit fixes: at 320 px the open list's last rows sat under the storage notice, and on Home
+// under the hero image they ran off the screen, reachable only by scrolling the page first. The list now opens where
+// its rows fit, else on the side with more room, no taller than that room, and scrolls inside itself. The real layout
+// is checked in e2e (a11y.android.spec.ts); here, what the list is told from the button's place and the notice's room.
+describe('How tall the list may be', () => {
+  /** Nine rows and their padding, as the browser lays them out. */
+  const LIST = 406
+  let button = new DOMRect(100, 24, 120, 44)
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('aria-expanded') ? button : new DOMRect(0, 0, 0, 0)
+    })
+    Object.defineProperty(HTMLUListElement.prototype, 'scrollHeight', { configurable: true, get: () => LIST })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 568 })
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLUListElement.prototype, 'scrollHeight')
+    Reflect.deleteProperty(window, 'innerHeight')
+    document.documentElement.style.removeProperty('--toast-space')
+  })
+
+  async function openList() {
+    render(
+      <Shell>
+        <LanguageSelector align="end" />
+      </Shell>,
+    )
+    tap(screen.getByRole('button', { name: triggerName('English') }))
+    await settle()
+    return list()
+  }
+
+  it('under the button, clear of the bottom safe area, and it scrolls inside itself', async () => {
+    button = new DOMRect(100, 24, 120, 44)
+    const ul = await openList()
+    expect(ul.getAttribute('data-side')).toBe('below')
+    expect(ul.className.split(/\s+/)).toEqual(expect.arrayContaining(['top-full', 'mt-2', 'overflow-y-auto', 'overscroll-contain']))
+    expect(ul.style.maxHeight).toBe(`calc(${568 - 68 - 16}px - env(safe-area-inset-bottom, 0px))`)
+  })
+
+  it('with the storage notice up, no taller than the room above the notice', async () => {
+    document.documentElement.style.setProperty('--toast-space', '176px')
+    button = new DOMRect(100, 24, 120, 44)
+    const ul = await openList()
+    expect(ul.getAttribute('data-side')).toBe('below')
+    expect(ul.style.maxHeight).toBe(`${568 - 176 - 68 - 16}px`)
+  })
+
+  it('over the button when there is more room there, clear of the top safe area', async () => {
+    button = new DOMRect(100, 360, 120, 44)
+    const ul = await openList()
+    expect(ul.getAttribute('data-side')).toBe('above')
+    expect(ul.className.split(/\s+/)).toEqual(expect.arrayContaining(['bottom-full', 'mb-2']))
+    expect(ul.className.split(/\s+/)).not.toContain('top-full')
+    expect(ul.style.maxHeight).toBe(`calc(${360 - 16}px - env(safe-area-inset-top, 0px))`)
+  })
+
+  it('a notice that comes while the list is open takes its room', async () => {
+    button = new DOMRect(100, 76, 120, 44)
+    const ul = await openList()
+    expect(ul.style.maxHeight).toBe(`calc(${568 - 120 - 16}px - env(safe-area-inset-bottom, 0px))`)
+    await act(async () => {
+      document.documentElement.style.setProperty('--toast-space', '176px')
+    })
+    expect(list().style.maxHeight).toBe(`${568 - 176 - 120 - 16}px`)
+  })
+})

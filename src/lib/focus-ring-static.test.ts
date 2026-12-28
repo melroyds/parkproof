@@ -99,7 +99,7 @@ const LIGHT = LIGHT_RULE ? listIn(LIGHT_RULE.selector, ':where') : []
 const CHAMFER = rule(':is(.gf-card, .gf-card-lg):focus-visible')
 const CHAMFER_LIGHT = rule(`:is(.gf-card, .gf-card-lg):is(${LIGHT.join(', ')}):focus-visible`)
 const SUMMARY = rule('details.overflow-hidden > summary:focus-visible')
-const LIST_BUTTON = rule('ul.overflow-hidden > li > button:focus-visible')
+const LIST_BUTTON = rule('ul.overflow-y-auto > li > button:focus-visible')
 const GF_BTN = rule('.gf-btn:focus-visible')
 const PROGRAMMATIC = rule("[tabindex='-1']:focus-visible")
 
@@ -169,11 +169,12 @@ describe('the focus rules in index.css', () => {
   })
 
   // The code review of the audit fixes: the open language list's buttons fill a list that clips its
-  // overflow, which cut the left and right of their ring away. Their ring is drawn inside them.
+  // overflow, which cut the left and right of their ring away. Their ring is drawn inside them. The list
+  // scrolls inside itself where its rows don't all fit (the fourth review), which clips as much.
   it('draw the ring inside the buttons of a list that clips: the language list', () => {
     const src = fs.readFileSync(new URL('components/LanguageSelector.tsx', SRC), 'utf8')
-    const list = src.match(/<ul\b[\s\S]*?className="([^"]*)"/)?.[1] ?? ''
-    expect(list.split(/\s+/), 'the list clips its overflow').toContain('overflow-hidden')
+    const list = src.match(/<ul\b[\s\S]*?className=\{?["`]([^"`]*)["`]/)?.[1] ?? ''
+    expect(list.split(/\s+/), 'the list clips its overflow, and scrolls').toContain('overflow-y-auto')
     expect(src, 'its items are buttons').toMatch(/<li\b[^>]*>\s*<button\b/)
     expect(LIST_BUTTON.decls.get('outline-offset')).toBe('-4px')
   })

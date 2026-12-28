@@ -265,8 +265,9 @@ details.overflow-hidden > summary:focus-visible {
 }
 /* The same for a button that fills a list which clips its overflow: the
    language list on Home, whose clip rounds the row of the language in use,
-   cut the ring's sides off. */
-ul.overflow-hidden > li > button:focus-visible {
+   cut the ring's sides off. It scrolls inside itself where all its rows
+   don't fit (overflow-y-auto), which clips as much. */
+ul.overflow-y-auto > li > button:focus-visible {
   outline-offset: -4px;
 }
 /* The primary button's chamfer (.gf-btn) clips any outline, and a pine ring
