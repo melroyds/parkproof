@@ -42,6 +42,7 @@ const EVERY_ICON: Record<IconName, true> = {
   share: true,
   key: true,
   briefcase: true,
+  accessible: true,
 }
 const NAMES = Object.keys(EVERY_ICON) as IconName[]
 

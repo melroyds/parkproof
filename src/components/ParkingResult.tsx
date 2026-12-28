@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { useTranslation } from 'react-i18next'
 import type { Jurisdiction, ParkingRules, SavedPermit } from '../types'
 import Icon from './Icon'
+import SignWords from './SignWords'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
@@ -19,6 +20,14 @@ import {
   type PermitCheck,
   type ResultAnswers,
 } from '../lib/permit-answer'
+import {
+  UNSURE_REASON_KEYS,
+  answerHeadlineFor,
+  answerStateFor,
+  permitConditionWithoutHolder,
+  savedAnswerFor,
+  unsureCheckKey,
+} from '../lib/answer-state'
 import { PERMIT_TYPE_KEYS, STATE_NAME_KEYS } from '../lib/profile'
 import { submitFeedback } from '../lib/feedback'
 import { PARKING_APPS, launchUrlFor, type ParkingApp } from '../lib/parking-apps'
@@ -26,8 +35,11 @@ import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { useNow } from '../lib/use-now'
 import { formatCountdownLocalized } from '../lib/countdown'
 import { formatExpiryAbsolute, hourInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { timezoneForCoords } from '../lib/timezone'
 import { hasWeeklyRestriction, isUnclearSign, signIssuesOf, signReadingTelemetry, signStatusOf } from '../lib/sign-result'
+import { isWholeSign, plainDashes, scopeLabel } from '../lib/model-text'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   result: ParkingRules
@@ -48,7 +60,8 @@ interface Props {
    * Go on to log the park, with what the driver answered here (T4): the
    * gate answers and the permit they confirmed, for the logging draft. The
    * gate answers are saved and signed as the record's `gate_acks`: true for
-   * a gate the driver ticked, null for a gate this screen didn't ask.
+   * a gate the driver ticked, null for a gate this screen didn't ask. With
+   * them, the answer the card gave at the tap (`saved_answer`, unsigned).
    */
   onLogSession: (answers: ResultAnswers) => void
   onRetake: () => void
@@ -70,8 +83,11 @@ const FIELD_LABEL = 'text-xs uppercase tracking-widest font-semibold text-ink-60
 
 /**
  * A permit question with "Yes" and "No" (T4 item 5), asked in the gate it
- * belongs to or, with no gate showing, in the permit card. Nothing ever
- * answers it for the driver. "No" says why the permit can't be used.
+ * belongs to (in the answer card) or, with no gate showing, in the permit
+ * card. Nothing ever answers it for the driver. "No" says why the permit
+ * can't be used. Keyboard focus rings the chosen label in brand-800, with a
+ * gap: these two answers decide whether the driver may park, and the old
+ * translucent ring was 2:1 (audit A11Y-02).
  */
 function PermitQuestion({
   question,
@@ -91,7 +107,7 @@ function PermitQuestion({
   const name = useId()
   const option = (value: 'yes' | 'no') => (
     <label
-      className={`flex-1 min-h-[44px] inline-flex items-center justify-center rounded-xl border-2 text-sm font-semibold cursor-pointer select-none transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500/40 ${
+      className={`flex-1 min-h-[44px] inline-flex items-center justify-center rounded-xl border-2 text-sm font-semibold cursor-pointer select-none transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-800 has-[:focus-visible]:ring-offset-2 ${
         check === value ? 'bg-ink-900 border-ink-900 text-white' : 'bg-white border-paper-300 text-ink-900 hover:border-ink-600'
       }`}
     >
@@ -148,14 +164,34 @@ function PermitAreaLine({
   )
 }
 
-function formatUntil(iso: string | null, timeZone: string): string | null {
+/**
+ * The heading over a group of rule chips (design audit F4). The sign reader
+ * writes each scope in English from a fixed list ("← Left arrow", "Whole
+ * sign", "Bay 12"), and the app shows the arrow (hidden from screen
+ * readers, which hear the words) and the words in the app's language. A
+ * scope off the list is shown as the reader wrote it, marked as English.
+ */
+function ScopeHeading({ scope }: { scope: string }) {
+  const { t } = useTranslation()
+  const label = scopeLabel(scope)
+  if (!label) return <span lang="en">{scope}</span>
+  return (
+    <>
+      {label.arrow && <span aria-hidden="true">{label.arrow} </span>}
+      {t(label.key, label.vars)}
+    </>
+  )
+}
+
+function formatUntil(iso: string | null, timeZone: string, language: string): string | null {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
   // Returns "10:00 am" when expiry is today, "10:00 am, Mon 18/05/2026"
   // when it's a future day — disambiguates 33h-away signs (until 10am
   // could be tomorrow OR Monday, the user shouldn't have to do the math).
-  return formatExpiryAbsolute(d, { timeZone }).combined
+  // In the app's language (design audit F25).
+  return formatExpiryAbsolute(d, { timeZone, language }).combined
 }
 
 const URGENCY_STYLE = {
@@ -287,6 +323,7 @@ export default function ParkingResult({
   parkingState = null,
 }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const [verified, setVerified] = useState(false)
   // T4 items 4 and 5: the one saved permit this park may use (or none), the
   // driver's answer to its question, and the later permit time they may
@@ -336,9 +373,10 @@ export default function ParkingResult({
   // the same gesture sees the flag before React re-renders.
   const feedbackSent = useRef(false)
   // Move focus to the verdict heading when the result mounts so a screen reader
-  // announces the can-park / can't-park answer (the app's core output) on this
-  // route-like view change. Programmatic focus, so the ring is suppressed and
-  // the "until" line is wired as the heading's description. Without scrolling:
+  // announces the answer (the app's core output) on this route-like view
+  // change. Programmatic focus, so the ring is suppressed, and the lines under
+  // the headline (the time, the labelled answers or the red line, an unsure
+  // answer's reason) are wired as the heading's description. Without scrolling:
   // App's scroll memory owns where the page is (lib/use-screen-scroll.ts), and
   // Cancel from the logger puts the result back where the driver left it.
   const verdictRef = useRef<HTMLHeadingElement>(null)
@@ -376,8 +414,33 @@ export default function ParkingResult({
   // answer (and only there) for another valid permit; no permit is recorded.
   const zoneQuestion = permitAnswer?.gate === 'permit_zone'
   const zoneNo = zoneQuestion && permitCheck === 'no'
-  const zoneTickShows = (!zoneQuestion || permitAnswer?.areaMatch !== 'match') && !zoneNo
+  // At a permit zone whose sign excepts accessible permit holders, Yes to
+  // the saved accessible permit's question (asked in its "With your permit"
+  // card, no gate showing) meets the zone's condition: Save needs no zone
+  // tick, and the tick box goes, so nobody ticks "I hold a valid permit for
+  // Permit Area 25" only to save, which was then signed as gate_acks
+  // .permit_zone. A box already ticked stays, with its tick: the driver's
+  // own statement, which they can still take back. Only where no gate asks:
+  // at an accessible bay in a zone, the accessible exception may be the
+  // bay's own symbol, and the zone keeps its tick box (T4: one permit per
+  // park).
+  const accessibleMeetsZone =
+    isPermitZone &&
+    permitAnswer !== null &&
+    permitAnswer.gate === null &&
+    permitAnswer.permit.type === 'accessible' &&
+    permitAnswer.exception !== null &&
+    permitCheck === 'yes'
+  const zoneTickShows =
+    (!zoneQuestion || permitAnswer?.areaMatch !== 'match') && !zoneNo && (!accessibleMeetsZone || permitZoneAcknowledged)
+  // The zone's tick box, ticked where it shows: the driver's statement that
+  // they hold a valid permit for this zone, which makes them a holder on the
+  // answer card where the app can't check the area (answer-state.ts).
+  const zoneTicked = zoneNo ? otherZonePermitAcknowledged : zoneTickShows && permitZoneAcknowledged
   const accessibleAck = permitAnswer?.gate === 'accessible' ? permitCheck === 'yes' : disabledAcknowledged
+  // What the zone's gate saves and signs (gate_acks.permit_zone): true only
+  // for a tick the driver gave, or a matched permit they said Yes to. A box
+  // hidden under the accessible Yes is never ticked (it stays while ticked).
   const permitZoneAck = !zoneQuestion
     ? permitZoneAcknowledged
     : zoneNo
@@ -385,26 +448,61 @@ export default function ParkingResult({
       : permitCheck === 'yes' && (permitAnswer?.areaMatch === 'match' || permitZoneAcknowledged)
   const blockedByPayGate = mustPay && !ticketAcknowledged
   const blockedByPermitGate = mustHavePermit && !accessibleAck
-  const blockedByPermitZoneGate = isPermitZone && !permitZoneAck
+  const blockedByPermitZoneGate = isPermitZone && !permitZoneAck && !accessibleMeetsZone
   const saveBlocked = blockedByPayGate || blockedByPermitGate || blockedByPermitZoneGate
   const paymentActions = resolvePaymentActions(payment_methods, mustPay)
   const timeZone = timezoneForCoords(coords?.lat, coords?.lng)
-  const untilLabel = formatUntil(until, timeZone)
+  const untilLabel = formatUntil(until, timeZone, language)
   // The sign prints an exception for the permit: its answer shows apart
-  // from the standard answer, which never changes for permits.
+  // from the answer card, whose can_park_now and until never change for
+  // permits.
   const permitException = permitAnswer?.exception ?? null
   // A later permit time can be typed in only against a standard time limit.
   const permitTimeEligible = !!permitException && can_park_now && typeof until === 'string'
   const permitUntilPreview =
     permitTimeEligible && permitTime ? laterPermitTime(permitTime, until, timeZone, new Date(now)) : null
-  const mayAllowMore = showsMayAllowMore(result, permits)
+  // The answer card's state (audit F1, F2 and F6, src/lib/answer-state.ts):
+  // stop, go, unsure, or go with a condition the headline names. The gates
+  // above read the same flags, so a condition's block shows exactly when
+  // its gate asks; the gates and what they hand the logger are unchanged.
+  // The driver's answer to the permit's question goes in too: after No,
+  // the card no longer says "With your permit: You can park here". So does
+  // the zone's tick: where the app can't check the area, it makes the
+  // driver a holder, with the holder's answer and time (the owner's rule).
+  const answerState = useMemo(
+    () => answerStateFor(result, permits, permitCheck, zoneTicked),
+    [result, permits, permitCheck, zoneTicked],
+  )
+  // The card says "Don't park here without a permit." (answer-state.ts,
+  // permitConditionWithoutHolder): no holder, neither a saved permit it
+  // checked nor the zone's tick where it can't check, or No to the permit's
+  // question with no tick under it. Then nothing below may read as leave to
+  // park with the driver's permit: no "Your permit may allow more time", and
+  // no "With your permit" card quoting the sign's exception, unless that card
+  // holds the permit's own question (its permit has no gate in the card to
+  // ask it).
+  const redLine = permitConditionWithoutHolder(answerState)
+  const mayAllowMore = showsMayAllowMore(result, permits) && !redLine
+  const headline = answerHeadlineFor(answerState, result)
+  const headlineId = useId()
+  const linesId = useId()
+  // The condition the headline names. Its block in the card has no kicker
+  // or heading of its own; a second or third condition keeps both.
+  const primaryCondition = answerState.conditions[0] ?? null
+  // The saved permit on the "With your permit" line: the one the headline's
+  // gate asks about, when the holder came through it. None for a holder
+  // whose tick is for a permit the app hasn't saved.
+  const holderPermit = answerState.holderPermit
 
   /**
    * Log the park, handing the logging draft what was answered here: the gate
    * acknowledgements (true for a gate the driver ticked or answered yes, null
    * for a gate this screen didn't ask; a gate is asked only when parking is
-   * allowed now, so the can't-park override logs with every gate null) and
-   * the permit they confirmed.
+   * allowed now, so the can't-park override logs with every gate null), the
+   * permit they confirmed, and the answer the card gives right now, with
+   * those answers in (savedAnswerFor: "Don't park here", and the red line
+   * of a permit condition with no holder, are 'dont_park'). The record keeps
+   * that answer unsigned as `saved_answer`, and its PDFs read it.
    */
   const logSession = () => {
     const permitUntil =
@@ -418,6 +516,7 @@ export default function ParkingResult({
         accessible_permit: mustHavePermit ? accessibleAck : null,
       },
       permit_context: permitAnswer ? buildPermitContext(permitAnswer, result, permitCheck, permitUntil) : null,
+      saved_answer: savedAnswerFor(answerState),
     })
   }
 
@@ -447,12 +546,19 @@ export default function ParkingResult({
     </label>
   )
 
-  /** The permit question, its "No" text and, once the answer is yes, the later permit time. */
+  /**
+   * The permit question, its "No" text and, once the answer is yes, the
+   * later permit time. The accessible permit's question is asked from the
+   * holder's side (audit F28), so a holder who drives answers it as cleanly
+   * as a driver carrying the holder, and it keeps every condition the old
+   * carer's question checked: the holder travels in the car, gets out here,
+   * and the permit is displayed.
+   */
   const permitQuestion = (answer: PermitAnswer, noText: string) => (
     <PermitQuestion
       question={
         answer.permit.type === 'accessible'
-          ? t('result.permit.accessibleQuestion')
+          ? t('result.permit.accessibleHolderQuestion')
           : t('result.permit.forThisCarQuestion')
       }
       check={permitCheck}
@@ -483,7 +589,7 @@ export default function ParkingResult({
             {permitTime && (
               <p role="status" className="text-sm text-ink-900 mt-2 leading-relaxed">
                 {permitUntilPreview
-                  ? t('result.permit.timeSet', { time: formatUntil(permitUntilPreview.toISOString(), timeZone) })
+                  ? t('result.permit.timeSet', { time: formatUntil(permitUntilPreview.toISOString(), timeZone, language) })
                   : t('result.permit.timeNotLater')}
               </p>
             )}
@@ -495,14 +601,22 @@ export default function ParkingResult({
   // Localized countdown so the "X min left" / "Xh Ym left" label translates
   // along with the rest of the result card. Was previously the English-only
   // formatCountdown which left the word "left" untranslated for every
-  // non-English user.
+  // non-English user. It goes where the time goes: under the pill, or on
+  // the holder's line, and nowhere when the card shows no time (a permit
+  // condition for a driver without a usable permit, answer-state.ts).
   const countdown =
-    can_park_now && until ? formatCountdownLocalized(new Date(until).getTime() - now, t) : null
+    answerState.time !== 'none' && until ? formatCountdownLocalized(new Date(until).getTime() - now, t) : null
   const confidenceDot = CONFIDENCE_DOT[confidence] ?? CONFIDENCE_DOT.low
   // T3: part of the sign couldn't be read, or two parts disagree. The
-  // answer above is the most restrictive reading; a banner says why.
+  // answer above is the most restrictive reading; a banner says why, in the
+  // reader's words, with the app's punctuation (audit F24). What the record
+  // keeps and signs is the reader's own text.
   const unclear = isUnclearSign(result)
-  const signIssues = unclear ? signIssuesOf(result) : []
+  const signIssues = unclear ? signIssuesOf(result).map(plainDashes) : []
+  // The card's own lines say why the reading is unsure (a partly obscured
+  // or contradictory sign that still lets the driver park), so the banner
+  // below doesn't say it again. Never for "Don't park here".
+  const reasonInCard = unclear && answerState.unsure !== null
   const weeklyRestriction = hasWeeklyRestriction(result)
   const confidenceText = t(CONFIDENCE_KEY[confidence] ?? CONFIDENCE_KEY.low)
 
@@ -515,54 +629,359 @@ export default function ParkingResult({
     if (!Number.isFinite(whenMs)) return null
     const minutesAway = Math.round((whenMs - now) / 60_000)
     if (minutesAway <= 0 || minutesAway > 180) return null
-    return formatUntil(next_transition.when, timeZone)
+    return formatUntil(next_transition.when, timeZone, language)
   })()
+
+  // The 80 px circle over the headline: the go tick, the stop warning, an
+  // amber warning for an unsure answer or for paying, the wheelchair for an
+  // accessible bay and the P tile for a permit zone.
+  const headlineIcon: { tone: string; glyph: ReactNode } = (() => {
+    if (answerState.kind === 'go') {
+      return { tone: 'bg-brand-50 text-brand-700', glyph: <Icon name="check" className="w-12 h-12" strokeWidth={2.5} /> }
+    }
+    if (answerState.kind === 'stop') {
+      return { tone: 'bg-red-50 text-red-600', glyph: <Icon name="warning" className="w-12 h-12" strokeWidth={2.5} /> }
+    }
+    if (primaryCondition === 'accessible') {
+      // The accessible parking symbol, from Icon (it was drawn inline here),
+      // as in the sign's words below (audit F23).
+      return { tone: 'bg-amber-50 text-amber-700', glyph: <Icon name="accessible" className="w-12 h-12" /> }
+    }
+    if (primaryCondition === 'permitZone') {
+      return {
+        tone: 'bg-amber-50',
+        glyph: (
+          <span
+            aria-hidden="true"
+            className="w-12 h-12 rounded-lg bg-amber-700 text-white flex items-center justify-center font-display font-extrabold text-3xl"
+          >
+            P
+          </span>
+        ),
+      }
+    }
+    return { tone: 'bg-amber-50 text-amber-700', glyph: <Icon name="warning" className="w-12 h-12" strokeWidth={2.5} /> }
+  })()
+
+  // Under the headline. In a permit condition: with a holder (the gate's
+  // saved permit, for a zone permit one whose area matches the sign's or
+  // one the driver ticked the zone's box for, and no No to its question; or
+  // the zone's tick alone, for a permit the app hasn't saved), the two
+  // answers labelled with whom each is for (audit F2: this replaces
+  // "Standard answer"), the time only on the holder's line, which names the
+  // saved permit when there is one; without one, the red line and no time
+  // anywhere. So No turns the labelled answers into the red line, and the
+  // zone's tick turns the red line into them. Otherwise the time pill, as
+  // "Probably until" with a dashed line when the answer is unsure.
+  const permitHeadline = primaryCondition === 'accessible' || primaryCondition === 'permitZone'
+  const answerLines: ReactNode = permitHeadline ? (
+    answerState.holder !== null ? (
+      <dl className="mt-4 space-y-3">
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-widest text-ink-600">{t('result.answer.withoutPermit')}</dt>
+          <dd className="mt-0.5 font-display text-xl font-bold text-red-700">{t('result.cantPark')}</dd>
+        </div>
+        <div>
+          <dt>
+            <span className="block text-xs font-semibold uppercase tracking-widest text-brand-700">
+              {t('result.permit.kicker')}
+            </span>
+            {holderPermit && (
+              <span className="block mt-0.5 text-sm font-semibold text-ink-700">
+                {t(PERMIT_TYPE_KEYS[holderPermit.type])}
+                {holderPermit.area ? ` · ${holderPermit.area}` : ''}
+              </span>
+            )}
+          </dt>
+          <dd className="mt-0.5 font-display text-xl font-bold text-ink-900">
+            {answerState.conditions.includes('pay') ? t('result.answer.payToPark') : t('result.canPark')}
+          </dd>
+          {answerState.time === 'holderLine' && untilLabel && (
+            <dd className="mt-1 text-base font-display font-bold text-ink-900 tabular-nums tnum">
+              {t('result.until', { when: untilLabel })}
+            </dd>
+          )}
+          {answerState.time === 'holderLine' && countdown && (
+            <dd className={`text-sm mt-0.5 tabular-nums tnum ${URGENCY_STYLE[countdown.urgency]}`}>{countdown.label}</dd>
+          )}
+        </div>
+      </dl>
+    ) : (
+      <p className="mt-3 text-lg font-semibold text-red-700 leading-snug">{t('result.answer.noPermitDontPark')}</p>
+    )
+  ) : (answerState.time === 'pill' || answerState.time === 'probably') && untilLabel ? (
+    <>
+      <p className="mt-3 flex justify-center">
+        <span
+          className={`inline-block bg-brand-500 text-white text-lg font-display font-bold tabular-nums tnum rounded-full px-4 py-1.5 shadow-[0_2px_8px_rgba(7,59,37,0.2)] ${
+            answerState.time === 'probably' ? 'underline decoration-dashed underline-offset-4' : ''
+          }`}
+        >
+          {answerState.time === 'probably'
+            ? t('result.answer.probablyUntil', { when: untilLabel })
+            : t('result.until', { when: untilLabel })}
+        </span>
+      </p>
+      {countdown && (
+        <p className={`text-sm mt-2 tabular-nums tnum ${URGENCY_STYLE[countdown.urgency]}`}>{countdown.label}</p>
+      )}
+    </>
+  ) : null
+  const hasAnswerLines = answerLines !== null || answerState.unsure !== null
+
+  /**
+   * The accessible bay's block in the answer card, where its red gate card
+   * below the photo used to be. Accessible comes first, so the headline
+   * always names it and the block has no kicker or heading of its own.
+   * With a saved accessible permit, the safeguard question (T4 item 5): the
+   * holder must be in the car and getting out here. Without one, the tick
+   * box. Red, as before: the cost of getting it wrong is higher than for the
+   * other gates (a fine, and the social cost of taking a needed bay). Its
+   * copy names Victoria's fine ($400 or more) only when the car is parked in
+   * Victoria for sure (parkingState, which never guesses); anywhere else, or
+   * where the state isn't known, it says a fine can follow, with no amount
+   * (audit F28: it said "In Victoria the fine is $400 or more" in every state).
+   */
+  const accessibleBlock = (
+    <div key="accessible" className="bg-red-50 px-5 py-5">
+      <p className="text-sm text-ink-700 leading-relaxed">
+        {parkingState === 'VIC' ? t('result.permitRequired.copy') : t('result.permitRequired.copyNoAmount')}
+      </p>
+      {permitAnswer?.gate === 'accessible' ? (
+        permitQuestion(permitAnswer, t('result.permit.accessibleNo'))
+      ) : (
+        <label className="mt-1 py-3 -mb-3 flex items-start gap-2.5 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={disabledAcknowledged}
+            onChange={(e) => setDisabledAcknowledged(e.target.checked)}
+            className="mt-0.5 w-5 h-5 rounded border-2 border-red-500 accent-red-600 cursor-pointer shrink-0"
+          />
+          <span className="text-sm font-medium text-ink-900 leading-tight">{t('result.permitRequired.ack')}</span>
+        </label>
+      )}
+    </div>
+  )
+
+  /**
+   * The permit zone's block (a residential or business permit zone in force
+   * right now). Amber, between the red accessible block and the amber pay
+   * block in severity: "are you sure you hold a permit for this area?". Its
+   * kicker and heading show only when the accessible bay is the headline.
+   * With a saved resident or business permit: the area match (compared here,
+   * never ticking anything), the zone's own tick box unless the areas match,
+   * and the question whether the permit is for this car (T4 items 4 and 5).
+   * A permit for another area is never offered: the line says so and the
+   * tick box stays. After "No" the tick box shows below the answer,
+   * unticked, for another valid permit the driver may hold. A tick, where
+   * the app can't check the area, puts the holder's answer and time in the
+   * card above (answer-state.ts). Yes to the accessible permit's question,
+   * at a zone whose sign excepts accessible permit holders, takes the tick
+   * box away while it is unticked (accessibleMeetsZone).
+   */
+  const zoneBlock = (primary: boolean) => {
+    const copy = permit_area ? t('result.permitZone.copyWithArea', { area: permit_area }) : t('result.permitZone.copy')
+    return (
+      <div key="permitZone" className="bg-amber-50 px-5 py-5">
+        {primary ? (
+          <p className="text-sm text-ink-700 leading-relaxed">{copy}</p>
+        ) : (
+          <div className="flex items-start gap-3">
+            <div
+              aria-hidden="true"
+              className="w-9 h-9 rounded-lg bg-amber-700 text-white flex items-center justify-center shrink-0 mt-0.5 font-display font-extrabold text-lg"
+            >
+              P
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-800">{t('result.permitZone.kicker')}</p>
+              <h3 className="font-display font-bold text-ink-900 mt-1">
+                {permit_area ? t('result.permitZone.headerWithArea', { area: permit_area }) : t('result.permitZone.header')}
+              </h3>
+              <p className="text-sm text-ink-700 mt-1 leading-relaxed">{copy}</p>
+            </div>
+          </div>
+        )}
+        {zoneArea && <PermitAreaLine area={zoneArea.permit.area} match={zoneArea.match} zone={permit_area} />}
+        {zoneTickShows && zoneTick(permitZoneAcknowledged, setPermitZoneAcknowledged)}
+        {zoneQuestion && permitAnswer && permitQuestion(permitAnswer, t('result.permit.forThisCarNo'))}
+        {zoneNo && zoneTick(otherZonePermitAcknowledged, setOtherZonePermitAcknowledged)}
+      </div>
+    )
+  }
+
+  /**
+   * The pay block: paid parking, and the time is inside the paid window.
+   * Two jobs: make the payment impossible to miss, and help the driver pay.
+   * Save stays blocked until its tick box is ticked. Its kicker and heading
+   * show only when another condition is the headline.
+   */
+  const payBlock = (primary: boolean) => (
+    <div key="pay" className="bg-amber-50 px-5 py-5">
+      {primary ? (
+        <p className="text-sm text-ink-700 leading-relaxed">{t('result.payRequired.copy')}</p>
+      ) : (
+        <div className="flex items-start gap-3">
+          <div className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <Icon name="warning" className="w-4 h-4" strokeWidth={2.5} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-800">{t('result.payRequired.kicker')}</p>
+            <h3 className="font-display font-bold text-ink-900 mt-1">{t('result.payRequired.header')}</h3>
+            <p className="text-sm text-ink-700 mt-1 leading-relaxed">{t('result.payRequired.copy')}</p>
+          </div>
+        </div>
+      )}
+
+      {(paymentActions.paystay || paymentActions.easypark || paymentActions.extraApps.length > 0) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {paymentActions.extraApps.map((app) => (
+            <a
+              key={app.id}
+              href={launchUrlFor(app)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-white border-2 border-amber-400 hover:bg-amber-100 text-ink-900 font-semibold py-2.5 rounded-xl transition-colors text-sm"
+            >
+              {t('result.payRequired.openApp', { app: app.name })}
+            </a>
+          ))}
+          {paymentActions.paystay && (
+            <a
+              href={PAYSTAY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-white border-2 border-amber-400 hover:bg-amber-100 text-ink-900 font-semibold py-2.5 rounded-xl transition-colors text-sm"
+            >
+              {t('result.payRequired.openPaystay')}
+            </a>
+          )}
+          {paymentActions.easypark && (
+            <a
+              href={EASYPARK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-white border-2 border-amber-400 hover:bg-amber-100 text-ink-900 font-semibold py-2.5 rounded-xl transition-colors text-sm"
+            >
+              {t('result.payRequired.openEasypark')}
+            </a>
+          )}
+        </div>
+      )}
+
+      {paymentActions.meterOnly && (
+        <p className="mt-3 text-sm text-ink-700 leading-relaxed">{t('result.payRequired.meterHint')}</p>
+      )}
+
+      <label className="mt-1 py-3 -mb-3 flex items-start gap-2.5 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={ticketAcknowledged}
+          onChange={(e) => setTicketAcknowledged(e.target.checked)}
+          className="mt-0.5 w-5 h-5 rounded border-2 border-amber-500 accent-amber-600 cursor-pointer shrink-0"
+        />
+        <span className="text-sm font-medium text-ink-900 leading-tight">{t('result.payRequired.ack')}</span>
+      </label>
+    </div>
+  )
+
+  // In the order the headline takes them. Shown by the gates' own flags, so
+  // a block is there exactly when Save waits on it.
+  const conditionBlocks: ReactNode[] = []
+  if (mustHavePermit) conditionBlocks.push(accessibleBlock)
+  if (isPermitZone) conditionBlocks.push(zoneBlock(primaryCondition === 'permitZone'))
+  if (mustPay) conditionBlocks.push(payBlock(primaryCondition === 'pay'))
 
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       {onBack && <BackButton onClick={onBack}>{t('common.back')}</BackButton>}
-      {/* Answer card — the one emphatic object that FLOATS off the page with a
-          soft pine-tinted shadow. GO is pine, STOP keeps the quarantined red. */}
-      <div className="gf-card-lg p-8 text-center bg-white">
-        {/* With a permit answer below, this card is the standard answer:
-            what the sign says for everyone, which permits never change. */}
-        {exceptions.length > 0 && (
+      {/* The answer card (audit F1, F2 and F6): the one emphatic object on
+          the screen. Its headline is the answer this driver acts on: stop,
+          go, unsure, or the condition parking depends on now ("Permit Area
+          25 holders only"), with the condition's question or tick box in
+          the card. Go is pine, stop keeps the quarantined red, a condition
+          or an unsure reading is amber. A region named by the headline.
+          At 200% text (or a larger default size) its padding halves and a
+          word too long for a line breaks inside the card: p-8 left 166 px
+          at 390 px, and the card's clip cut off what ran past its edge
+          (Italian "parcheggiar[e]", review R3-02). */}
+      <section
+        className="gf-card-lg p-8 max-[18.75em]:p-4 max-[18.75em]:wrap-anywhere text-center bg-white"
+        aria-labelledby={headlineId}
+      >
+        {/* The sign prints an exception for one of the driver's saved
+            permit types (its card follows this one): the headline is the
+            answer for anyone without a permit. Never over a permit
+            condition, whose headline says who may park. */}
+        {answerState.withoutPermitKicker && (
           <p className="text-xs font-semibold uppercase tracking-widest text-ink-600 mb-3">
-            {t('result.permit.standardKicker')}
+            {t('result.answer.withoutPermit')}
           </p>
         )}
         <div className="flex justify-center mb-3">
-          <div
-            className={`w-20 h-20 rounded-full flex items-center justify-center ${
-              can_park_now ? 'bg-brand-50 text-brand-700' : 'bg-red-50 text-red-600'
-            }`}
-          >
-            <Icon name={can_park_now ? 'check' : 'warning'} className="w-12 h-12" strokeWidth={2.5} />
+          <div className={`w-20 h-20 rounded-full flex items-center justify-center ${headlineIcon.tone}`}>
+            {headlineIcon.glyph}
           </div>
         </div>
-        <h2
+        {/* The headline's size: 36 px, down to 28 px on a 320 px phone,
+            where at 36 px the longer headlines (the conditions, and Italian,
+            Greek and Indonesian words) didn't fit a word to a line and broke
+            inside it. Korean keeps its words whole, as it writes spaces
+            between them; break-words is left only for a word too long for
+            any line. No automatic hyphens: they split words that fit on the
+            next line, "probably" in English among them (UI review of the
+            audit fixes). Hindi, Punjabi and Vietnamese stack marks above
+            and below their letters, and at a 1.05 line height a line's
+            marks met the next line's (up to 8.8 px of overlap in Hindi, 6.1
+            in Punjabi and 3.1 in Vietnamese, measured in the delta review),
+            so they get taller lines. text-wrap: pretty keeps the zone's
+            number ("... Giấy phép / 25") or a single Chinese character
+            ("在此停 / 车") from ending the headline alone, though a short
+            last word still can ("Permit holders / only"). A browser without
+            it wraps as before. At 200% text (or a larger default size) it is
+            1.375rem, which Tailwind writes after the clamp, so it wins: at
+            text-2xl the card's 7.2rem line still broke a letter off
+            "Accessible", Korean "가능합니다" and Indonesian "pemegang". */}
+        <ScreenTitle
+          id={headlineId}
           ref={verdictRef}
           tabIndex={-1}
-          aria-describedby={can_park_now && untilLabel ? 'verdict-until' : undefined}
-          className={`font-display text-4xl font-extrabold tracking-tight leading-[1.05] outline-none ${
-            can_park_now ? 'text-ink-900' : 'text-red-700'
+          aria-describedby={hasAnswerLines ? linesId : undefined}
+          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] max-[18.75em]:text-[length:1.375rem] font-extrabold tracking-tight leading-[1.05] [&:lang(hi)]:leading-[1.4] [&:lang(pa)]:leading-[1.3] [&:lang(vi)]:leading-[1.2] outline-none break-words text-pretty [&:lang(ko)]:break-keep ${
+            answerState.kind === 'stop' ? 'text-red-700' : 'text-ink-900'
           }`}
         >
-          {can_park_now ? t('result.canPark') : t('result.cantPark')}
-        </h2>
-        {can_park_now && untilLabel && (
-          <p id="verdict-until" className="mt-3 flex justify-center">
-            <span className="inline-block bg-brand-500 text-white text-lg font-display font-bold tabular-nums tnum rounded-full px-4 py-1.5 shadow-[0_2px_8px_rgba(7,59,37,0.2)]">
-              {t('result.until', { when: untilLabel })}
-            </span>
-          </p>
+          {t(headline.key, headline.vars)}
+        </ScreenTitle>
+        {/* What the headline means for this driver, read out with it: the
+            time, the two labelled answers or the red line, and why an
+            unsure answer is unsure. */}
+        {hasAnswerLines && (
+          <div id={linesId}>
+            {answerLines}
+            {answerState.unsure !== null && (
+              <>
+                <p className="mt-3 text-sm font-semibold text-amber-800 leading-snug">
+                  {t(UNSURE_REASON_KEYS[answerState.unsure])}
+                </p>
+                <p className="mt-1 text-sm text-ink-700 leading-snug">{t(unsureCheckKey(answerState))}</p>
+              </>
+            )}
+          </div>
         )}
-        {countdown && (
-          <p className={`text-sm mt-2 tabular-nums tnum ${URGENCY_STYLE[countdown.urgency]}`}>
-            {countdown.label}
-          </p>
+        {/* Each condition's block, in the headline's order: the copy, and
+            the question or tick box Save waits for. Edge to edge, as wide
+            as the gate cards they used to be below the photo, so their
+            margins follow the card's padding at 200% text. They keep their
+            own word wrapping there: as wide as the card at either padding,
+            a long word runs a little into their own padding, never past the
+            card, and the card's breaking anywhere split "membutuhkann / ya.". */}
+        {conditionBlocks.length > 0 && (
+          <div className="-mx-8 -mb-8 max-[18.75em]:-mx-4 max-[18.75em]:-mb-4 max-[18.75em]:wrap-normal mt-6 flex flex-col gap-1 text-left">
+            {conditionBlocks}
+          </div>
         )}
-      </div>
+      </section>
 
       {/* Persistent accuracy caveat — this is the screen the driver acts on
           before walking away, so the "it's a machine read, check the real
@@ -572,13 +991,20 @@ export default function ParkingResult({
         {t('result.aiCaveat')}
       </p>
 
-      {/* The permit answer (T4 item 4), apart from the standard answer: the
-          sign prints an exception for one of the driver's saved permit
-          types. One card per type, so a printed exception is never hidden
-          because the park uses another permit. Only the sign's own words;
-          ParkProof works nothing out. */}
+      {/* The permit answer (T4 item 4), apart from the answer card, which
+          then answers for anyone without a permit: the sign prints an
+          exception for one of the driver's saved permit types. One card per
+          type, so a printed exception is never hidden because the park uses
+          another permit. Only the sign's own words; ParkProof works nothing
+          out. With no gate showing, its question is asked here; a gate in
+          the answer card asks it there instead. Under the card's red line
+          only a card that asks stays: after No, or for a permit the card
+          couldn't check (a resident permit saved with no area, before its
+          driver ticks the zone's box), "With your permit" over the sign's
+          exception read as leave to park (the delta review's UI-S1). */}
       {exceptions.map(({ type, exception }) => {
         const asks = permitAnswer !== null && permitAnswer.gate === null && permitAnswer.permit.type === type
+        if (redLine && !asks) return null
         return (
           <section key={type} className="gf-card mt-4 bg-white p-5" aria-labelledby={`${permitCardId}-${type}`}>
             <p className="text-xs font-semibold uppercase tracking-widest text-brand-700">{t('result.permit.kicker')}</p>
@@ -588,7 +1014,7 @@ export default function ParkingResult({
             <p className="text-sm text-ink-700 mt-2 leading-relaxed">{t('result.permit.signPrints')}</p>
             {exception.text && (
               <blockquote className="mt-2 border-l-4 border-brand-500 bg-brand-50 rounded-r px-3 py-2 text-sm font-semibold text-ink-900 break-words">
-                {exception.text}
+                <SignWords text={exception.text} />
               </blockquote>
             )}
             {/* With no gate showing, the card of the permit this park may use asks its question. */}
@@ -614,26 +1040,45 @@ export default function ParkingResult({
       )}
 
       {/* Unclear sign (T3): the answer card shows the most restrictive
-          reading; this says why, with the AI's own notes on the sign. */}
+          reading; this says why, with the AI's own notes on the sign. When
+          the card already says why (an unsure answer: "You can probably
+          park here" and "Part of this sign is hard to read" under it), the
+          banner's title said the same sentence again right below. Then the
+          title goes, and the notes keep a heading a screen reader can reach
+          them by, in words the app already has ("What the AI noticed", the
+          no-readable-sign screen's), hidden on screen. "Don't park here"
+          and every card without a reason keep the banner as it was. */}
       {unclear && (
-        <section className="gf-card mt-4 bg-amber-50 p-5" aria-labelledby="unclear-sign-title">
+        <section
+          className="gf-card mt-4 bg-amber-50 p-5"
+          aria-labelledby={!reasonInCard || signIssues.length > 0 ? 'unclear-sign-title' : undefined}
+        >
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
               <Icon name="warning" className="w-4 h-4" strokeWidth={2.5} />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 id="unclear-sign-title" className="font-display font-bold text-ink-900">
-                {signStatusOf(result) === 'contradictory'
-                  ? t('unclearSign.contradictoryTitle')
-                  : t('unclearSign.obscuredTitle')}
-              </h3>
+              {!reasonInCard && (
+                <h3 id="unclear-sign-title" className="font-display font-bold text-ink-900">
+                  {signStatusOf(result) === 'contradictory'
+                    ? t('unclearSign.contradictoryTitle')
+                    : t('unclearSign.obscuredTitle')}
+                </h3>
+              )}
               <p className="text-sm text-ink-700 mt-1 leading-relaxed">{t('unclearSign.strictest')}</p>
               {signIssues.length > 0 && (
-                <ul className="mt-2 list-disc pl-5 space-y-0.5 text-sm text-ink-900">
-                  {signIssues.map((issue, i) => (
-                    <li key={i}>{issue}</li>
-                  ))}
-                </ul>
+                <>
+                  {reasonInCard && (
+                    <h3 id="unclear-sign-title" className="sr-only">
+                      {t('unclearSign.notesLabel')}
+                    </h3>
+                  )}
+                  <ul className="mt-2 list-disc pl-5 space-y-0.5 text-sm text-ink-900">
+                    {signIssues.map((issue, i) => (
+                      <li key={i}>{issue}</li>
+                    ))}
+                  </ul>
+                </>
               )}
               <p className="text-sm text-ink-900 font-medium mt-2 leading-relaxed">
                 {t('unclearSign.worthRecording')}
@@ -656,7 +1101,7 @@ export default function ParkingResult({
               {t('result.transitionHeadsUp', { when: transitionLabel })}
             </p>
             <p className="text-sm text-ink-900 mt-1 leading-relaxed">
-              {next_transition.change}
+              {plainDashes(next_transition.change)}
             </p>
           </div>
         </div>
@@ -684,7 +1129,7 @@ export default function ParkingResult({
           </h3>
           {chosen_label && (
             <span className="text-xs font-semibold text-brand-800 bg-brand-50 border border-brand-200 rounded px-2.5 py-1">
-              {chosen_label}
+              {plainDashes(chosen_label)}
             </span>
           )}
         </div>
@@ -692,20 +1137,21 @@ export default function ParkingResult({
         <div className="space-y-4">
           {observations.map((group, gi) => (
             <div key={gi}>
-              {(observations.length > 1 || group.scope !== 'Whole sign') && (
+              {(observations.length > 1 || !isWholeSign(group.scope)) && (
                 <h4 className="text-xs font-semibold text-ink-600 uppercase tracking-wide mb-1.5">
-                  {group.scope}
+                  <ScopeHeading scope={group.scope} />
                 </h4>
               )}
               {/* Square-ish chips so each observation reads like a field on a
-                  parking ticket. */}
+                  parking ticket. The sign's words, in English as on the sign,
+                  with the accessible parking symbol as its icon. */}
               <ul className="flex flex-wrap gap-1.5">
                 {group.items.map((item, ii) => (
                   <li
                     key={ii}
                     className="bg-brand-50 border border-brand-200 text-ink-900 text-sm rounded px-2.5 py-1"
                   >
-                    {item}
+                    <SignWords text={item} />
                   </li>
                 ))}
               </ul>
@@ -806,183 +1252,6 @@ export default function ParkingResult({
         </summary>
         <img src={signPhoto} alt={t('clarify.imageAlt')} className="w-full border-t border-paper-300" />
       </details>
-
-      {/* Accessibility-permit gate — same architectural pattern as the
-          paid-parking gate below but RED instead of YELLOW. Sits above the
-          paid-parking gate because the cost of getting it wrong is higher
-          ($400+ fine and the social cost of taking a needed bay) and the
-          user should see this first if both are present (some bays are
-          both ♿ AND metered). */}
-      {mustHavePermit && (
-        <section className="gf-card mt-4 bg-red-50 p-5">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center shrink-0 mt-0.5">
-              {/* Wheelchair-style accessibility glyph — drawn inline rather
-                  than via an Icon font to guarantee it renders consistently
-                  across locales and platforms. */}
-              <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden>
-                <circle cx="11" cy="5.5" r="2" fill="currentColor" />
-                <path
-                  d="M9 9.5h2.5L13 14h3.5l1.5 5h-2l-1-3.5h-4L9.5 12V21h-2v-9.5l-3 1V19h-1.5v-9l4.5-1.5z"
-                  fill="currentColor"
-                />
-              </svg>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-red-700">
-                {t('result.permitRequired.kicker')}
-              </p>
-              <h3 className="font-display font-bold text-ink-900 mt-1">
-                {t('result.permitRequired.header')}
-              </h3>
-              <p className="text-sm text-ink-700 mt-1 leading-relaxed">
-                {t('result.permitRequired.copy')}
-              </p>
-            </div>
-          </div>
-
-          {/* With a saved accessible permit, the safeguard question (T4
-              item 5): the holder must be in the car and getting out here. */}
-          {permitAnswer?.gate === 'accessible' ? (
-            permitQuestion(permitAnswer, t('result.permit.accessibleNo'))
-          ) : (
-            <label className="mt-1 py-3 -mb-3 flex items-start gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={disabledAcknowledged}
-                onChange={(e) => setDisabledAcknowledged(e.target.checked)}
-                className="mt-0.5 w-5 h-5 rounded border-2 border-red-500 accent-red-600 cursor-pointer shrink-0"
-              />
-              <span className="text-sm font-medium text-ink-900 leading-tight">
-                {t('result.permitRequired.ack')}
-              </span>
-            </label>
-          )}
-        </section>
-      )}
-
-      {/* Permit-zone gate — surfaces when the AI detected a residential /
-          business Permit Zone in force RIGHT NOW. Different from the red
-          ♿ gate above: this is "are you sure you have a permit for THIS
-          area?" not "this is restricted". Amber (matching the pay gate's
-          tone of voice) rather than red. Sits between ♿ and pay gates so
-          a sign that hits ♿ + permit + pay still surfaces them in
-          severity order. */}
-      {isPermitZone && (
-        <section className="gf-card mt-4 bg-amber-50 p-5">
-          <div className="flex items-start gap-3">
-            <div aria-hidden="true" className="w-9 h-9 rounded-lg bg-amber-700 text-white flex items-center justify-center shrink-0 mt-0.5 font-display font-extrabold text-lg">
-              P
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-amber-800">
-                {t('result.permitZone.kicker')}
-              </p>
-              <h3 className="font-display font-bold text-ink-900 mt-1">
-                {permit_area
-                  ? t('result.permitZone.headerWithArea', { area: permit_area })
-                  : t('result.permitZone.header')}
-              </h3>
-              <p className="text-sm text-ink-700 mt-1 leading-relaxed">
-                {permit_area
-                  ? t('result.permitZone.copyWithArea', { area: permit_area })
-                  : t('result.permitZone.copy')}
-              </p>
-            </div>
-          </div>
-
-          {/* With a saved resident or business permit: the area match
-              (compared here, never ticking anything), the zone's own tick
-              box unless the areas match, and the question whether the
-              permit is for this car (T4 items 4 and 5). A permit for
-              another area is never offered: the line says so and the tick
-              box stays. After "No" the tick box shows below the answer,
-              unticked, for another valid permit the driver may hold. */}
-          {zoneArea && <PermitAreaLine area={zoneArea.permit.area} match={zoneArea.match} zone={permit_area} />}
-          {zoneTickShows && zoneTick(permitZoneAcknowledged, setPermitZoneAcknowledged)}
-          {zoneQuestion && permitAnswer && permitQuestion(permitAnswer, t('result.permit.forThisCarNo'))}
-          {zoneNo && zoneTick(otherZonePermitAcknowledged, setOtherZonePermitAcknowledged)}
-        </section>
-      )}
-
-      {/* Pay-required gate — surfaces when the AI detected paid parking AND
-          the current time is inside the paid window. Two jobs: (1) make the
-          requirement impossible to miss, (2) actively help the user pay it.
-          The Save button below is disabled until the checkbox is ticked. */}
-      {mustPay && (
-        <section className="gf-card mt-4 bg-amber-50 p-5">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
-              <Icon name="warning" className="w-4 h-4" strokeWidth={2.5} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-amber-800">
-                {t('result.payRequired.kicker')}
-              </p>
-              <h3 className="font-display font-bold text-ink-900 mt-1">
-                {t('result.payRequired.header')}
-              </h3>
-              <p className="text-sm text-ink-700 mt-1 leading-relaxed">
-                {t('result.payRequired.copy')}
-              </p>
-            </div>
-          </div>
-
-          {(paymentActions.paystay || paymentActions.easypark || paymentActions.extraApps.length > 0) && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {paymentActions.extraApps.map((app) => (
-                <a
-                  key={app.id}
-                  href={launchUrlFor(app)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 bg-white border-2 border-amber-400 hover:bg-amber-100 text-ink-900 font-semibold py-2.5 rounded-xl transition-colors text-sm"
-                >
-                  {t('result.payRequired.openApp', { app: app.name })}
-                </a>
-              ))}
-              {paymentActions.paystay && (
-                <a
-                  href={PAYSTAY_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 bg-white border-2 border-amber-400 hover:bg-amber-100 text-ink-900 font-semibold py-2.5 rounded-xl transition-colors text-sm"
-                >
-                  {t('result.payRequired.openPaystay')}
-                </a>
-              )}
-              {paymentActions.easypark && (
-                <a
-                  href={EASYPARK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 bg-white border-2 border-amber-400 hover:bg-amber-100 text-ink-900 font-semibold py-2.5 rounded-xl transition-colors text-sm"
-                >
-                  {t('result.payRequired.openEasypark')}
-                </a>
-              )}
-            </div>
-          )}
-
-          {paymentActions.meterOnly && (
-            <p className="mt-3 text-sm text-ink-700 leading-relaxed">
-              {t('result.payRequired.meterHint')}
-            </p>
-          )}
-
-          <label className="mt-1 py-3 -mb-3 flex items-start gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={ticketAcknowledged}
-              onChange={(e) => setTicketAcknowledged(e.target.checked)}
-              className="mt-0.5 w-5 h-5 rounded border-2 border-amber-500 accent-amber-600 cursor-pointer shrink-0"
-            />
-            <span className="text-sm font-medium text-ink-900 leading-tight">
-              {t('result.payRequired.ack')}
-            </span>
-          </label>
-        </section>
-      )}
 
       <div className="mt-6 flex flex-col gap-2">
         {can_park_now ? (

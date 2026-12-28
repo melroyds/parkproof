@@ -47,7 +47,23 @@ Run:   python scripts/_build_verify_pages.py           (writes the 9 pages)
 Check: python scripts/_build_verify_pages.py --check   (writes nothing; exits 1
        when a page on disk differs from what this script renders)
 Every run first checks the copy: each locale has exactly en's keys, the
-same HTML tags as en per key, and no em-dash or replacement character.
+same HTML tags as en per key, no em-dash or replacement character, and
+nothing that would end an attribute in the strings that go in one.
+
+Each page can show a language chip under its header: when the browser's
+language is one of the 9 and isn't the page's, it offers that language's
+page, with a close button labelled in the page's own language
+(chip_dismiss). src/lib/verify-pages.test.ts runs its script.
+
+The page's first section (CHECKER, design audit F31) is a link styled as a
+button to the app's evidence file check (/app/?check=open), which checks a
+file in the reader's browser and uploads nothing. The commands below it stay
+the independent route. Its content sits in a <main> landmark, between the
+header, chip and language list above and the footer below (audit A11Y-16).
+The web fonts load as print media switched to screen once they arrive, with
+a noscript copy, so a font host that hangs never holds the page blank, and
+metric-matched local fallbacks keep the swap from moving the text (audit
+PERF-01). src/lib/static-pages.test.ts checks all three on every static page.
 
 Translations are conservative / formal in register, matching the
 existing privacy policy. Native-speaker review recommended before
@@ -61,6 +77,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 VERIFY_DIR = ROOT / 'migrations' / 'two-app-architecture' / 'landing-from-claude-design' / 'verify'
+
+# The web fonts, loaded without holding up the page (TEMPLATE's head).
+FONTS_URL = (
+    'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800'
+    '&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap'
+)
 
 LOCALES = ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa']
 
@@ -102,6 +124,8 @@ TRANSLATIONS = {
         'h2_questions': 'Questions?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. We answer.',
         'footer_left': 'parkproof.com.au · signature check',
+        # The language chip's close button, in this page's language (the app's common.close).
+        'chip_dismiss': 'Close',
     },
     'zh-CN': {
         'back_link': '← 返回 ParkProof',
@@ -126,6 +150,7 @@ TRANSLATIONS = {
         'h2_questions': '有疑问?',
         'p_questions': '发邮件到 <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>。我们会回复。',
         'footer_left': 'parkproof.com.au · 签名核对',
+        'chip_dismiss': '关闭',
     },
     'vi': {
         'back_link': '← Quay lại ParkProof',
@@ -150,6 +175,7 @@ TRANSLATIONS = {
         'h2_questions': 'Câu hỏi?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Chúng tôi trả lời.',
         'footer_left': 'parkproof.com.au · kiểm tra chữ ký',
+        'chip_dismiss': 'Đóng',
     },
     'id': {
         'back_link': '← Kembali ke ParkProof',
@@ -174,6 +200,7 @@ TRANSLATIONS = {
         'h2_questions': 'Pertanyaan?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Kami menjawab.',
         'footer_left': 'parkproof.com.au · cek tanda tangan',
+        'chip_dismiss': 'Tutup',
     },
     'ko': {
         'back_link': '← ParkProof로 돌아가기',
@@ -198,6 +225,7 @@ TRANSLATIONS = {
         'h2_questions': '질문이 있나요?',
         'p_questions': '<a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>로 이메일을 보내세요. 답변드립니다.',
         'footer_left': 'parkproof.com.au · 서명 확인',
+        'chip_dismiss': '닫기',
     },
     'it': {
         'back_link': '← Torna a ParkProof',
@@ -222,6 +250,7 @@ TRANSLATIONS = {
         'h2_questions': 'Domande?',
         'p_questions': 'Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Rispondiamo.',
         'footer_left': 'parkproof.com.au · controllo delle firme',
+        'chip_dismiss': 'Chiudi',
     },
     'el': {
         'back_link': '← Πίσω στο ParkProof',
@@ -246,6 +275,7 @@ TRANSLATIONS = {
         'h2_questions': 'Ερωτήσεις;',
         'p_questions': 'Email στο <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Απαντάμε.',
         'footer_left': 'parkproof.com.au · έλεγχος υπογραφών',
+        'chip_dismiss': 'Κλείσιμο',
     },
     'hi': {
         'back_link': '← ParkProof पर वापस',
@@ -270,6 +300,7 @@ TRANSLATIONS = {
         'h2_questions': 'प्रश्न?',
         'p_questions': '<a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a> पर ईमेल करें। हम जवाब देते हैं।',
         'footer_left': 'parkproof.com.au · हस्ताक्षर जाँच',
+        'chip_dismiss': 'बंद करें',
     },
     'pa': {
         'back_link': "← ParkProof 'ਤੇ ਵਾਪਸ",
@@ -294,6 +325,7 @@ TRANSLATIONS = {
         'h2_questions': 'ਸਵਾਲ?',
         'p_questions': '<a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a> \'ਤੇ ਈਮੇਲ ਕਰੋ। ਅਸੀਂ ਜਵਾਬ ਦਿੰਦੇ ਹਾਂ।',
         'footer_left': 'parkproof.com.au · ਹਸਤਾਖਰ ਜਾਂਚ',
+        'chip_dismiss': 'ਬੰਦ ਕਰੋ',
     },
 }
 
@@ -724,22 +756,102 @@ STEPS = {
 }
 
 
+# The in-browser check (design audit F31), the page's first section: a
+# button styled link to the app's checker (/app/?check=open, the
+# fileCheckLink of src/lib/deep-link.ts), which checks an evidence file in
+# the reader's browser with the app's own verifier, so a council officer
+# needn't start at a terminal. The commands stay below it as the independent
+# route. The button says what the app's screen is called (fileCheck.title).
+# Merged over TRANSLATIONS and STEPS per locale; a key in two of them is an
+# error. A PDF can't be checked there, and the section says so.
+CHECKER_URL = '/app/?check=open'
+
+
+def checker_url_for(locale):
+    """
+    The checker's link from a locale's page. The 8 other languages add ?lng=,
+    as the landing's language chip does: the app's own detection takes only
+    an exact code, so a browser set to el-GR or hi-IN opens it in English,
+    and the reader chose this page's language. English adds none, so a driver
+    who uses the app in another language keeps it.
+    """
+    return CHECKER_URL if locale == 'en' else f'{CHECKER_URL}&amp;lng={locale}'
+
+CHECKER = {
+    'en': {
+        'h2_quick': 'Check it in your browser',
+        'p_quick': "The quickest way is ParkProof's checker. Choose the record's evidence file (a .json file), and it checks each signature with ParkProof's public key, checks that the links are joined in order, and compares each photo in the file with its signed fingerprint. It runs in your browser: the file isn't uploaded.",
+        'btn_quick': 'Check an evidence file',
+        'p_quick_more': "A PDF can't be checked this way. Use the steps below, or ask the driver for the evidence file. The steps below are the independent route: they check the same things with openssl, without ParkProof's app.",
+    },
+    'zh-CN': {
+        'h2_quick': '在浏览器中核对',
+        'p_quick': '最快的方法是用 ParkProof 的核对工具。选择这条记录的证据文件（一个 .json 文件），它会用 ParkProof 的公钥核对每个签名，核对各环节按顺序相连，并把文件中的每张照片与其已签名的指纹比对。它在你的浏览器中运行：文件不会上传。',
+        'btn_quick': '核验证据文件',
+        'p_quick_more': 'PDF 无法用这种方法核对。请按照下面的步骤操作，或者向驾驶员索取证据文件。下面的步骤是独立的方法：它们用 openssl 核对同样的内容，不需要 ParkProof 的应用。',
+    },
+    'vi': {
+        'h2_quick': 'Kiểm tra ngay trong trình duyệt',
+        'p_quick': 'Cách nhanh nhất là dùng công cụ kiểm tra của ParkProof. Chọn tệp bằng chứng của bản ghi (một tệp .json), công cụ sẽ kiểm tra từng chữ ký bằng khóa công khai của ParkProof, kiểm tra các mắt xích được nối đúng thứ tự, và so từng ảnh trong tệp với dấu vân tay số đã ký của ảnh. Công cụ chạy trong trình duyệt của bạn: tệp không được tải lên.',
+        'btn_quick': 'Kiểm tra tệp bằng chứng',
+        'p_quick_more': 'Không thể kiểm tra PDF theo cách này. Hãy làm theo các bước bên dưới, hoặc xin tài xế tệp bằng chứng. Các bước bên dưới là cách độc lập: chúng kiểm tra cùng những điều đó bằng openssl, không cần ứng dụng ParkProof.',
+    },
+    'id': {
+        'h2_quick': 'Cek di browser',
+        'p_quick': 'Cara tercepat adalah alat cek ParkProof. Pilih berkas bukti catatan itu (sebuah berkas .json), lalu alat ini mengecek setiap tanda tangan dengan kunci publik ParkProof, mengecek bahwa mata rantai tersambung berurutan, dan mencocokkan setiap foto di berkas dengan sidik jari yang ditandatangani. Semuanya berjalan di browser kamu: berkasnya tidak diunggah.',
+        'btn_quick': 'Cek berkas bukti',
+        'p_quick_more': 'PDF tidak bisa dicek dengan cara ini. Ikuti langkah di bawah, atau minta berkas bukti kepada pengemudi. Langkah di bawah adalah cara yang independen: langkah itu mengecek hal yang sama dengan openssl, tanpa aplikasi ParkProof.',
+    },
+    'ko': {
+        'h2_quick': '브라우저에서 확인하기',
+        'p_quick': '가장 빠른 방법은 ParkProof의 확인 도구입니다. 기록의 증거 파일(.json 파일)을 선택하면 ParkProof의 공개 키로 각 서명을 확인하고, 링크가 순서대로 이어져 있는지 확인하고, 파일에 있는 각 사진을 서명된 디지털 지문과 비교합니다. 브라우저에서 실행되며 파일은 업로드되지 않습니다.',
+        'btn_quick': '증거 파일 확인',
+        'p_quick_more': 'PDF는 이 방법으로 확인할 수 없습니다. 아래 단계를 따르거나 운전자에게 증거 파일을 요청하세요. 아래 단계는 독립적인 방법으로, ParkProof 앱 없이 openssl로 같은 내용을 확인합니다.',
+    },
+    'it': {
+        'h2_quick': 'Verifica nel browser',
+        'p_quick': 'Il modo più rapido è lo strumento di verifica di ParkProof. Scegli il file delle prove del record (un file .json): verifica ogni firma con la chiave pubblica di ParkProof, controlla che gli anelli siano collegati in ordine e confronta ogni foto del file con la sua impronta digitale firmata. Funziona nel tuo browser: il file non viene caricato.',
+        'btn_quick': 'Verifica un file delle prove',
+        'p_quick_more': "Un PDF non si può verificare in questo modo. Segui i passaggi qui sotto, oppure chiedi al conducente il file delle prove. I passaggi qui sotto sono la via indipendente: verificano le stesse cose con openssl, senza l'app di ParkProof.",
+    },
+    'el': {
+        'h2_quick': 'Έλεγξέ το στον browser σου',
+        'p_quick': 'Ο πιο γρήγορος τρόπος είναι το εργαλείο ελέγχου του ParkProof. Διάλεξε το αρχείο αποδεικτικών της εγγραφής (ένα αρχείο .json) και ελέγχει κάθε υπογραφή με το δημόσιο κλειδί του ParkProof, ελέγχει ότι οι κρίκοι συνδέονται με τη σειρά και συγκρίνει κάθε φωτογραφία του αρχείου με το υπογεγραμμένο αποτύπωμά της. Τρέχει στον browser σου: το αρχείο δεν ανεβαίνει πουθενά.',
+        'btn_quick': 'Έλεγχος αρχείου αποδεικτικών',
+        'p_quick_more': 'Ένα PDF δεν μπορεί να ελεγχθεί με αυτόν τον τρόπο. Ακολούθησε τα παρακάτω βήματα ή ζήτησε από τον οδηγό το αρχείο αποδεικτικών. Τα παρακάτω βήματα είναι ο ανεξάρτητος τρόπος: ελέγχουν τα ίδια πράγματα με το openssl, χωρίς την εφαρμογή του ParkProof.',
+    },
+    'hi': {
+        'h2_quick': 'अपने ब्राउज़र में जाँचें',
+        'p_quick': 'सबसे तेज़ तरीका ParkProof का जाँच टूल है। रिकॉर्ड की साक्ष्य फ़ाइल (एक .json फ़ाइल) चुनें, और यह ParkProof की सार्वजनिक कुंजी से हर हस्ताक्षर जाँचता है, जाँचता है कि कड़ियाँ क्रम से जुड़ी हैं, और फ़ाइल की हर फ़ोटो का मिलान उसके हस्ताक्षरित फिंगरप्रिंट से करता है। यह आपके ब्राउज़र में चलता है: फ़ाइल अपलोड नहीं होती।',
+        'btn_quick': 'साक्ष्य फ़ाइल जाँचें',
+        'p_quick_more': 'PDF इस तरीके से नहीं जाँची जा सकती। नीचे दिए चरणों का पालन करें, या चालक से साक्ष्य फ़ाइल माँगें। नीचे दिए चरण स्वतंत्र तरीका हैं: वे ParkProof के ऐप के बिना, openssl से वही चीज़ें जाँचते हैं।',
+    },
+    'pa': {
+        'h2_quick': 'ਆਪਣੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਜਾਂਚੋ',
+        'p_quick': 'ਸਭ ਤੋਂ ਤੇਜ਼ ਤਰੀਕਾ ParkProof ਦਾ ਜਾਂਚ ਟੂਲ ਹੈ। ਰਿਕਾਰਡ ਦੀ ਸਬੂਤ ਫ਼ਾਈਲ (ਇੱਕ .json ਫ਼ਾਈਲ) ਚੁਣੋ, ਅਤੇ ਇਹ ParkProof ਦੀ ਜਨਤਕ ਕੁੰਜੀ ਨਾਲ ਹਰ ਹਸਤਾਖਰ ਜਾਂਚਦਾ ਹੈ, ਜਾਂਚਦਾ ਹੈ ਕਿ ਕੜੀਆਂ ਤਰਤੀਬ ਨਾਲ ਜੁੜੀਆਂ ਹਨ, ਅਤੇ ਫ਼ਾਈਲ ਦੀ ਹਰ ਫੋਟੋ ਦਾ ਮਿਲਾਨ ਉਸ ਦੇ ਹਸਤਾਖਰਿਤ ਫਿੰਗਰਪ੍ਰਿੰਟ ਨਾਲ ਕਰਦਾ ਹੈ। ਇਹ ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਚੱਲਦਾ ਹੈ: ਫ਼ਾਈਲ ਅੱਪਲੋਡ ਨਹੀਂ ਹੁੰਦੀ।',
+        'btn_quick': 'ਸਬੂਤ ਫ਼ਾਈਲ ਜਾਂਚੋ',
+        'p_quick_more': 'PDF ਇਸ ਤਰੀਕੇ ਨਾਲ ਨਹੀਂ ਜਾਂਚੀ ਜਾ ਸਕਦੀ। ਹੇਠਾਂ ਦਿੱਤੇ ਕਦਮਾਂ ਦੀ ਪਾਲਣਾ ਕਰੋ, ਜਾਂ ਡਰਾਈਵਰ ਤੋਂ ਸਬੂਤ ਫ਼ਾਈਲ ਮੰਗੋ। ਹੇਠਾਂ ਦਿੱਤੇ ਕਦਮ ਸੁਤੰਤਰ ਤਰੀਕਾ ਹਨ: ਉਹ ParkProof ਦੀ ਐਪ ਤੋਂ ਬਿਨਾਂ, openssl ਨਾਲ ਉਹੀ ਚੀਜ਼ਾਂ ਜਾਂਚਦੇ ਹਨ।',
+    },
+}
+
+
 def render_locale_switcher(current_locale, asset_prefix):
     """
     Inline list of native language names. Current locale is bold + dark;
     others are brand-blue links. Each link points at /verify/{locale}/
-    (or /verify/ for English).
+    (or /verify/ for English). Each name carries its own lang, so a screen
+    reader says it in that language, and the globe is hidden from it.
     """
     items = []
     for loc in LOCALES:
         native = NATIVE_NAMES[loc]
         url = '/verify/' if loc == 'en' else f'/verify/{loc}/'
         if loc == current_locale:
-            items.append(f'<span class="active">{native}</span>')
+            items.append(f'<span class="active" lang="{loc}">{native}</span>')
         else:
-            items.append(f'<a href="{url}" hreflang="{loc}">{native}</a>')
+            items.append(f'<a href="{url}" hreflang="{loc}" lang="{loc}">{native}</a>')
     inner = ' <span class="sep">·</span> '.join(items)
-    return f'<nav class="locale-switcher" aria-label="Language"><span class="marker">🌏</span> {inner}</nav>'
+    return f'<nav class="locale-switcher" aria-label="Language"><span class="marker" aria-hidden="true">🌏</span> {inner}</nav>'
 
 
 TEMPLATE = '''<!doctype html>
@@ -754,9 +866,57 @@ TEMPLATE = '''<!doctype html>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- The fonts, without waiting for them (audit PERF-01). A stylesheet holds
+     up the page until it arrives, so where Google's font host hangs (a
+     network that blocks it) the page stayed blank for 12 seconds. One for
+     print holds up nothing, and its onload puts it to use on screen, as the
+     app's index.html does. With scripts off, the noscript copy loads them the
+     old way. Until they land, the text is in the fallback faces below. -->
+<link href="{fonts_url}" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="{fonts_url}" rel="stylesheet"></noscript>
 
 <style>
+  /* Stand-ins for the web fonts until they arrive, or for good where Google's
+     font host is blocked: local fonts scaled to the width each web font takes
+     on this page's own text and sizes (measured in Chromium), with its line
+     metrics, so the page barely moves when the real fonts land (the swap
+     shifted it 0.104, audit PERF-01). A system without the local font skips
+     the face and takes the next font in the stack. */
+  @font-face {{
+    font-family: 'Inter Fallback';
+    src: local('Arial'), local('ArialMT');
+    font-weight: 400 500;
+    size-adjust: 107.4%;
+    ascent-override: 90.3%;
+    descent-override: 22.3%;
+    line-gap-override: 0%;
+  }}
+  @font-face {{
+    font-family: 'Inter Fallback';
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    font-weight: 600 800;
+    size-adjust: 101.5%;
+    ascent-override: 95.6%;
+    descent-override: 23.6%;
+    line-gap-override: 0%;
+  }}
+  @font-face {{
+    font-family: 'Fraunces Fallback';
+    src: local('Georgia Bold'), local('Georgia-Bold');
+    font-weight: 700 900;
+    size-adjust: 96%;
+    ascent-override: 102.1%;
+    descent-override: 27.1%;
+    line-gap-override: 0%;
+  }}
+  @font-face {{
+    font-family: 'JetBrains Mono Fallback';
+    src: local('Courier New'), local('CourierNewPSMT');
+    size-adjust: 100%;
+    ascent-override: 102%;
+    descent-override: 30%;
+    line-gap-override: 0%;
+  }}
   :root {{
     --brand-50:  #EAEFFF;
     --brand-100: #CDD9FF;
@@ -770,9 +930,9 @@ TEMPLATE = '''<!doctype html>
     --sage:      #C8DCCF;
     --emerald:   #10B981;
     --red:       #EF4444;
-    --font-display: 'Fraunces', Georgia, serif;
-    --font-sans:    'Inter', system-ui, sans-serif;
-    --font-mono:    'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+    --font-display: 'Fraunces', 'Fraunces Fallback', Georgia, serif;
+    --font-sans:    'Inter', 'Inter Fallback', system-ui, sans-serif;
+    --font-mono:    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'Cascadia Code', monospace;
   }}
   * {{ margin: 0; padding: 0; box-sizing: border-box; }}
   html {{ -webkit-text-size-adjust: 100%; }}
@@ -805,8 +965,10 @@ TEMPLATE = '''<!doctype html>
     letter-spacing: -0.01em;
   }}
   nav.top .sep {{ color: var(--ink-500); font-size: 14px; }}
+  /* Text on the sage page uses brand-700 (6.14:1) and ink-700 (8.24:1):
+     brand-500 is 3.62:1 there, and ink-500 3.98:1. */
   nav.top a.back {{
-    color: var(--brand-500);
+    color: var(--brand-700);
     text-decoration: none;
     font-size: 13px;
     font-weight: 600;
@@ -821,7 +983,7 @@ TEMPLATE = '''<!doctype html>
     flex-wrap: wrap;
     gap: 4px 8px;
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     align-items: center;
   }}
   nav.locale-switcher .marker {{ color: var(--brand-500); margin-right: 6px; }}
@@ -842,7 +1004,7 @@ TEMPLATE = '''<!doctype html>
     letter-spacing: 0.12em;
     font-size: 12px;
     font-weight: 600;
-    color: var(--brand-500);
+    color: var(--brand-700);
     margin-bottom: 14px;
   }}
   h1 {{
@@ -881,7 +1043,7 @@ TEMPLATE = '''<!doctype html>
     margin-bottom: 10px;
   }}
   p {{ margin-bottom: 14px; color: var(--ink-700); }}
-  p.small {{ font-size: 14px; color: var(--ink-500); }}
+  p.small {{ font-size: 14px; color: var(--ink-700); }}
 
   ol, ul {{ padding-left: 22px; margin-bottom: 18px; }}
   li {{ margin-bottom: 10px; color: var(--ink-700); }}
@@ -914,7 +1076,9 @@ TEMPLATE = '''<!doctype html>
     padding: 0;
     font-size: inherit;
   }}
-  pre .comment {{ color: #5C6680; }}
+  /* The comments carry the numbered steps and what to expect: 5.30:1 on the
+     block (#5C6680 was 2.78:1). */
+  pre .comment {{ color: #8B95AD; }}
 
   .callout {{
     background: white;
@@ -927,6 +1091,35 @@ TEMPLATE = '''<!doctype html>
     color: var(--ink-700);
   }}
   .callout strong {{ color: var(--ink-900); }}
+
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {{
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }}
+  .quick-check h2 {{ margin-top: 0; }}
+  .quick-check p.quick-check-action {{ margin: 4px 0 16px; }}
+  a.quick-check-button {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }}
+  a.quick-check-button:hover {{ background: var(--brand-700); }}
 
   .grid-2 {{
     display: grid;
@@ -970,7 +1163,7 @@ TEMPLATE = '''<!doctype html>
     padding-top: 24px;
     border-top: 1px solid var(--paper-300);
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -979,41 +1172,66 @@ TEMPLATE = '''<!doctype html>
   footer a {{ color: var(--brand-700); text-decoration: none; }}
   footer a:hover {{ text-decoration: underline; }}
 
-  /* Auto-detect chip. Mirrors the landing's pp-locale-chip pattern.
-     Shown only when the visitor's browser language is supported AND
-     different from the current page's language. Dismissable per
-     session via sessionStorage. */
+  /* Language chip. Shown only when the visitor's browser language is one of
+     the 9 and isn't this page's (the script at the end), and closed for the
+     rest of the visit once closed (sessionStorage). It sits in the page under
+     the header, so it covers nothing: fixed at the top right, it hid the back
+     link on a phone. Its link and its close button are side by side, each at
+     least 44px tall, and the close button is a real button, so a keyboard
+     reaches it. White on brand-500 is 5.22:1. */
   .pp-verify-chip {{
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 100;
-    display: none;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
+    padding-left: 16px;
     background: var(--brand-500);
     color: #fff;
     border-radius: 999px;
     font-family: var(--font-sans);
     font-size: 13px;
     font-weight: 600;
+  }}
+  .pp-verify-chip[hidden] {{ display: none; }}
+  .pp-verify-chip a {{
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 0;
+    padding: 6px 0;
+    color: inherit;
     text-decoration: none;
-    box-shadow: 0 4px 16px rgba(39, 91, 255, 0.32);
-    max-width: calc(100vw - 32px);
   }}
-  .pp-verify-chip:hover {{ transform: translateY(-1px); box-shadow: 0 6px 20px rgba(39, 91, 255, 0.4); }}
-  .pp-verify-chip[data-show="1"] {{ display: inline-flex; }}
+  .pp-verify-chip a:hover {{ text-decoration: underline; }}
   .pp-verify-chip .close {{
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 18px; height: 18px; border-radius: 50%;
-    background: rgba(255, 255, 255, 0.18); color: #fff;
-    font-size: 14px; line-height: 1; margin-left: 4px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-left: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }}
-  .pp-verify-chip .close:hover {{ background: rgba(255, 255, 255, 0.28); }}
-  @media (max-width: 480px) {{
-    .pp-verify-chip {{ top: 12px; right: 12px; font-size: 12px; padding: 8px 12px; }}
+  .pp-verify-chip .close-mark {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 16px;
+    line-height: 1;
   }}
+  .pp-verify-chip .close:hover .close-mark {{ background: rgba(255, 255, 255, 0.28); }}
 </style>
 </head>
 <body>
@@ -1026,11 +1244,27 @@ TEMPLATE = '''<!doctype html>
     <a href="/" class="back">{back_link}</a>
   </nav>
 
+  <!-- Language chip: points a visitor whose browser language differs from
+       this page's to their language's page. The script at the end fills in
+       the link and shows it. The list below stays for choosing any language. -->
+  <div id="pp-verify-chip" class="pp-verify-chip" hidden>
+    <a id="pp-verify-chip-link" href="#"></a>
+    <button type="button" class="close" aria-label="{chip_dismiss}"><span class="close-mark" aria-hidden="true">×</span></button>
+  </div>
+
   {locale_switcher}
 
+  <main>
   <div class="eyebrow">{eyebrow}</div>
   <h1>{h1_main} <span class="accent">{h1_accent}</span>{h1_period}</h1>
   <p class="lede">{lede}</p>
+
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">{h2_quick}</h2>
+    <p>{p_quick}</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="{checker_url}">{btn_quick}</a></p>
+    <p class="small">{p_quick_more}</p>
+  </section>
 
   <div class="callout">
     <strong>{callout_label}</strong> {callout_body}
@@ -1164,6 +1398,7 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>{h2_questions}</h2>
   <p>{p_questions}</p>
+  </main>
 
   <footer>
     <span>{footer_left}</span>
@@ -1171,28 +1406,20 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
   </footer>
 </div>
 
-<!-- Auto-detect chip: nudges visitors whose browser language differs
-     from the current page's language to their language's /verify/
-     subdirectory. The locale switcher at top remains for explicit
-     switching; this chip is the one-tap discoverability layer. -->
-<a id="pp-verify-chip" class="pp-verify-chip" href="#" hreflang="auto">
-  <span id="pp-verify-chip-text">Continue in your language →</span>
-  <span class="close" role="button" aria-label="Dismiss">×</span>
-</a>
 <script>
   (function() {{
-    // Map of supported locales to (chip text, URL). Chip text is in the
-    // TARGET language so a Korean speaker sees Korean prompt etc.
+    // Map of supported locales to (chip text, URL, lang). Chip text is in
+    // the TARGET language so a Korean speaker sees Korean prompt etc.
     var TARGETS = {{
-      'en':    {{ url: '/verify/',         text: 'View in English →' }},
-      'zh-cn': {{ url: '/verify/zh-CN/',   text: '查看简体中文版 →' }},
-      'vi':    {{ url: '/verify/vi/',      text: 'Xem bằng tiếng Việt →' }},
-      'id':    {{ url: '/verify/id/',      text: 'Lihat dalam Bahasa Indonesia →' }},
-      'ko':    {{ url: '/verify/ko/',      text: '한국어로 보기 →' }},
-      'it':    {{ url: '/verify/it/',      text: 'Visualizza in italiano →' }},
-      'el':    {{ url: '/verify/el/',      text: 'Δες στα ελληνικά →' }},
-      'hi':    {{ url: '/verify/hi/',      text: 'हिन्दी में देखें →' }},
-      'pa':    {{ url: '/verify/pa/',      text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }}
+      'en':    {{ url: '/verify/',         lang: 'en',    text: 'View in English →' }},
+      'zh-cn': {{ url: '/verify/zh-CN/',   lang: 'zh-CN', text: '查看简体中文版 →' }},
+      'vi':    {{ url: '/verify/vi/',      lang: 'vi',    text: 'Xem bằng tiếng Việt →' }},
+      'id':    {{ url: '/verify/id/',      lang: 'id',    text: 'Lihat dalam Bahasa Indonesia →' }},
+      'ko':    {{ url: '/verify/ko/',      lang: 'ko',    text: '한국어로 보기 →' }},
+      'it':    {{ url: '/verify/it/',      lang: 'it',    text: 'Visualizza in italiano →' }},
+      'el':    {{ url: '/verify/el/',      lang: 'el',    text: 'Δες στα ελληνικά →' }},
+      'hi':    {{ url: '/verify/hi/',      lang: 'hi',    text: 'हिन्दी में देखें →' }},
+      'pa':    {{ url: '/verify/pa/',      lang: 'pa',    text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }}
     }};
 
     var current = (document.documentElement.lang || 'en').toLowerCase();
@@ -1212,23 +1439,34 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
     }}
 
     var chip = document.getElementById('pp-verify-chip');
-    var text = document.getElementById('pp-verify-chip-text');
-    if (!chip || !text) return;
+    var link = document.getElementById('pp-verify-chip-link');
+    var close = chip && chip.querySelector('button.close');
+    if (!chip || !link || !close) return;
 
     try {{ if (sessionStorage.getItem('pp-verify-chip-dismissed') === '1') return; }} catch(e) {{}}
 
     var target = pickTarget();
     if (!target) return;
 
-    chip.href = TARGETS[target].url;
-    text.textContent = TARGETS[target].text;
-    chip.setAttribute('data-show', '1');
+    // The link speaks the target language; the close button, a sibling,
+    // keeps this page's.
+    link.href = TARGETS[target].url;
+    link.setAttribute('hreflang', TARGETS[target].lang);
+    link.setAttribute('lang', TARGETS[target].lang);
+    link.textContent = TARGETS[target].text;
+    chip.hidden = false;
 
-    chip.querySelector('.close').addEventListener('click', function(ev) {{
-      ev.preventDefault();
-      ev.stopPropagation();
-      chip.removeAttribute('data-show');
+    // Close hides the chip it sits in. When focus was on it (a key press, or
+    // a click that focused it), it would drop to the page and the next Tab
+    // would start from the top, so it goes on to the language list.
+    close.addEventListener('click', function() {{
+      var hadFocus = document.activeElement === close;
+      chip.hidden = true;
       try {{ sessionStorage.setItem('pp-verify-chip-dismissed', '1'); }} catch(e) {{}}
+      if (hadFocus) {{
+        var next = document.querySelector('nav.locale-switcher a');
+        if (next) next.focus();
+      }}
     }});
   }})();
 </script>
@@ -1240,15 +1478,19 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
 EM_DASH = '\u2014'
 REPLACEMENT_CHAR = '\ufffd'
+# Strings TEMPLATE puts inside an attribute's double quotes, unescaped.
+ATTRIBUTE_KEYS = ('meta_desc', 'chip_dismiss')
 
 
 def strings_for(locale):
-    """A locale's strings: TRANSLATIONS with STEPS merged over it (no key in both)."""
-    base, steps = TRANSLATIONS[locale], STEPS[locale]
-    both = sorted(set(base) & set(steps))
-    if both:
-        raise SystemExit(f'{locale}: keys in both TRANSLATIONS and STEPS: {both}')
-    return {**base, **steps}
+    """A locale's strings: TRANSLATIONS with STEPS and CHECKER merged over it (no key in two of them)."""
+    merged = {}
+    for part in (TRANSLATIONS[locale], STEPS[locale], CHECKER[locale]):
+        both = sorted(set(merged) & set(part))
+        if both:
+            raise SystemExit(f'{locale}: keys in more than one of TRANSLATIONS, STEPS and CHECKER: {both}')
+        merged.update(part)
+    return merged
 
 
 def tags_of(value):
@@ -1273,6 +1515,8 @@ def check_strings():
                 problems.append(f'{locale}: replacement character in {k}')
             if k in en and tags_of(v) != tags_of(en[k]):
                 problems.append(f'{locale}: HTML tags differ from en in {k}')
+            if k in ATTRIBUTE_KEYS and any(c in v for c in '"<>&'):
+                problems.append(f'{locale}: {k} goes in an attribute and can\'t have " < > or &')
     if problems:
         raise SystemExit('ABORT (nothing written):\n  ' + '\n  '.join(problems))
 
@@ -1291,6 +1535,8 @@ def render(locale):
         lang=locale,
         asset_prefix=asset_prefix,
         locale_switcher=render_locale_switcher(locale, asset_prefix),
+        fonts_url=FONTS_URL,
+        checker_url=checker_url_for(locale),
         **strings_for(locale),
     )
     if EM_DASH in page:

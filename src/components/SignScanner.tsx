@@ -13,6 +13,7 @@ import BackButton from './ui/BackButton'
 import ReuseCard from './ReuseCard'
 import RecentScansPicker from './RecentScansPicker'
 import type { ParkingSession } from '../types'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /**
@@ -360,9 +361,9 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onCancel}>{t('common.back')}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">
         {t('scanner.header')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-1 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('scanner.instructions')}
       </p>
@@ -393,56 +394,62 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
         />
       )}
 
-      {preview ? (
-        <>
-          <img
-            ref={photoRef}
-            tabIndex={-1}
-            src={preview}
-            alt={t('scanner.previewAlt')}
-            className="w-full rounded-lg mb-4 border border-brand-900/10 object-contain max-h-[60vh] bg-white outline-none"
-          />
-          {/* Pre-flight quality warning — doesn't block, just informs.
-              Saves a wasted Claude call on obvious bad input AND helps the
-              user understand why a result might be low-confidence. */}
-          {quality && quality.verdict !== 'ok' && (
-            <div className="gf-card mb-3 bg-amber-50 p-3">
-              <div className="flex items-start gap-2">
-                <Icon
-                  name="warning"
-                  className="w-5 h-5 text-amber-700 shrink-0 mt-0.5"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-display font-bold text-ink-900">
-                    {t('scanner.qualityHeader')}
-                  </p>
-                  <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">
-                    {/* Verdict → translation key — keeps the quality lib pure
-                        (no React/i18n imports there). */}
-                    {t(
-                      `scanner.quality${quality.verdict.charAt(0).toUpperCase()}${quality.verdict.slice(1)}`,
-                    )}
-                  </p>
-                </div>
+      {preview && (
+        <img
+          ref={photoRef}
+          tabIndex={-1}
+          src={preview}
+          alt={t('scanner.previewAlt')}
+          className="w-full rounded-lg mb-4 border border-brand-900/10 object-contain max-h-[60vh] bg-white outline-none"
+        />
+      )}
+      {/* Pre-flight quality warning: it doesn't block, it informs. Saves a
+          wasted Claude call on obvious bad input, and helps the user
+          understand why a result might be low-confidence. It comes with the
+          photo, so its status region stays on the page for the whole scan
+          (audit A11Y-04): a region that arrives with its text isn't read
+          out. Empty, it takes no room. */}
+      <div role="status">
+        {preview && quality && quality.verdict !== 'ok' && (
+          <div className="gf-card mb-3 bg-amber-50 p-3">
+            <div className="flex items-start gap-2">
+              <Icon
+                name="warning"
+                className="w-5 h-5 text-amber-700 shrink-0 mt-0.5"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-display font-bold text-ink-900">
+                  {t('scanner.qualityHeader')}
+                </p>
+                <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">
+                  {/* Verdict → translation key — keeps the quality lib pure
+                      (no React/i18n imports there). */}
+                  {t(
+                    `scanner.quality${quality.verdict.charAt(0).toUpperCase()}${quality.verdict.slice(1)}`,
+                  )}
+                </p>
               </div>
             </div>
-          )}
-          <div className="flex gap-2 mt-auto">
-            <button
-              onClick={() => {
-                setPreview(null)
-                setPreviewMeta(null)
-                setQuality(null)
-              }}
-              className="flex-1 bg-paper-200 hover:bg-paper-300 text-ink-900 font-medium py-3 rounded-xl transition-colors border border-brand-900/10"
-            >
-              {t('scanner.retake')}
-            </button>
-            <Button onClick={confirm} variant="primary" size="sm" className="flex-1">
-              {quality && quality.verdict !== 'ok' ? t('scanner.translateAnyway') : t('scanner.translate')}
-            </Button>
           </div>
-        </>
+        )}
+      </div>
+
+      {preview ? (
+        <div className="flex gap-2 mt-auto">
+          <button
+            onClick={() => {
+              setPreview(null)
+              setPreviewMeta(null)
+              setQuality(null)
+            }}
+            className="flex-1 bg-paper-200 hover:bg-paper-300 text-ink-900 font-medium py-3 rounded-xl transition-colors border border-brand-900/10"
+          >
+            {t('scanner.retake')}
+          </button>
+          <Button onClick={confirm} variant="primary" size="sm" className="flex-1">
+            {quality && quality.verdict !== 'ok' ? t('scanner.translateAnyway') : t('scanner.translate')}
+          </Button>
+        </div>
       ) : noSignStage === 'idle' ? (
         <>
           <div className="flex flex-col gap-3">
@@ -471,41 +478,49 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
               </button>
             )}
           </div>
-          {/* Camera-denied fallback — non-blocking hint surfaced when the
-              camera was opened but no photo came back (permission denied or
-              cancelled). Points the user at the still-available "From library"
-              path above. Dismissible; never blocks the normal flow. */}
-          {fileError && (
-            <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
-              {fileError}
-            </p>
-          )}
-          {cameraDenied && (
-            <div className="gf-card mt-3 bg-amber-50 p-3">
-              <div className="flex items-start gap-2">
-                <Icon
-                  name="warning"
-                  className="w-5 h-5 text-amber-700 shrink-0 mt-0.5"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-display font-bold text-ink-900">
-                    {t('scanner.cameraDeniedTitle')}
-                  </p>
-                  <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">
-                    {/* A workday stop has no library to fall back on. */}
-                    {workdayLeg ? t('workday.scan.cameraDenied') : t('scanner.cameraDeniedCopy')}
-                  </p>
+          {/* A photo that couldn't be read, and the camera-denied fallback:
+              a non-blocking hint surfaced when the camera was opened but no
+              photo came back (permission denied or cancelled), pointing the
+              user at the still-available "From library" path above.
+              Dismissible; never blocks the normal flow. Each comes while the
+              driver waits on this step, so each alert region stays mounted
+              with the step and is read out when its text arrives (audit
+              A11Y-04). Empty, they take no room. */}
+          <div role="alert">
+            {fileError && (
+              <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                {fileError}
+              </p>
+            )}
+          </div>
+          <div role="alert">
+            {cameraDenied && (
+              <div className="gf-card mt-3 bg-amber-50 p-3">
+                <div className="flex items-start gap-2">
+                  <Icon
+                    name="warning"
+                    className="w-5 h-5 text-amber-700 shrink-0 mt-0.5"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-display font-bold text-ink-900">
+                      {t('scanner.cameraDeniedTitle')}
+                    </p>
+                    <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">
+                      {/* A workday stop has no library to fall back on. */}
+                      {workdayLeg ? t('workday.scan.cameraDenied') : t('scanner.cameraDeniedCopy')}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setCameraDenied(false)}
+                    className="text-ink-600 hover:text-ink-900 shrink-0 text-lg leading-none transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center mt-1 mr-1"
+                    aria-label={t('common.back')}
+                  >
+                    <span aria-hidden="true">&times;</span>
+                  </button>
                 </div>
-                <button
-                  onClick={() => setCameraDenied(false)}
-                  className="text-ink-600 hover:text-ink-900 shrink-0 text-lg leading-none transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center mt-1 mr-1"
-                  aria-label={t('common.back')}
-                >
-                  <span aria-hidden="true">&times;</span>
-                </button>
               </div>
-            </div>
-          )}
+            )}
+          </div>
           {/* "No sign here" affordance, secondary in visual weight (text
               link, not a button) so it doesn't compete with the primary
               scan CTAs above. The user who lands here knows what they're

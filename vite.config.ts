@@ -8,6 +8,8 @@ import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { PRECACHE_GLOB_PATTERNS, PRECACHE_IGNORES, chunksOnlyForWorkday } from './src/lib/precache-rules'
+import { workdayFlagFrom } from './src/lib/workday-flag'
 
 function applyParsed(parsed: Record<string, string> | undefined): string[] {
   if (!parsed) return []
@@ -515,6 +517,53 @@ function signTranslateApi(): Plugin {
   }
 }
 
+/**
+ * The chunks only workday mode loads, found in the finished build by
+ * workdayChunks() below, for the precache to leave out while the flag is
+ * off (design audit PERF-04). Empty with the flag on.
+ */
+const workdayOnlyFiles = new Set<string>()
+
+function workdayChunks(): Plugin {
+  let workdayOn = false
+  return {
+    name: 'parkproof-workday-chunks',
+    apply: 'build',
+    configResolved(config) {
+      // The app's own flag rule (src/lib/workday-flag.ts), on the env Vite
+      // hands the app: it reads the flag, never sets it.
+      workdayOn = workdayFlagFrom(config.env)
+    },
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).flatMap((file) => (file.type === 'chunk' ? [file] : []))
+      // The app's own build, not another (the service worker's has its own plugins anyway).
+      if (!chunks.some((chunk) => chunk.isEntry && chunk.facadeModuleId?.replace(/\\/g, '/').endsWith('/index.html'))) return
+      workdayOnlyFiles.clear()
+      if (workdayOn) return
+      for (const file of chunksOnlyForWorkday(chunks)) workdayOnlyFiles.add(file)
+    },
+  }
+}
+
+/**
+ * The language files go out minified (src/lib/i18n.ts fetches them): the
+ * sources are indented, and CRLF on a Windows checkout, about a tenth more
+ * to download and precache. The only JSON the build emits is theirs.
+ */
+function minifyJsonAssets(): Plugin {
+  return {
+    name: 'parkproof-minify-json-assets',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'asset' || !file.fileName.endsWith('.json')) continue
+        const text = typeof file.source === 'string' ? file.source : new TextDecoder().decode(file.source)
+        file.source = JSON.stringify(JSON.parse(text))
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // Two-app cutover (2026-05-26): the React PWA now ships under /app/
@@ -539,13 +588,31 @@ export default defineConfig({
     global: 'globalThis',
     'process.env': '{}',
   },
+  resolve: {
+    // jsPDF loads html2canvas, canvg and DOMPurify only for doc.html() and
+    // doc.addSvgAsImage(), which ParkProof never calls. Left to themselves
+    // they are three chunks, about 370 kB, that the service worker
+    // downloads to every phone (design audit PERF-04). The stub says why if
+    // one is ever called, and src/lib/precache-rules.test.ts fails if the
+    // app starts calling either.
+    alias: [
+      {
+        find: /^(?:html2canvas|canvg|dompurify)$/,
+        replacement: fileURLToPath(new URL('./src/lib/jspdf-optional-stub.ts', import.meta.url)),
+      },
+    ],
+  },
   plugins: [
     react(),
     tailwindcss(),
     signTranslateApi(),
+    workdayChunks(),
+    minifyJsonAssets(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
+      // No includeAssets: VitePWA adds what it names on top of the glob
+      // below, which already has the favicon and the touch icon, so each was
+      // precached twice (design audit PERF-04).
       // injectManifest mode — we provide a custom service-worker.ts that
       // handles push + notificationclick events (in addition to precaching).
       // Workbox's auto-generated SW in generateSW mode doesn't expose those
@@ -554,7 +621,13 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'service-worker.ts',
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // What a phone downloads to open with no connection, less what the
+        // app never shows (src/lib/precache-rules.ts). Every language file
+        // is in it, so switching language works offline once the app is saved.
+        globPatterns: PRECACHE_GLOB_PATTERNS,
+        globIgnores: PRECACHE_IGNORES,
+        // Workday mode's chunks, while the flag is off: nothing asks for them.
+        manifestTransforms: [(entries) => ({ manifest: entries.filter((entry) => !workdayOnlyFiles.has(entry.url)) })],
       },
       manifest: {
         name: 'ParkProof',
@@ -564,7 +637,11 @@ export default defineConfig({
         theme_color: '#073B25',
         background_color: '#073B25',
         display: 'standalone',
-        orientation: 'portrait',
+        // Chrome on Android applies this to the installed app: 'portrait'
+        // locked out a phone in a landscape cradle (audit RESP-03, WCAG
+        // 1.3.4). Every screen works both ways. iPhone home-screen apps
+        // ignore it, and index.html's splash images stay portrait.
+        orientation: 'any',
         // Two-app cutover: the PWA's installable surface lives under /app/.
         // Installed users always land on the scan flow, never on the
         // marketing landing. Visiting `/` (the landing) doesn't show the

@@ -13,7 +13,7 @@ A mobile-first, installable PWA with end-to-end AI: sign reading, a signed recor
 >
 > Best on a phone: tap your browser's share menu → **"Add to Home Screen"** and ParkProof installs like an app (own icon, full screen). On iPhone, reminders that arrive while ParkProof is closed need it on the Home Screen. Desktop works too, with photos from your library.
 
-> **Status (9 Nov 2026).** The live site runs `main`. The features marked *(roadmap 2)* below are built and tested on `integration/roadmap-2` and not deployed yet; [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md) is the runbook. Workday mode is built but stays off in production until a lawyer has read its copy.
+> **Status (28 Dec 2026).** The live site runs `main`. The features marked *(roadmap 2)* below went live in November 2026. The design audit's fixes (`fix/audit-tier2`) are the next deploy, and the lines marked *(next deploy)* describe them: answer cards that name a sign's condition and say whom each answer is for, the reader's questions and notes in your language, dates in your language, a first load about half the size, "Check an evidence file" in the browser, a record deleted on one device staying deleted on the others, and screens that hold up at 200% text, with a keyboard and with a screen reader. Workday mode is built but stays off in production until a lawyer has read its copy.
 
 ---
 
@@ -104,12 +104,12 @@ A mobile-first, installable PWA with end-to-end AI: sign reading, a signed recor
 13. **I've left.** The departure sheet records your tap (phone clock) and your phone's location, and ParkProof signs it. If your phone was far from where you parked, the record says so.
 14. **No sign here.** Log a park where there's no sign, with a photo of the surroundings. It stays on home until you tap I've left.
 15. **Evidence PDF.** Every record exports as a PDF: times labelled as phone or server times, address, GPS, the sign reading, photos with captions, and signature pages with step-by-step `openssl` checks for each part and photo. It says plainly what it is: a record of a parking event, not a legal finding.
-16. **Evidence file** *(roadmap 2)*. A `.json` file with every signature and the original photos, so anyone can check the record without ParkProof. Permit details are left out unless you tick "Include permit details".
+16. **Evidence file** *(roadmap 2)*. A `.json` file with every signature and the original photos, so anyone can check the record without ParkProof. Permit details are left out unless you tick "Include permit details". **Check an evidence file** *(next deploy)*, opened from the verify page or About, checks one in the browser, on the device: each signature, the chain and every photo in the file. Nothing is uploaded.
 17. **Who's driving, sharing and handovers** *(roadmap 2)*. Add a driver's name (it's your statement, not checked). **Share where the car is** makes a link with the signed arrival and the sender's own notes, marked as unsigned; whoever opens it gets a read-only copy. **Hand the car over** records who took the car next, signed as your statement.
 18. **History.** Every record, with its status and its signed parts.
 
 ### Reminders
-19. **Remind me** *(roadmap 2; the live site has the older separate push and browser-notification buttons)*. One button: pick any of 30, 15, 10, 5, 2 or 0 minutes before the limit. It books a server-side **Web Push** through EventBridge Scheduler when your phone can receive one, and in-tab reminders otherwise, and says which. Booked times show on the record and on the home card, and I've left cancels them.
+19. **Remind me** *(roadmap 2)*. One button: pick any of 30, 15, 10, 5, 2 or 0 minutes before the limit. It books a server-side **Web Push** through EventBridge Scheduler when your phone can receive one, and in-tab reminders otherwise, and says which. Booked times show on the record and on the home card, and I've left cancels them.
 20. **Calendar file.** **Download .ics**: a calendar event with the same alarms, in your language.
 21. **Street sweeping and weekly reminders** *(roadmap 2)*. Weekly, fortnightly or "first and third Tuesday" rules, set by hand or from a sign, with a reminder the evening before or a set time before. On the phone, in a calendar file with a repeat rule, and by weekly push. Councils change these schedules, so the app says to check the signs.
 
@@ -120,7 +120,7 @@ A mobile-first, installable PWA with end-to-end AI: sign reading, a signed recor
 ### Settings, privacy and access
 24. **Settings** *(roadmap 2)*. Your name for new records, up to 3 permits, and notifications. Saved in this browser only.
 25. **Privacy policy in the app**, in plain English, saying what leaves your phone and how long anything is kept.
-26. **Nine languages.** English, 简体中文, Tiếng Việt, Bahasa Indonesia, 한국어, Italiano, Ελληνικά, हिन्दी and ਪੰਜਾਬੀ, chosen from the top languages spoken at home in the City of Melbourne (2021 Census). The whole app and the PDFs translate; the AI's sign reading stays in English because it quotes the sign.
+26. **Nine languages.** English, 简体中文, Tiếng Việt, Bahasa Indonesia, 한국어, Italiano, Ελληνικά, हिन्दी and ਪੰਜਾਬੀ, chosen from the top languages spoken at home in the City of Melbourne (2021 Census). The whole app and the PDFs translate. The AI's questions, notes and heads-ups about the sign come back in your language *(next deploy)*. The sign's own rules stay in English, because they quote it.
 27. **No account needed.** Everything works without signing in. Sign in (email, Apple or Google) to back records up and see them on your other devices.
 28. **Account export and delete.** One PDF of every record; or delete everything (database rows, photos, the account itself).
 
@@ -192,7 +192,7 @@ flowchart LR
   UI --> Ver
 ```
 
-One Lambda handler ([`lambda/index.js`](lambda/index.js)) is also the **local dev proxy**: a Vite plugin in [`vite.config.ts`](vite.config.ts) imports it in-process, so what you debug locally is what runs in production. It answers 23 API Gateway routes once roadmap 2 is deployed: 14 anonymous (sign reading and its status poll, notice reading and its poll, appeal drafting and its poll, signing, two feedback routes, and five push routes) and 9 behind the Cognito JWT authorizer (cloud sync, photo upload and materialise, account export and delete). It is also the self-invoked worker for the slow AI jobs and the EventBridge Scheduler target for one-shot and weekly reminders. The full route table is in [`CLAUDE.md`](CLAUDE.md).
+One Lambda handler ([`lambda/index.js`](lambda/index.js)) is also the **local dev proxy**: a Vite plugin in [`vite.config.ts`](vite.config.ts) imports it in-process, so what you debug locally is what runs in production. It answers 23 API Gateway routes: 14 anonymous (sign reading and its status poll, notice reading and its poll, appeal drafting and its poll, signing, two feedback routes, and five push routes) and 9 behind the Cognito JWT authorizer (cloud sync, photo upload and materialise, account export and delete). It is also the self-invoked worker for the slow AI jobs and the EventBridge Scheduler target for one-shot and weekly reminders. The full route table is in [`CLAUDE.md`](CLAUDE.md).
 
 ---
 
@@ -214,7 +214,7 @@ One Lambda handler ([`lambda/index.js`](lambda/index.js)) is also the **local de
 | Calendar | [`ics`](https://www.npmjs.com/package/ics) | Multi-alarm events and weekly repeat rules; lazy-loaded |
 | PDF | [`jsPDF`](https://www.npmjs.com/package/jspdf) + [`jspdf-autotable`](https://www.npmjs.com/package/jspdf-autotable) + [`harfbuzzjs`](https://www.npmjs.com/package/harfbuzzjs) | Evidence and appeal PDFs in Noto fonts, downloaded only for the scripts a PDF has in it, Chinese and Korean in small pieces; HarfBuzz spells Hindi and Punjabi, which jsPDF can't; lazy-loaded |
 | PWA | [`vite-plugin-pwa`](https://www.npmjs.com/package/vite-plugin-pwa) (injectManifest) | Custom service worker for push |
-| i18n | [`react-i18next`](https://react.i18next.com/) | 9 locales, bundled inline (so switching is instant) |
+| i18n | [`react-i18next`](https://react.i18next.com/) | 9 locales. Live: bundled inline. Next deploy: English bundled, the other 8 fetched on first use and kept for offline use, so the first load is about half the size |
 | Auth (optional) | Cognito + [`amazon-cognito-identity-js`](https://www.npmjs.com/package/amazon-cognito-identity-js) | Email, Google and Apple; no Amplify |
 | Cloud sync (optional) | DynamoDB + S3 | A mirror with a merge that never drops a signed part; the phone stays the source of truth |
 | Push | Web Push (VAPID) + EventBridge Scheduler | Reminders that arrive with the app closed, owned by the device that booked them |
@@ -250,7 +250,7 @@ npm run dev                                    # → http://localhost:5173/app/
 
 You need a Claude API key from <https://console.anthropic.com/settings/keys>. Localhost is a secure context, so geolocation, notifications and the camera input work without HTTPS. In dev, signing uses a throwaway key (records show "Signed with a development key"), and workday mode is on.
 
-Tests: `npx vitest run` (168 files, 3,037 tests on 9 Nov 2026). Type check: `npx tsc -b`.
+Tests: `npx vitest run` (282 files, 5,353 tests on 28 Dec 2026, on `fix/audit-tier2`). Type check: `npx tsc -b`.
 
 > **Windows with [vestauth](https://www.vestauth.com/):** it wraps `dotenv` and stops it filling `process.env`. `vite.config.ts` assigns the values itself; leave that block alone. If the project lives in Dropbox or OneDrive, run the dev server from a copy outside it: their file locks can break Vite's cache.
 
@@ -258,7 +258,7 @@ Tests: `npx vitest run` (168 files, 3,037 tests on 9 Nov 2026). Type check: `npx
 
 ## Deploying
 
-Idempotent scripts in [`scripts/`](scripts/). Follow [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md) for the roadmap 2 deploy.
+Idempotent scripts in [`scripts/`](scripts/). Every deploy follows [`docs/build/deploy-checklist-roadmap-2.md`](docs/build/deploy-checklist-roadmap-2.md), written for roadmap 2, and ends with the browser tests on the live site (`npm run e2e`, [`e2e/README.md`](e2e/README.md)).
 
 | Script | What it does | When |
 |---|---|---|
@@ -273,7 +273,8 @@ Idempotent scripts in [`scripts/`](scripts/). Follow [`docs/build/deploy-checkli
 | [`setup-jobs-table.sh`](scripts/setup-jobs-table.sh) | Lets the Lambda delete notice job rows | Once, before the roadmap 2 deploy |
 | [`setup-log-retention.sh`](scripts/setup-log-retention.sh) | 90-day log retention, as the privacy policy says | Once, before the roadmap 2 deploy |
 | [`set-throttle.sh`](scripts/set-throttle.sh), [`billing-alarm.sh`](scripts/billing-alarm.sh), [`anthropic-usage-alarm.sh`](scripts/anthropic-usage-alarm.sh) | Rate limits, the AWS budget alarm, the Claude call-volume alarm | Once; re-run to retune |
-| [`smoke-test-auth.mjs`](scripts/smoke-test-auth.mjs), [`send-test-push.mjs`](scripts/send-test-push.mjs) | Live checks of the auth routes and of one push | After auth or push changes |
+| [`smoke-test-auth.mjs`](scripts/smoke-test-auth.mjs) | Live check of the auth and cloud-sync routes: a throwaway user on production, two uploads, a delete and every route of the deleted record, then the account deleted | Right after a deploy, by the owner |
+| [`send-test-push.mjs`](scripts/send-test-push.mjs) | Live check of one push | After push changes |
 | [`eval-accuracy.mjs`](scripts/eval-accuracy.mjs) | The accuracy benchmark ([`eval/README.md`](eval/README.md)) | When the labelled set grows |
 | [`screenshots.mjs`](scripts/screenshots.mjs) | Regenerates the demo screenshots | After visual changes |
 | [`teardown.sh`](scripts/teardown.sh) | Removes everything the setup and deploy scripts created, user data included (dry run by default). The KMS key goes after KMS's 7-day minimum wait | Only when walking away |

@@ -47,6 +47,28 @@ describe('PrivacyPolicy', () => {
     expect(item.textContent).toMatch(/area or zone of a resident or business permit/)
   })
 
+  // Design audit F4: every scan and re-check now sends the app's language.
+  it("says, in the same item, that each scan and re-check also sends the app's language, in every language", async () => {
+    for (const { code } of SUPPORTED_LANGUAGES) {
+      await i18n.changeLanguage(code)
+      render(<PrivacyPolicy onBack={() => {}} />)
+      const line = screen.getByText(i18n.t('privacy.anonymousScanLanguage'))
+      const item = line.closest('li')!
+      // Right after the sentence on what goes to Anthropic, in its list item.
+      expect(item.textContent, code).toContain(i18n.t('privacy.anonymousScanLanguage'))
+      expect(item.firstChild?.textContent, code).not.toContain(i18n.t('privacy.anonymousScanLanguage'))
+      expect(item.textContent!.indexOf('Anthropic'), code).toBeLessThan(item.textContent!.indexOf(line.textContent!))
+      expect(item.lastElementChild, code).toBe(line)
+      cleanup()
+    }
+    await i18n.changeLanguage('en')
+    render(<PrivacyPolicy onBack={() => {}} />)
+    const item = screen.getByText('Each sign photo you scan').closest('li')!
+    expect(item.textContent).toContain(
+      'Each scan and re-check also sends the language ParkProof is set to, so questions and notes about the sign can come back in that language.',
+    )
+  })
+
   it('lists infringement notice photos as sent to the AI', () => {
     render(<PrivacyPolicy onBack={() => {}} />)
     const item = screen.getByText('Photos of an infringement notice').closest('li')!
@@ -142,6 +164,26 @@ describe('PrivacyPolicy', () => {
       'το τυχαίο αναγνωριστικό εκείνου του αρχείου',
     )
   })
+
+  // XDEL-1: a record deleted while signed in leaves a tombstone on the
+  // server (its random ID and when it was deleted, lambda/cloud-sync.js
+  // "Deleted records"), so the driver's other devices remove it too.
+  it.each(SUPPORTED_LANGUAGES.map((l) => l.code))(
+    "in %s, what a record's delete keeps comes right after what the account's delete keeps",
+    async (lng) => {
+      await i18n.changeLanguage(lng)
+      try {
+        render(<PrivacyPolicy onBack={() => {}} />)
+        const accountItem = screen.getByText(i18n.t('privacy.rightsDeleteOtherDevices')).closest('li')!
+        const next = accountItem.nextElementSibling as HTMLElement
+        expect(next.tagName).toBe('LI')
+        expect(next.textContent).toBe(i18n.t('privacy.rightsDeletedRecords'))
+        expect(next.textContent).not.toBe('privacy.rightsDeletedRecords')
+      } finally {
+        await i18n.changeLanguage('en')
+      }
+    },
+  )
 
   it.each(SUPPORTED_LANGUAGES.map((l) => l.code))(
     'in %s, the delete statement says "a few days" in words, and its one number is the logs\' 90 days',

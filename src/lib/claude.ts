@@ -9,8 +9,22 @@ import type {
   UserPermitType,
 } from '../types'
 import { postJsonAndPoll, type ErrorCopy } from './api'
+import i18n, { supportedLanguageFor } from './i18n'
 import { appealEvidence, deviceRecordContext } from './record-times'
+import { savedAnswerOf } from './saved-answer'
 import { signIssuesOf, signStatusOf } from './sign-result'
+
+/**
+ * The language the app shows, as one of its 9 codes ('zh-CN' stays
+ * 'zh-CN'), the same one <html lang> carries (applyDocumentLanguage). Every
+ * sign reading sends it (design audit F4): the side question, its options,
+ * the notes on what stops the sign being read and the heads-up come back
+ * in it, while what describes the sign stays English. A server that doesn't
+ * know the field, or the code, answers in English as before.
+ */
+function appLanguage(): string {
+  return supportedLanguageFor(i18n.resolvedLanguage ?? i18n.language)
+}
 
 /**
  * What the sign reader may be told besides the photo (build spec T3 item 3;
@@ -95,6 +109,7 @@ export async function translateSign(
     body.lng = coords.lng
   }
   addExtras(body, extras)
+  body.app_language = appLanguage()
   const devTime = readDevTimeFromUrl()
   if (devTime) body.current_datetime = devTime
   return postJsonAndPoll<ParkingRules>('/sign-translate', body)
@@ -143,6 +158,9 @@ export async function refreshInterpretation(
     body.lng = coords.lng
   }
   addExtras(body, extras)
+  // A re-check's heads-up comes back in it too. The notes and the side are
+  // the record's own, echoed as recorded.
+  body.app_language = appLanguage()
   const devTime = readDevTimeFromUrl()
   if (devTime) body.current_datetime = devTime
   const fresh = await postJsonAndPoll<ParkingRules>('/sign-translate', body)
@@ -157,11 +175,22 @@ export async function refreshInterpretation(
  * each part (server clock), each pre-formatted in the record's zone with the
  * zone name, plus `location_source` (gps or manual). The Lambda turns them
  * into labelled lines and never presents a phone time as signed.
+ *
+ * The expiry goes only with a record whose result screen told the driver
+ * they could park (`saved_answer` 'can_park'). The Lambda puts it to the
+ * model as "The sign reading said parking would end at", which is true only
+ * then: after "Don't park here", after a permit condition's red line (its
+ * until is the permit holders' time, which the card never showed), and on a
+ * record that doesn't say what it was told (saved before the field, a
+ * shared copy, a no-sign record), it is null, so the letter has no reading
+ * that allowed parking to draw on. The saved answer itself never goes.
  */
 export function appealSessionBody(session: ParkingSession, now: number = Date.now()) {
+  const toldCanPark = savedAnswerOf(session) === 'can_park'
+  const evidence = appealEvidence(session, deviceRecordContext(session.id, now))
   return {
     arrived_at: session.arrived_at,
-    expires_at: session.expires_at,
+    expires_at: toldCanPark ? session.expires_at : null,
     location: session.location,
     rules: session.rules,
     observations: session.observations,
@@ -173,7 +202,7 @@ export function appealSessionBody(session: ParkingSession, now: number = Date.no
     no_sign: session.no_sign === true,
     sign_status: signStatusOf(session),
     sign_issues: signIssuesOf(session),
-    evidence: appealEvidence(session, deviceRecordContext(session.id, now)),
+    evidence: toldCanPark ? evidence : { ...evidence, expires: null },
   }
 }
 
@@ -209,16 +238,28 @@ export async function draftAppeal(
   }
   if (noticeWhen?.date) body.notice_date = noticeWhen.date
   if (noticeWhen?.time) body.notice_time = noticeWhen.time
-  return postJsonAndPoll<AppealDraft>('/draft-appeal', body)
+  return postJsonAndPoll<AppealDraft>('/draft-appeal', body, { copy: APPEAL_ERROR_COPY })
+}
+
+/**
+ * A second server error in a row on /draft-appeal: the generic line. The
+ * shared defaults are the sign scan's ("ParkProof can't read signs right
+ * now"), and before them a timeout told the driver to crop the sign's
+ * photo. The English fallbacks match en.json.
+ */
+export const APPEAL_ERROR_COPY: ErrorCopy = {
+  timeout: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
+  outage: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
 }
 
 /**
  * Failures of /read-notice in the notice's own words: the shared defaults
- * talk about "this sign" and "your scan". The English fallbacks match
+ * talk about reading signs and "your scan". The English fallbacks match
  * en.json.
  */
 export const NOTICE_ERROR_COPY: ErrorCopy = {
   timeout: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
+  outage: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
   heavyLoad: [
     'errors.noticeHeavyLoad',
     "ParkProof is busy right now and couldn't finish reading the notice in time. Wait a minute and try again.",

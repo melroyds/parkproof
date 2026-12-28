@@ -13,6 +13,7 @@ import i18n from './lib/i18n'
 import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
 import { createMemoryPhotoBackend, setPhotoBackendForTests } from './lib/photo-store'
 import { loadSessions, saveSession } from './lib/storage'
+import { pendingDeletes } from './lib/pending-deletes'
 import type { ParkingSession, SignatureBundle } from './types'
 import en from './locales/en.json'
 import App from './App'
@@ -206,6 +207,8 @@ describe('App: share links', () => {
     fireEvent.click(screen.getByRole('button', { name: en.share.remove }))
     expect(loadSessions()).toEqual([])
     expect(mocks.deleteCloudSession).not.toHaveBeenCalled()
+    // Never uploaded, so it is never a delete for the sync to send.
+    expect(pendingDeletes().size).toBe(0)
     expect(mocks.cancelPushReminders).not.toHaveBeenCalled()
     expect(mocks.cancelInTabReminders).not.toHaveBeenCalled()
     // Back in History.
@@ -219,6 +222,7 @@ describe('App: share links', () => {
     renderApp()
     fireEvent.click(screen.getByRole('button', { name: en.session.deleteSession }))
     expect(mocks.deleteCloudSession).toHaveBeenCalledWith('own-1')
+    expect([...pendingDeletes().keys()]).toEqual(['own-1'])
   })
 
   it('a shared copy is never the home card; an own record is, with a Share icon that opens the sheet', () => {

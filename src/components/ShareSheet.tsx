@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { makeShareToken } from '../lib/share-link'
 import { shareLink } from '../lib/deep-link'
 import { shareOrCopy, type ShareNavigator } from '../lib/share-out'
@@ -45,6 +45,8 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [step, setStep] = useState<Step>({ kind: 'confirm' })
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: onClose, returnFocus })
+  // Not while the link is with the phone's share sheet.
+  const backdrop = useBackdropClose(onClose, { blocked: () => step.kind === 'busy' })
 
   const signed = isCompleteBundle(session.signature)
 
@@ -71,9 +73,7 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e) && step.kind !== 'busy') onClose()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"
@@ -123,7 +123,7 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
               readOnly
               value={step.url}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full bg-paper-50 text-ink-900 border border-paper-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full bg-paper-50 text-ink-900 border border-ink-400 rounded-lg px-3 py-2.5 text-sm font-mono focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
         )}
@@ -134,11 +134,15 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
               {t('common.done')}
             </Button>
           ) : (
+            // Off until the arrival is signed. While the link is with the
+            // phone's share sheet, aria-disabled instead: it keeps focus, in
+            // the sheet, and share() ignores the tap (audit A11Y-05).
             <Button
               type="button"
               onClick={share}
-              disabled={!signed || step.kind === 'busy'}
-              className="w-full min-h-[44px] disabled:cursor-not-allowed"
+              disabled={!signed && step.kind !== 'busy'}
+              aria-disabled={step.kind === 'busy'}
+              className="w-full min-h-[44px] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed"
             >
               {t('share.shareButton')}
             </Button>

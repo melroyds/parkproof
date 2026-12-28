@@ -14,6 +14,7 @@ import {
 } from '../lib/evidence-photos'
 import { shortFingerprint } from '../lib/session-photos'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { useRefPhoto } from '../lib/use-session-photo'
 import Icon from './Icon'
 import Card from './ui/Card'
@@ -175,8 +176,9 @@ export function PhotoRefMeta({
   showSigning?: boolean
 }) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const state = signing ?? (session ? photoSigning(session, photoRef.sha256) : null)
-  const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone) : '')
+  const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone, { language }) : '')
   return (
     <div className="mt-1 space-y-0.5 text-xs text-ink-600 leading-relaxed">
       <p className="tnum">{t('evidence.addedAt', { time: time(photoRef.captured_at) })}</p>

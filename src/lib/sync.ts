@@ -16,6 +16,8 @@ import { cloudLacksEvidence, pulledRecord, sameEvidence, uploadableAddenda, uplo
 import { hasPendingAddenda } from './evidence-chain'
 import { enqueueSigning, markPulledRecords } from './signing'
 import { createLimiter } from './concurrency'
+import { removeRecordDeletedElsewhere } from './record-removal'
+import { forgetPendingDeletes, notePendingDelete, pendingDeletes } from './pending-deletes'
 
 /**
  * Local↔cloud sync layer.
@@ -27,7 +29,11 @@ import { createLimiter } from './concurrency'
  * `mergeSessionRows`), and the first sync after sign-in merges the cloud
  * copy into this device's (`mergeEvidence`, src/lib/evidence-merge.ts).
  * Other fields: this device's copy wins here, and the last upload wins in
- * the cloud.
+ * the cloud. A delete is the one exception: a record the driver deleted
+ * leaves a tombstone on the server, and goes from every other device that
+ * holds it at its next sync (see "Records deleted on another device"). A
+ * delete made offline or signed out is kept until the server confirms it,
+ * and sent by the next sync (see "Deletes the server hasn't confirmed").
  *
  * Photos come in two kinds:
  *   - legacy photos (`sign_photo` / `car_photo` / `ambient_photo` data URLs
@@ -197,6 +203,19 @@ function isAccountDeletedError(err: unknown): boolean {
   return err instanceof Error && err.message === 'API 410: ERR_ACCOUNT_DELETED'
 }
 
+/**
+ * The `error` of an upload or a photo presign refused because the driver
+ * deleted the record, on another device as a rule (409; ERR_RECORD_DELETED
+ * in lambda/cloud-sync.js, which the browser never imports). Not an account
+ * refusal: nothing signs out.
+ */
+export const RECORD_DELETED_ERROR = 'ERR_RECORD_DELETED'
+
+/** True for what expectJson throws when a call was refused because the record was deleted (409 ERR_RECORD_DELETED). */
+function isRecordDeletedError(err: unknown): boolean {
+  return err instanceof Error && err.message === `API 409: ${RECORD_DELETED_ERROR}`
+}
+
 /** The Cognito `sub` in an id token (no signature check: only to scope device-local state). */
 function tokenSubject(token: string | null): string | null {
   if (!token) return null
@@ -327,6 +346,30 @@ function markDeleteSettled(id: string): void {
 function deletedSince(id: string, operation: SyncOperation): boolean {
   const t = tombstones.get(id)
   return t !== undefined && covers(t, operation)
+}
+
+// ─── Records deleted on another device ───────────────────────────────────
+// The server keeps a tombstone of every record the driver deletes ("Deleted
+// records" in lambda/cloud-sync.js). A listing names them in `deleted`, and
+// an upload or a photo presign of one is refused (409 ERR_RECORD_DELETED).
+// Either way the record goes from this device too (record-removal.ts). Only
+// the server's word removes a record: a failed or refused listing removes
+// nothing, and neither does a record missing from a listing.
+
+/**
+ * The server says the driver deleted this record: remove it here
+ * (record-removal.ts), forget its upload markers, and give it a tombstone
+ * here, already settled, as a delete on this device does. A listing that
+ * read the server before the delete and is answered only now (an upload's
+ * refusal removed the record meanwhile) must not pull it back. Returns true
+ * when it was here.
+ */
+function removeDeletedRecord(id: string): boolean {
+  if (!removeRecordDeletedElsewhere(id)) return false
+  markSessionDeleted(id)
+  markDeleteSettled(id)
+  forgetRecordMarkers(id)
+  return true
 }
 
 /**
@@ -645,6 +688,10 @@ async function uploadOnce(id: string, operation: SyncOperation): Promise<UploadR
     return current !== null && tokenSubject(current) === scope ? current : startToken
   }
 
+  // A presign refused because the driver deleted the record on another
+  // device (409 ERR_RECORD_DELETED): no photo still waiting is sent, the row
+  // still goes (below), and the record goes from here.
+  let refusedAsDeleted = false
   // Each job checks the tombstone when its turn comes: a photo still waiting
   // behind others when the record (or the whole account) is deleted is never
   // sent, so it can't land in S3 after the delete swept the record's photos.
@@ -655,7 +702,7 @@ async function uploadOnce(id: string, operation: SyncOperation): Promise<UploadR
     if (target.kind === 'legacy') {
       const { role, value } = target
       jobs.push(async () => {
-        if (isTombstoned(id)) return
+        if (isTombstoned(id) || refusedAsDeleted) return
         await uploadLegacyPhoto(id, role, value, uploadToken)
         // A delete meanwhile removes the record's photos: don't claim this one is there.
         if (!isTombstoned(id)) markUploaded(scope, marker)
@@ -664,7 +711,7 @@ async function uploadOnce(id: string, operation: SyncOperation): Promise<UploadR
     }
     const { sha256 } = target
     jobs.push(async () => {
-      if (isTombstoned(id)) return
+      if (isTombstoned(id) || refusedAsDeleted) return
       if ((await uploadRefPhoto(id, sha256, uploadToken)) === 'uploaded' && !isTombstoned(id)) markUploaded(scope, marker)
     })
   }
@@ -672,6 +719,10 @@ async function uploadOnce(id: string, operation: SyncOperation): Promise<UploadR
   await Promise.all(
     jobs.map((job) =>
       photoUploads(job).catch((err) => {
+        if (isRecordDeletedError(err)) {
+          refusedAsDeleted = true
+          return
+        }
         photoFailed = true
         console.warn(`[sync] photo upload for ${id} failed:`, err)
       }),
@@ -691,16 +742,26 @@ async function uploadOnce(id: string, operation: SyncOperation): Promise<UploadR
   // row with 410 and sweeps the account's photos again, after every photo
   // this upload sent has landed. Without the row, a photo
   // presigned before the delete and landing after the last sweep would stay
-  // in S3 under an account no one can reach.
-  const res = await authFetch(
-    '/sessions/upload',
-    {
-      method: 'POST',
-      body: JSON.stringify({ session: uploadRow(fresh) }),
-    },
-    await uploadToken(),
-  )
-  await expectJson<{ ok: true }>(res)
+  // in S3 under an account no one can reach. The same holds for a record
+  // deleted on another device: the row goes out after a refused presign, and
+  // its refusal (409 ERR_RECORD_DELETED) sweeps the record's photos again.
+  try {
+    const res = await authFetch(
+      '/sessions/upload',
+      {
+        method: 'POST',
+        body: JSON.stringify({ session: uploadRow(fresh) }),
+      },
+      await uploadToken(),
+    )
+    await expectJson<{ ok: true }>(res)
+  } catch (err) {
+    // The server said the driver deleted it: it goes from here too, with
+    // whatever was added here since. When a presign said so, it goes even if
+    // the row then failed for another reason (no connection).
+    if (refusedAsDeleted || isRecordDeletedError(err)) removeDeletedRecord(id)
+    throw err
+  }
   // This device's "photo not backed up" flag clears on its own once every
   // photo it holds for the record is known to be in S3.
   if (!photoFailed && scope && getSession(id)?.photo_sync_failed && !isTombstoned(id)) {
@@ -828,11 +889,46 @@ export function uploadSession(session: ParkingSession): Promise<UploadResult> {
   return startUpload(session.id)
 }
 
+/** What /sessions/list says. */
+interface CloudListing {
+  /** Every record stored in the cloud for the signed-in user. */
+  sessions: ParkingSession[]
+  /** The ids of the records the driver deleted (their tombstones), each once. */
+  deleted: string[]
+  /** The account the listing was read from (its Cognito sub), or null when none was read. */
+  account: string | null
+}
+
+/**
+ * List the signed-in user's records, and the ids of those the driver
+ * deleted: `deleted` ([{ id, deleted_at }], see "Records deleted on another
+ * device"), and any listed row that has `deleted_at`, which only a
+ * tombstone has (a server from before tombstones, a rolled-back Lambda,
+ * lists it with the records). Such a row is never a record here. A server
+ * that sends no `deleted` deletes nothing here. Throws when the listing has
+ * no list of records, as when the call fails.
+ */
+async function listCloud(): Promise<CloudListing> {
+  const token = await getIdToken()
+  if (!token) throw new Error('Not signed in')
+  const res = await authFetch('/sessions/list', { method: 'GET' }, token)
+  const data = await expectJson<{ sessions?: unknown; deleted?: unknown }>(res)
+  if (!Array.isArray(data.sessions)) throw new Error('the listing has no list of records')
+  const listed = data.sessions as Array<ParkingSession & { deleted_at?: unknown }>
+  const deleted = new Set<string>()
+  for (const entry of Array.isArray(data.deleted) ? data.deleted : []) {
+    const id = (entry as { id?: unknown } | null)?.id
+    if (typeof id === 'string' && id.length > 0) deleted.add(id)
+  }
+  for (const row of listed) {
+    if (row && typeof row.id === 'string' && typeof row.deleted_at === 'string') deleted.add(row.id)
+  }
+  return { sessions: listed.filter((row) => !deleted.has(row?.id)), deleted: [...deleted], account: tokenSubject(token) }
+}
+
 /** List all sessions stored in the cloud for the signed-in user. */
 export async function listCloudSessions(): Promise<ParkingSession[]> {
-  const res = await authFetch('/sessions/list', { method: 'GET' })
-  const data = await expectJson<{ sessions: ParkingSession[] }>(res)
-  return data.sessions
+  return (await listCloud()).sessions
 }
 
 /**
@@ -945,23 +1041,114 @@ export function fetchRefPhotoFromCloud(sessionId: string, sha256: string): Promi
   return request
 }
 
-/** Delete one session from the cloud (DDB row + S3 photos, best-effort). */
+/**
+ * Delete one session from the cloud: the server puts a tombstone in place of
+ * its row, so the driver's other devices remove it too, and deletes its S3
+ * photos, best-effort. The delete is kept as one still to send
+ * (pending-deletes.ts) until the server answers it with 2xx, so one that
+ * fails here is sent again by the next sync (see "Deletes the server hasn't
+ * confirmed").
+ */
 export async function deleteCloudSession(sessionId: string): Promise<void> {
+  notePendingDelete(sessionId)
+  await sendCloudDelete(sessionId)
+}
+
+/**
+ * One /sessions/delete, with `token` (a resent delete's: see
+ * resendPendingDeletes), or else the current id token. A 2xx forgets the
+ * delete still to send. Throws when the call fails.
+ */
+async function sendCloudDelete(sessionId: string, token?: string): Promise<void> {
   // Tombstone first (synchronously) so any overlapping in-flight upload bails
   // before it can re-create the row.
   markSessionDeleted(sessionId)
   forgetRecordMarkers(sessionId)
   try {
-    const res = await authFetch('/sessions/delete', {
-      method: 'POST',
-      body: JSON.stringify({ session_id: sessionId }),
-    })
+    const res = await authFetch(
+      '/sessions/delete',
+      {
+        method: 'POST',
+        body: JSON.stringify({ session_id: sessionId }),
+      },
+      token,
+    )
     await expectJson<{ ok: true }>(res)
+    forgetPendingDeletes([sessionId])
   } finally {
     // Answered or failed: once DELETE_SETTLE_GRACE_MS has passed, a listing
-    // or upload that starts reads the server as it is.
+    // or upload that starts reads the server as it is. A delete that failed
+    // is still one to send, which keeps its id out of every pull.
     markDeleteSettled(sessionId)
   }
+}
+
+// ─── Deletes the server hasn't confirmed ─────────────────────────────────
+// A record deleted offline or signed out, or whose /sessions/delete failed,
+// stays live in the cloud. Its tombstone above only lasts the grace, so the
+// first listing after it pulled the record back here. Such deletes are kept
+// in localStorage until a 2xx (pending-deletes.ts), and after a listing that
+// succeeded:
+//   - a pending id is never pulled or merged, whatever the listing says;
+//   - one the listing has live is deleted again (resendPendingDeletes), with
+//     the token of the account the listing was read from;
+//   - one the listing names deleted, or doesn't have at all, is forgotten
+//     with no request: no account gets a tombstone for a record it never
+//     held (a record saved signed out and never uploaded, or another
+//     account's).
+// Only deletes noted before the listing started are judged by it: a listing
+// that started earlier can predate the row or the delete, so a later one is
+// left for the next listing (this tab's own delete of it is still on its
+// way, or it is another tab's). A failed or refused listing changes nothing.
+
+/**
+ * Which pending deletes this listing settles: the ids to delete again (live
+ * in the listing) and the ids to forget (not live in it). Only deletes noted
+ * before the listing started count, or any whose time is ahead of the clock
+ * (the clock went back since, so it can't be ordered).
+ */
+function judgePendingDeletes(
+  pending: ReadonlyMap<string, number>,
+  live: ReadonlySet<string>,
+  listing: SyncOperation,
+): { resend: string[]; forget: string[] } {
+  const resend: string[] = []
+  const forget: string[] = []
+  const now = Date.now()
+  for (const [id, at] of pending) {
+    if (at > listing.startedAt && at <= now) continue
+    if (live.has(id)) resend.push(id)
+    else forget.push(id)
+  }
+  return { resend, forget }
+}
+
+/**
+ * Send again the deletes a listing still has live, one at a time, to the
+ * account the listing was read from: nothing goes once this device is
+ * signed in to another account or signed out, or was cleared since the
+ * listing started. An id whose delete was confirmed meanwhile (here or in
+ * another tab), or whose delete from this tab is still on its way, is
+ * skipped. A failed delete stays to send at the next sync. Returns how many
+ * the server confirmed.
+ */
+async function resendPendingDeletes(ids: string[], listing: SyncOperation, account: string | null): Promise<number> {
+  let confirmed = 0
+  for (const id of ids) {
+    if (wipedSince(listing)) break
+    if (!pendingDeletes().has(id)) continue
+    if (tombstones.get(id)?.settledAt === null) continue
+    const token = await getIdToken().catch(() => null)
+    if (account === null || !token || tokenSubject(token) !== account) break
+    try {
+      await sendCloudDelete(id, token)
+      confirmed++
+    } catch (err) {
+      console.warn(`[sync] delete of ${id} failed again; it goes at the next sync:`, err)
+      if (isAccountDeletedError(err)) break
+    }
+  }
+  return confirmed
 }
 
 /** Export everything the cloud holds about the signed-in user. */
@@ -1053,6 +1240,12 @@ export interface InitialSyncResult {
    * banner. Optional, so a stand-in result can leave it out.
    */
   accountDeleted?: boolean
+  /**
+   * Records the listing said the driver deleted (on another device, as a
+   * rule) that were on this device and are gone from it now. Optional, as
+   * accountDeleted is.
+   */
+  removed?: number
 }
 
 function payloadOf(bundle: SignatureBundle | undefined): Record<string, unknown> | null {
@@ -1164,11 +1357,14 @@ async function syncBothSides(local: ParkingSession, cloud: ParkingSession): Prom
 export interface SyncOptions {
   /**
    * Upload the records only this device holds (default true). False for a
-   * pull on return: a record missing from the listing then is most likely
-   * one deleted on another device, and uploading it again would undo that
-   * delete within a minute. New records reach the cloud when they are saved
-   * (`mirrorSessionToCloud`); one that didn't still goes up at the next app
-   * start or sign-in, as before the pull on return existed.
+   * pull on return: a record missing from the listing then was most likely
+   * deleted on another device, and uploading it again would undo that
+   * delete within a minute. (The server now names a deleted record in the
+   * listing, and it goes from here: see "Records deleted on another
+   * device". A server from before that names none.) New records reach the
+   * cloud when they are saved (`mirrorSessionToCloud`); one that didn't
+   * still goes up at the next app start or sign-in, as before the pull on
+   * return existed.
    */
   uploadLocalOnly?: boolean
 }
@@ -1176,6 +1372,13 @@ export interface SyncOptions {
 /**
  * Runs at app start, after sign-in, and when the app comes back to the
  * screen (App runs it through `createSyncRunner`). Merges local + cloud:
+ *   - records the listing says the driver deleted → removed from this
+ *     device first (removeDeletedRecord), so none is merged, pulled or
+ *     uploaded again
+ *   - records deleted here whose delete the server hasn't confirmed →
+ *     never pulled or merged, and deleted again once the pull has landed
+ *     when the listing still has them live (see "Deletes the server hasn't
+ *     confirmed")
  *   - cloud-only records → written into local storage, marked as pulled
  *     (they never get a link 0 on this device) and without any pending
  *     addenda
@@ -1209,23 +1412,50 @@ async function syncOnce(options: SyncOptions, listing: SyncOperation): Promise<I
   const uploadLocalOnly = options.uploadLocalOnly ?? true
   let listFailed = false
   let accountDeleted = false
-  const cloudSessions = await listCloudSessions().catch((err) => {
+  const listed = await listCloud().catch((err): CloudListing => {
     console.warn('[sync] list failed, treating cloud as empty:', err)
     listFailed = true
     accountDeleted = isAccountDeletedError(err)
-    return [] as ParkingSession[]
+    return { sessions: [], deleted: [], account: null }
   })
-  const localSessions = loadSessions()
-  const localById = new Map(localSessions.map((s) => [s.id, s]))
-  const cloudById = new Map(cloudSessions.map((s) => [s.id, s]))
 
-  const result: InitialSyncResult = { uploaded: 0, pulled: 0, alreadyInSync: 0, merged: 0, listFailed, accountDeleted }
+  const result: InitialSyncResult = {
+    uploaded: 0,
+    pulled: 0,
+    alreadyInSync: 0,
+    merged: 0,
+    listFailed,
+    accountDeleted,
+    removed: 0,
+  }
   // The account is deleted (by another device, or by this one): every
   // upload would be refused too, so none is sent.
   if (accountDeleted) {
     console.log('[sync] initial sync: the account is deleted, nothing synced')
     return result
   }
+
+  // Deleted by the driver (on another device, as a rule): it goes from here
+  // too, before anything is merged, pulled or uploaded. Only when the
+  // listing said so: a failed listing names nothing. Tombstones never
+  // expire, so a listing can name hundreds: they are checked against one
+  // read of the records here, and only one that is here costs a removal.
+  let removed = 0
+  const heldHere = new Set(loadSessions().map((s) => s.id))
+  for (const id of listed.deleted) if (heldHere.has(id) && removeDeletedRecord(id)) removed++
+  result.removed = removed
+  const cloudSessions = listed.sessions
+  const localSessions = loadSessions()
+  const localById = new Map(localSessions.map((s) => [s.id, s]))
+  const cloudById = new Map(cloudSessions.map((s) => [s.id, s]))
+
+  // Deleted here but not yet on the server (see "Deletes the server hasn't
+  // confirmed"): never pulled or merged. What this listing settles is
+  // judged now, and the ids it doesn't hold are forgotten; the deletes it
+  // still has live go out after the pull. A failed listing settles nothing.
+  const pending = pendingDeletes()
+  const settled = listFailed ? { resend: [], forget: [] } : judgePendingDeletes(pending, new Set(cloudById.keys()), listing)
+  forgetPendingDeletes(settled.forget)
 
   // Cloud-only → into local storage. The pulled mark goes first: a pulled
   // record must never be signed as if it were saved here. A record deleted
@@ -1236,7 +1466,9 @@ async function syncOnce(options: SyncOptions, listing: SyncOperation): Promise<I
   // account was deleted) pulls nothing.
   const toPull = wipedSince(listing)
     ? []
-    : cloudSessions.filter((s) => !localById.has(s.id) && !s.shared_from && !deletedSince(s.id, listing))
+    : cloudSessions.filter(
+        (s) => !localById.has(s.id) && !s.shared_from && !deletedSince(s.id, listing) && !pending.has(s.id),
+      )
   if (toPull.length > 0) {
     if (!markPulledRecords(toPull.map((s) => s.id))) {
       console.warn('[sync] could not mark records as pulled; they are pulled on the next sync')
@@ -1251,11 +1483,15 @@ async function syncOnce(options: SyncOptions, listing: SyncOperation): Promise<I
     }
   }
 
+  // The deletes the server still has live, sent again now that what came
+  // from other devices has landed.
+  const deletesSent = await resendPendingDeletes(settled.resend, listing, listed.account)
+
   // On both sides → merge, and push back what the cloud lacks.
   for (const cloudSession of cloudSessions) {
     if (wipedSince(listing)) break
     const local = localById.get(cloudSession.id)
-    if (!local || local.shared_from) continue
+    if (!local || local.shared_from || pending.has(cloudSession.id)) continue
     result.alreadyInSync++
     try {
       if (await syncBothSides(local, cloudSession)) result.merged++
@@ -1268,10 +1504,13 @@ async function syncOnce(options: SyncOptions, listing: SyncOperation): Promise<I
   for (const session of uploadLocalOnly ? localSessions : []) {
     if (wipedSince(listing)) break
     if (cloudById.has(session.id) || session.shared_from) continue
-    // The listing shows no row for it. If it had one before, it was deleted
-    // (from another device), and that delete swept its photos too, so this
-    // device's markers no longer hold. Forget them: a photo still stored
-    // costs one presign that answers `exists`, with no bytes sent.
+    // The listing shows no row for it, and no tombstone (a record deleted on
+    // another device went from here above). Its upload never landed, or a
+    // server from before tombstones deleted its row, and with it its photos,
+    // so this device's markers may no longer hold. Forget them: a photo
+    // still stored costs one presign that answers `exists`, with no bytes
+    // sent. An upload refused because the record was deleted removes it
+    // here (uploadOnce).
     if (!listFailed) forgetRecordMarkers(session.id)
     try {
       await uploadSession(session)
@@ -1286,7 +1525,7 @@ async function syncOnce(options: SyncOptions, listing: SyncOperation): Promise<I
   if (scope && !listFailed) pruneUploadMarkers(scope, new Set(loadSessions().map((s) => s.id)))
 
   console.log(
-    `[sync] initial sync: uploaded=${result.uploaded} pulled=${result.pulled} already=${result.alreadyInSync} merged=${result.merged}`,
+    `[sync] initial sync: uploaded=${result.uploaded} pulled=${result.pulled} already=${result.alreadyInSync} merged=${result.merged} removed=${removed} deletes_sent=${deletesSent}`,
   )
   return result
 }
@@ -1480,6 +1719,12 @@ export function mirrorSessionToCloud(
   session: ParkingSession,
 ): Promise<UploadResult> {
   return uploadSession(session).catch((err) => {
+    // Refused because the driver deleted it (on another device): it is gone
+    // from here too (uploadOnce), so there is nothing to retry.
+    if (!getSession(session.id)) {
+      console.info(`[sync] ${session.id} was deleted, so it is gone from this device too`)
+      return NO_FAILURE
+    }
     console.warn('[sync] mirror failed (will retry on next app load):', err)
     // Whole-session failure (network/metadata). This retries on the next app
     // load, so we deliberately don't raise the photo-failed flag here — that

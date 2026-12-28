@@ -16,13 +16,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from './lib/i18n'
 import { AuthContext, type AuthContextValue } from './lib/auth-context-shape'
-import { appendAddendum, getSession, saveSession, setArrivalSignature } from './lib/storage'
+import { STORAGE_RECOVERED_EVENT, appendAddendum, getSession, saveSession, setArrivalSignature } from './lib/storage'
+import { loadStorageNotice } from './lib/storage-notice'
 import { ORPHAN_PHOTO_AGE_MS, createMemoryPhotoBackend, putPhoto, setPhotoBackendForTests } from './lib/photo-store'
 import { endedStatusTime } from './lib/record-status'
 import { SYNC_ON_RETURN_INTERVAL_MS } from './lib/sync'
+import { pendingDeletes } from './lib/pending-deletes'
+import { isEndedOnThisDevice, markEndedOnThisDevice } from './lib/signing'
+import { clickOn } from './lib/test-support/click-on'
 import type { PushCancelResult } from './lib/push'
 import { buildArrivalContext } from './lib/evidence-chain'
 import type { AddendumKind, GateAcks, LogDraft, ParkingRules, ParkingSession, SignatureBundle, SignedAddendum } from './types'
+import { TOAST_RING_ROOM_PX, TOAST_SPACE_VAR } from './components/Toast'
 import App from './App'
 
 const mocks = vi.hoisted(() => ({
@@ -505,7 +510,7 @@ describe('App.handleEndSession — one end path', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     open()
-    fireEvent.mouseDown(screen.getByRole('dialog'))
+    clickOn(screen.getByRole('dialog'))
     expect(screen.queryByRole('dialog')).toBeNull()
 
     expect(getSession('rec-1')?.ended_at).toBeUndefined()
@@ -883,7 +888,7 @@ describe('App and the photo store (T0b2)', () => {
   })
   afterEach(() => setPhotoBackendForTests(null))
 
-  it('Delete on the record screen runs the one delete path: record, photos, cloud copy, reminders', async () => {
+  it('Delete on the record screen runs the one delete path: record, photos, cloud copy, signing state, reminders', async () => {
     const sha = await putPhoto('rec-1', jpeg('sign'))
     await putPhoto('other', jpeg('other'))
     saveSession(
@@ -892,6 +897,7 @@ describe('App and the photo store (T0b2)', () => {
         photos: [{ role: 'sign', sha256: sha, captured_at: '2026-10-20T00:58:00.000Z', source: 'camera_input' }],
       }),
     )
+    markEndedOnThisDevice('rec-1')
     window.history.replaceState({}, '', '/app/?session=rec-1')
     renderApp(true)
 
@@ -901,19 +907,24 @@ describe('App and the photo store (T0b2)', () => {
     await waitFor(() => expect(photoKeys('rec-1')).toEqual([]))
     expect(photoKeys('other')).toHaveLength(1)
     expect(mocks.deleteCloudSession).toHaveBeenCalledWith('rec-1')
+    // Kept until the server confirms it, so a delete that fails is sent again.
+    expect([...pendingDeletes().keys()]).toEqual(['rec-1'])
+    // The signing state of a record that is gone, as for one deleted elsewhere.
+    expect(isEndedOnThisDevice('rec-1')).toBe(false)
     expect(mocks.cancelPushReminders).toHaveBeenCalledWith('rec-1')
     expect(mocks.cancelInTabReminders).toHaveBeenCalledWith('rec-1')
     // Back to History.
     expect(await screen.findByText(i18n.t('history.header'))).toBeTruthy()
   })
 
-  it('signed out, Delete leaves the cloud alone', () => {
+  it('signed out, Delete leaves the cloud alone for now, and keeps the delete for the sync after a sign-in', () => {
     saveSession(makeSession())
     window.history.replaceState({}, '', '/app/?session=rec-1')
     renderApp(false)
     click(i18n.t('session.deleteSession'))
     expect(getSession('rec-1')).toBeUndefined()
     expect(mocks.deleteCloudSession).not.toHaveBeenCalled()
+    expect([...pendingDeletes().keys()]).toEqual(['rec-1'])
   })
 
   it('startup GC deletes old photos of records that no longer exist, and nothing else', async () => {
@@ -1159,6 +1170,19 @@ describe('App and the photo store (T0b2)', () => {
 // automatic re-sync, so the banner was always accurate until Retry. Now a
 // later pull can reach the cloud by itself, and the banner must go then.
 describe("The 'couldn't load your records' banner", () => {
+  // Audit A11Y-04: a region that arrives with its text isn't read out, so the
+  // banner's status region is on Home while a sync can run, before it fails.
+  it('lands in a status region that was on Home before the sync failed, so a screen reader says it', async () => {
+    let answer!: (result: { uploaded: number; pulled: number; alreadyInSync: number; listFailed: boolean }) => void
+    mocks.performInitialSync.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    renderApp(true)
+    await waitFor(() => expect(mocks.performInitialSync).toHaveBeenCalledTimes(1))
+    const before = screen.queryAllByRole('status')
+    await act(async () => answer({ uploaded: 0, pulled: 0, alreadyInSync: 0, listFailed: true }))
+    const banner = await screen.findByText(i18n.t('errors.syncFailed'))
+    expect(before).toContain(banner.closest('[role="status"]'))
+  })
+
   it('clears once a later pull on return reaches the cloud', async () => {
     const result = { uploaded: 0, pulled: 0, alreadyInSync: 0, merged: 0 }
     mocks.performInitialSync
@@ -1179,6 +1203,105 @@ describe("The 'couldn't load your records' banner", () => {
       expect(mocks.performInitialSync).toHaveBeenCalledTimes(2)
     } finally {
       now.mockRestore()
+    }
+  })
+})
+
+// Audit A11Y-09: the notice that records were deleted to make space used to
+// vanish after 7 seconds, and the loss was recorded nowhere.
+describe('Save-time notices', () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const evicted = () => i18n.t('errors.storageEvicted', { count: 2 })
+  /** Quota recovery made space during a write, as storage.ts reports it. */
+  const recovered = (report: { evicted: number; trimmedPhotosFrom: number }) =>
+    act(() => {
+      window.dispatchEvent(new CustomEvent(STORAGE_RECOVERED_EVENT, { detail: report }))
+    })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('records deleted to make space: the toast stays until it is closed, and History keeps the news', async () => {
+    saveSession(makeSession())
+    renderApp(false)
+    await screen.findByRole('button', { name: i18n.t('active.iveLeftAria') })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    recovered({ evicted: 2, trimmedPhotosFrom: 1 })
+    const toast = screen.getByText(evicted()).closest<HTMLElement>('[role="alert"]')!
+    expect(loadStorageNotice()).toEqual({ at: expect.any(String), evicted: 2, trimmedPhotosFrom: 1 })
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000)
+    })
+    expect(toast.isConnected).toBe(true)
+    vi.useRealTimers()
+    fireEvent.click(within(toast).getByRole('button', { name: i18n.t('common.close') }))
+    expect(screen.queryByText(evicted())).toBeNull()
+    // Closing the toast leaves the news for History, until it is closed there.
+    expect(loadStorageNotice()).toMatchObject({ evicted: 2, trimmedPhotosFrom: 1 })
+  })
+
+  it("a photo that didn't back up never replaces a storage notice still showing", async () => {
+    mocks.mirrorSessionToCloud.mockResolvedValueOnce({ photoFailed: true })
+    saveSession(makeSession())
+    renderApp(true)
+    recovered({ evicted: 2, trimmedPhotosFrom: 0 })
+    click(i18n.t('home.scanAnother'))
+    click('Fake no sign')
+    click('Fake save')
+    expect(await screen.findByText('Fake reminders')).toBeTruthy()
+    await waitFor(() => expect(mocks.mirrorSessionToCloud).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(screen.getByText(evicted())).toBeTruthy()
+    expect(screen.queryByText(i18n.t('errors.photoSyncFailed'))).toBeNull()
+  })
+
+  it("on its own, the photo that didn't back up is said", async () => {
+    mocks.mirrorSessionToCloud.mockResolvedValueOnce({ photoFailed: true })
+    saveSession(makeSession())
+    renderApp(true)
+    click(i18n.t('home.scanAnother'))
+    click('Fake no sign')
+    click('Fake save')
+    expect(await screen.findByText(i18n.t('errors.photoSyncFailed'))).toBeTruthy()
+  })
+
+  // The delta review (D5, UI-N3): each screen's toast read the storage notice out again, so App hands every toast
+  // the notice one has read out. The fourth review (R4-C1, R4-C4, R4-UI-1): nothing tested App's half of that, and
+  // a new notice on the next screen, moving into the alert region, left the room measured on its old box and
+  // dropped focus from its Close.
+  it('a notice read out on Home is not read out again on the next screen, and a new one there is, keeping focus and room', async () => {
+    const real = HTMLElement.prototype.getBoundingClientRect
+    // The toast's box as a browser measures it: 150 px above the bottom while on the page, 0 once off it.
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (!(this.classList.contains('fixed') && this.classList.contains('z-40'))) return real.call(this)
+      return this.isConnected ? new DOMRect(16, window.innerHeight - 150, 358, 134) : new DOMRect(0, 0, 0, 0)
+    })
+    try {
+      saveSession(makeSession())
+      renderApp(false)
+      await screen.findByRole('button', { name: i18n.t('active.iveLeftAria') })
+      recovered({ evicted: 2, trimmedPhotosFrom: 0 })
+      expect(screen.getByText(evicted()).closest('[role="alert"]')).not.toBeNull()
+      click(i18n.t('home.scanAnother'))
+      click('Fake no sign')
+      click('Fake save')
+      expect(await screen.findByText('Fake reminders')).toBeTruthy()
+      // On the reminder screen it shows, with its Close, outside the alert region: not read out again.
+      expect(screen.getByText(evicted()).closest('[role="alert"]')).toBeNull()
+      const close = screen.getByRole('button', { name: i18n.t('common.close') })
+      act(() => close.focus())
+      // A new notice there is read out, focus stays on Close, and the room is the new box's.
+      recovered({ evicted: 3, trimmedPhotosFrom: 0 })
+      const region = screen.getByText(i18n.t('errors.storageEvicted', { count: 3 })).closest<HTMLElement>('[role="alert"]')
+      expect(region).not.toBeNull()
+      expect(document.activeElement).toBe(within(region!).getByRole('button', { name: i18n.t('common.close') }))
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(document.documentElement.style.getPropertyValue(TOAST_SPACE_VAR)).toBe(`${150 + TOAST_RING_ROOM_PX}px`)
+    } finally {
+      rects.mockRestore()
     }
   })
 })

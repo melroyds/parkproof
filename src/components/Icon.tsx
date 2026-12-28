@@ -15,6 +15,7 @@ export type IconName =
   | 'share'
   | 'key'
   | 'briefcase'
+  | 'accessible'
 
 interface Props {
   name: IconName
@@ -131,6 +132,24 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <rect x="3.5" y="7.5" width="17" height="12" rx="2.5" />
       <path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.5h17" />
+    </>
+  ),
+  // The accessible parking symbol, the International Symbol of Access: a
+  // person seated in a wheelchair, its wheel a large open circle under the
+  // seat. The answer card's accessible bay headline, and wherever a sign's
+  // words show the symbol (SignWords, design audit F23). The head is
+  // filled, and the body and wheel keep their own stroke whatever a caller
+  // passes, so it reads the same at 1.25em in a sign's words and at 48 px.
+  // Redrawn after the UI review of the audit fixes: the first drawing had
+  // no wheel and read as a person on a chair.
+  accessible: (
+    <>
+      <circle cx="10.5" cy="3.8" r="2.1" fill="currentColor" stroke="none" />
+      <g strokeWidth={2.3}>
+        <path d="M10.5 7.4v5.6h4.8l1.9 5.6" />
+        <path d="M10.5 9.9h4" />
+        <path d="M8 11.3a5.3 5.3 0 1 0 6.9 7.4" />
+      </g>
     </>
   ),
 }

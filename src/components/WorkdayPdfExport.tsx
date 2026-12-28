@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession, WorkdayState } from '../types'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { isWorkdayEnabled } from '../lib/features'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { useModalFocus } from '../lib/use-modal-focus'
 import { chosenWorkdayLegs, stopNumber } from '../lib/workday-flow'
@@ -65,6 +66,8 @@ export default function WorkdayPdfExport({ legs, workday }: Props) {
  */
 function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => void }) {
   const { t, i18n } = useTranslation()
+  // The list's times in the app's language (design audit F25); the PDF keeps its own.
+  const language = useAppLanguage()
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const moduleRef = useRef<PdfModule | null>(null)
@@ -76,6 +79,8 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
     if (!busy) onClose()
   }
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: close })
+  // close() does nothing while the PDF is being built.
+  const backdrop = useBackdropClose(close)
 
   // Load the PDF code and the fonts these stops need while the driver picks,
   // so the Export tap can build the file without waiting for either.
@@ -127,9 +132,7 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e)) close()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"
@@ -172,7 +175,7 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
                         <span className="block text-xs text-ink-700 mt-0.5 truncate">{leg.location.address}</span>
                       )}
                       <span className="block text-xs text-ink-600 mt-0.5">
-                        {t('session.arrived', { when: formatInZone(leg.arrived_at, tz) })}
+                        {t('session.arrived', { when: formatInZone(leg.arrived_at, tz, { language }) })}
                       </span>
                     </span>
                   </label>
@@ -194,7 +197,15 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
         )}
 
         <div className="mt-4 flex flex-col gap-2">
-          <Button type="button" onClick={handleExport} disabled={busy || picked.length === 0} className="w-full min-h-[44px]">
+          {/* Off with no leg ticked. While it builds, aria-disabled instead:
+              it keeps focus, in the sheet, and handleExport ignores the tap. */}
+          <Button
+            type="button"
+            onClick={handleExport}
+            disabled={!busy && picked.length === 0}
+            aria-disabled={busy}
+            className="w-full min-h-[44px]"
+          >
             {busy ? t('session.buildingPdf') : t('session.exportAsPdf')}
           </Button>
           <button

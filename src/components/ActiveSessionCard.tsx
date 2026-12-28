@@ -4,6 +4,7 @@ import type { ParkingSession } from '../types'
 import { formatCountdownLocalized, formatElapsedLocalized } from '../lib/countdown'
 import { useNow } from '../lib/use-now'
 import { formatExpiryAbsolute } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { estimateWalkBack, navigationUrl, type WalkBackEstimate } from '../lib/walk-back'
 import { useSessionPhoto } from '../lib/use-session-photo'
@@ -112,6 +113,8 @@ export default function ActiveSessionCard({
   onShare,
 }: Props) {
   const { t } = useTranslation()
+  // Times in the app's language (design audit F25).
+  const language = useAppLanguage()
   // 30s tick is enough granularity for minute-level countdowns; the totalMinutes
   // value only ever shifts by ±1 per tick at the boundary, which matches what a
   // human glancing at the card cares about.
@@ -145,6 +148,7 @@ export default function ActiveSessionCard({
     ? formatExpiryAbsolute(session.expires_at as string, {
         now: new Date(now),
         timeZone,
+        language,
       })
     : null
   // Past its expiry but the driver hasn't tapped "I've left". Home keeps the
@@ -183,10 +187,11 @@ export default function ActiveSessionCard({
   const walkBackVisible = walkBack && walkBack.distanceMeters > 30
   const mapsUrl = navigationUrl(session)
 
-  // The `+N more` affordance has to live OUTSIDE the outer "open details" button —
-  // a button-inside-button is invalid HTML AND silently makes the pill un-clickable
-  // (the outer button swallows the event). Absolute-positioning over the top-right
-  // gives us the same visual layout while keeping the two tap targets independent.
+  // The `+N more` pill and the Share icon can't sit inside the "open details"
+  // button: a button inside a button is invalid HTML, and the outer one
+  // swallows the tap. They sit in the heading's own row instead (audit
+  // RESP-04), and the open button is stretched over the heading and the
+  // countdown, under them (see the return below).
   const morePill =
     extraCount > 0 ? (
       onShowMore ? (
@@ -210,8 +215,8 @@ export default function ActiveSessionCard({
       )
     ) : null
   // The Share icon (T7 wires it) sits beside the pill, top right, outside
-  // the card's "open" button for the same reason as the pill. Its name is
-  // the share sheet's title, so the icon and the sheet it opens agree.
+  // the card's "open" button for the same reason. Its name is the share
+  // sheet's title, so the icon and the sheet it opens agree.
   const shareButton = onShare ? (
     <button
       type="button"
@@ -223,15 +228,18 @@ export default function ActiveSessionCard({
       <Icon name="share" className="w-5 h-5" strokeWidth={2.25} />
     </button>
   ) : null
-  const topRight =
+  // Share and "+N more", in the heading's row, top right. The heading takes
+  // the width they leave. Where that would be too little for it (a small
+  // phone with two records, or 200% text), they wrap under the heading
+  // instead of sitting over it, and on the narrowest screens the pill under
+  // the icon.
+  const controls =
     morePill || shareButton ? (
-      <div className="absolute top-5 right-5 flex items-center gap-2">
+      <div className="relative z-20 order-2 ml-auto flex flex-wrap items-center justify-end gap-2">
         {shareButton}
         {morePill}
       </div>
     ) : null
-  // Room for what sits top right, so the heading doesn't run under it.
-  const headingPad = morePill && shareButton ? 'pr-28' : morePill ? 'pr-16' : shareButton ? 'pr-12' : ''
 
   return (
     <div
@@ -254,35 +262,46 @@ export default function ActiveSessionCard({
             : { borderColor: 'transparent' }
       }
     >
-      {topRight}
-      {/* Top region — primary tap target = view session details. Right-pad
-          the heading text when the pill is present so they don't collide. */}
-      <button
-        type="button"
-        onClick={() => onOpen(session)}
-        className="w-full text-left rounded-xl -m-1 p-1 transition-transform active:scale-[0.99]"
-        aria-label={t('active.cardAria', {
-          address: addressLine,
-          status: statusLabel,
-        })}
-      >
-        <div className="flex items-start gap-3">
+      {/* The top region. Its tap target, open the record, is the button
+          stretched over the heading and the countdown (z-10), under Share
+          and "+N more" (z-20), so a tap on any of the words opens the record
+          as before, and none of them runs under the two. Its name carries
+          what those words say, so a screen reader skips them (aria-hidden),
+          as it skipped them inside the button. It comes before them, so
+          peer-active presses them in. Share and "+N more" come first of
+          all, so Tab and a screen reader still reach them before it. */}
+      <div className="relative flex flex-wrap items-start gap-x-1 gap-y-2">
+        {controls}
+        <button
+          type="button"
+          onClick={() => onOpen(session)}
+          className="peer absolute -inset-1 z-10 rounded-xl"
+          aria-label={t('active.cardAria', {
+            address: addressLine,
+            status: statusLabel,
+          })}
+        />
+        <div
+          aria-hidden
+          className="order-1 flex-[1_1_11rem] min-w-0 flex flex-wrap items-start gap-3 wrap-anywhere max-[18.75em]:hyphens-auto transition-transform peer-active:scale-[0.99]"
+        >
           <div
             className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${style.iconRing}`}
           >
             <Icon name="pin" className="w-6 h-6" strokeWidth={2.25} />
           </div>
-          <div className={`flex-1 min-w-0 ${headingPad}`}>
-            <p className="text-xs font-semibold uppercase tracking-widest text-white inline-flex items-center gap-1.5">
-              {/* Pulsing live-indicator dot, matched to the urgency colour
-                  via white-on-gradient. The card is the most-glanced surface
-                  for a parked user — a static "CURRENTLY PARKED" reads as
-                  stale even when the countdown below is ticking. The dot's
-                  ping animation says "this is a live session, the data
-                  underneath is moving." Reduced-motion users get the
-                  static dot via the global media query in index.css. */}
-              <span className="relative flex w-2 h-2">
-                <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-[ping_1.8s_cubic-bezier(0,0,0.2,1)_infinite] ${style.glass ? 'bg-[#7BE3A4]' : 'bg-white'}`} />
+          <div className="flex-[1_1_6rem] min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-widest text-white">
+              {/* The live dot, in the urgency's colour. A still "CURRENTLY
+                  PARKED" can read as stale while the countdown below
+                  ticks, so the dot pings three times as the card appears,
+                  4.5 s in all, then stays still: hours of motion on the
+                  most-glanced screen were too much (audit A11Y-17, WCAG
+                  2.2.2). With reduced motion it never pings. In the line
+                  of text, so a label that wraps uses the card's full width
+                  on its next line. */}
+              <span className="relative inline-flex w-2 h-2 mr-1.5 align-middle">
+                <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 motion-safe:animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_3] ${style.glass ? 'bg-[#7BE3A4]' : 'bg-white'}`} />
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${style.glass ? 'bg-[#7BE3A4]' : 'bg-white'}`} />
               </span>
               {t('active.currentlyParked')}
@@ -293,7 +312,7 @@ export default function ActiveSessionCard({
           </div>
         </div>
 
-        <div className="mt-4">
+        <div aria-hidden className="order-3 basis-full mt-2 wrap-anywhere max-[18.75em]:hyphens-auto transition-transform peer-active:scale-[0.99]">
           <p
             className={`font-display tnum text-3xl font-extrabold tracking-tight ${style.glass ? 'text-[#7BE3A4]' : ''}`}
             style={style.glass ? { textShadow: '0 0 18px rgba(123,227,164,0.45)' } : undefined}
@@ -328,6 +347,7 @@ export default function ActiveSessionCard({
             const label = formatExpiryAbsolute(upcoming, {
               now: new Date(now),
               timeZone,
+              language,
             }).combined
             return (
               <p className="mt-1 text-xs text-white font-medium inline-flex items-center gap-1">
@@ -337,7 +357,7 @@ export default function ActiveSessionCard({
             )
           })()}
         </div>
-      </button>
+      </div>
 
       {/* Re-check now — delivers the landing page's "one-tap re-check ... no
           walking back to the sign" promise from the most-glanced surface,
@@ -377,10 +397,12 @@ export default function ActiveSessionCard({
 
       {/* Walk-back footer — distance + deep-link to navigation app. Anchor
           element so screen readers announce it as a link and the click opens
-          the user's default maps app rather than a new tab. */}
+          the user's default maps app rather than a new tab. Where the words
+          would get under 80 px beside it (200% text), the link wraps under
+          them, and its own label can wrap too (audit RESP-04, RESP-08). */}
       {mapsUrl && (
-        <div className="mt-4 pt-4 border-t border-white/20 flex items-center gap-3">
-          <div className="flex-1 min-w-0">
+        <div className="mt-4 pt-4 border-t border-white/20 flex flex-wrap items-center gap-x-3 gap-y-2 wrap-anywhere">
+          <div className="flex-[1_1_5rem] min-w-0">
             {walkBackVisible ? (
               <>
                 <p className="font-display tnum text-lg font-bold leading-none">
@@ -407,7 +429,7 @@ export default function ActiveSessionCard({
             href={mapsUrl}
             target="_blank"
             rel="noreferrer"
-            className={`${HIT_AREA_44} bg-white/20 hover:bg-white/30 active:bg-white/25 text-white font-semibold text-sm px-4 py-2.5 rounded-xl whitespace-nowrap transition-colors`}
+            className={`${HIT_AREA_44} ml-auto text-center bg-white/20 hover:bg-white/30 active:bg-white/25 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition-colors`}
             aria-label={
               walkBackVisible
                 ? t('active.walkBackAriaDistance', {

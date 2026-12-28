@@ -266,7 +266,8 @@ describe('RecurringHomeRow', () => {
       render(<RecurringHomeRow rules={[rule()]} now={now} onOpen={onOpen} />)
       const row = screen.getByRole('button')
       expect(row.textContent).toContain('Street sweeping and weekly reminders')
-      expect(row.textContent).toContain('Next: Street sweeping, 7:00 am, Tue 10/11/2026')
+      // The list's format for the same occurrence (audit F25): it used to be "7:00 am, Tue 10/11/2026".
+      expect(row.textContent).toContain('Next: Street sweeping, Tue 10 Nov, 7:00 am')
       expect(row.textContent).toContain('1 set')
       fireEvent.click(row)
       expect(onOpen).toHaveBeenCalledTimes(1)
@@ -303,6 +304,38 @@ describe('RecurringHomeRow', () => {
   it('shows one that is on now', () => {
     render(<RecurringHomeRow rules={[rule()]} now={Date.parse('2026-11-09T21:00:00Z')} onOpen={() => {}} />)
     expect(screen.getByRole('button').textContent).toContain('Street sweeping is on now, until 9 am')
+  })
+
+  // Design audit F25: the weekly times were English in every language.
+  it('in Greek: its day and time in Greek, today with the time only, and the list says the same', async () => {
+    const zone = mockPhoneZone('Australia/Melbourne')
+    await act(async () => {
+      await i18n.changeLanguage('el')
+    })
+    try {
+      const intl = (at: number, options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat('el', { timeZone: 'Australia/Melbourne', ...options }).format(at)
+      const start = Date.parse('2026-11-09T20:00:00Z') // Tue 10 Nov, 7:00 am in Melbourne
+      render(<RecurringHomeRow rules={[rule()]} now={now} onOpen={() => {}} />)
+      const tomorrow = intl(start, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+      expect(screen.getByRole('button').textContent).toContain(tomorrow)
+      expect(screen.getByRole('button').textContent).not.toMatch(/\bam\b|10\/11\/2026/)
+      cleanup()
+      // Later the same day: the time only.
+      render(<RecurringHomeRow rules={[rule()]} now={Date.parse('2026-11-09T14:00:00Z')} onOpen={() => {}} />)
+      expect(screen.getByRole('button').textContent).toContain(intl(start, { hour: 'numeric', minute: '2-digit' }))
+      expect(screen.getByRole('button').textContent).not.toContain(tomorrow)
+      cleanup()
+      // On now: its end in Greek, no "9 am".
+      render(<RecurringHomeRow rules={[rule()]} now={Date.parse('2026-11-09T21:00:00Z')} onOpen={() => {}} />)
+      expect(screen.getByRole('button').textContent).toContain(intl(Date.parse('2026-11-09T22:00:00Z'), { hour: 'numeric', minute: '2-digit' }))
+      expect(screen.getByRole('button').textContent).not.toMatch(/\bam\b/)
+    } finally {
+      zone.mockRestore()
+      await act(async () => {
+        await i18n.changeLanguage('en')
+      })
+    }
   })
 })
 

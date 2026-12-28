@@ -10,9 +10,57 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- The fonts, without waiting for them (audit PERF-01). A stylesheet holds
+     up the page until it arrives, so where Google's font host hangs (a
+     network that blocks it) the page stayed blank for 12 seconds. One for
+     print holds up nothing, and its onload puts it to use on screen, as the
+     app's index.html does. With scripts off, the noscript copy loads them the
+     old way. Until they land, the text is in the fallback faces below. -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 
 <style>
+  /* Stand-ins for the web fonts until they arrive, or for good where Google's
+     font host is blocked: local fonts scaled to the width each web font takes
+     on this page's own text and sizes (measured in Chromium), with its line
+     metrics, so the page barely moves when the real fonts land (the swap
+     shifted it 0.104, audit PERF-01). A system without the local font skips
+     the face and takes the next font in the stack. */
+  @font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial'), local('ArialMT');
+    font-weight: 400 500;
+    size-adjust: 107.4%;
+    ascent-override: 90.3%;
+    descent-override: 22.3%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    font-weight: 600 800;
+    size-adjust: 101.5%;
+    ascent-override: 95.6%;
+    descent-override: 23.6%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'Fraunces Fallback';
+    src: local('Georgia Bold'), local('Georgia-Bold');
+    font-weight: 700 900;
+    size-adjust: 96%;
+    ascent-override: 102.1%;
+    descent-override: 27.1%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono Fallback';
+    src: local('Courier New'), local('CourierNewPSMT');
+    size-adjust: 100%;
+    ascent-override: 102%;
+    descent-override: 30%;
+    line-gap-override: 0%;
+  }
   :root {
     --brand-50:  #EAEFFF;
     --brand-100: #CDD9FF;
@@ -26,9 +74,9 @@
     --sage:      #C8DCCF;
     --emerald:   #10B981;
     --red:       #EF4444;
-    --font-display: 'Fraunces', Georgia, serif;
-    --font-sans:    'Inter', system-ui, sans-serif;
-    --font-mono:    'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+    --font-display: 'Fraunces', 'Fraunces Fallback', Georgia, serif;
+    --font-sans:    'Inter', 'Inter Fallback', system-ui, sans-serif;
+    --font-mono:    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'Cascadia Code', monospace;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -61,8 +109,10 @@
     letter-spacing: -0.01em;
   }
   nav.top .sep { color: var(--ink-500); font-size: 14px; }
+  /* Text on the sage page uses brand-700 (6.14:1) and ink-700 (8.24:1):
+     brand-500 is 3.62:1 there, and ink-500 3.98:1. */
   nav.top a.back {
-    color: var(--brand-500);
+    color: var(--brand-700);
     text-decoration: none;
     font-size: 13px;
     font-weight: 600;
@@ -77,7 +127,7 @@
     flex-wrap: wrap;
     gap: 4px 8px;
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     align-items: center;
   }
   nav.locale-switcher .marker { color: var(--brand-500); margin-right: 6px; }
@@ -98,7 +148,7 @@
     letter-spacing: 0.12em;
     font-size: 12px;
     font-weight: 600;
-    color: var(--brand-500);
+    color: var(--brand-700);
     margin-bottom: 14px;
   }
   h1 {
@@ -137,7 +187,7 @@
     margin-bottom: 10px;
   }
   p { margin-bottom: 14px; color: var(--ink-700); }
-  p.small { font-size: 14px; color: var(--ink-500); }
+  p.small { font-size: 14px; color: var(--ink-700); }
 
   ol, ul { padding-left: 22px; margin-bottom: 18px; }
   li { margin-bottom: 10px; color: var(--ink-700); }
@@ -170,7 +220,9 @@
     padding: 0;
     font-size: inherit;
   }
-  pre .comment { color: #5C6680; }
+  /* The comments carry the numbered steps and what to expect: 5.30:1 on the
+     block (#5C6680 was 2.78:1). */
+  pre .comment { color: #8B95AD; }
 
   .callout {
     background: white;
@@ -183,6 +235,35 @@
     color: var(--ink-700);
   }
   .callout strong { color: var(--ink-900); }
+
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -226,7 +307,7 @@
     padding-top: 24px;
     border-top: 1px solid var(--paper-300);
     font-size: 13px;
-    color: var(--ink-500);
+    color: var(--ink-700);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -235,41 +316,66 @@
   footer a { color: var(--brand-700); text-decoration: none; }
   footer a:hover { text-decoration: underline; }
 
-  /* Auto-detect chip. Mirrors the landing's pp-locale-chip pattern.
-     Shown only when the visitor's browser language is supported AND
-     different from the current page's language. Dismissable per
-     session via sessionStorage. */
+  /* Language chip. Shown only when the visitor's browser language is one of
+     the 9 and isn't this page's (the script at the end), and closed for the
+     rest of the visit once closed (sessionStorage). It sits in the page under
+     the header, so it covers nothing: fixed at the top right, it hid the back
+     link on a phone. Its link and its close button are side by side, each at
+     least 44px tall, and the close button is a real button, so a keyboard
+     reaches it. White on brand-500 is 5.22:1. */
   .pp-verify-chip {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 100;
-    display: none;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
+    padding-left: 16px;
     background: var(--brand-500);
     color: #fff;
     border-radius: 999px;
     font-family: var(--font-sans);
     font-size: 13px;
     font-weight: 600;
+  }
+  .pp-verify-chip[hidden] { display: none; }
+  .pp-verify-chip a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 0;
+    padding: 6px 0;
+    color: inherit;
     text-decoration: none;
-    box-shadow: 0 4px 16px rgba(39, 91, 255, 0.32);
-    max-width: calc(100vw - 32px);
   }
-  .pp-verify-chip:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(39, 91, 255, 0.4); }
-  .pp-verify-chip[data-show="1"] { display: inline-flex; }
+  .pp-verify-chip a:hover { text-decoration: underline; }
   .pp-verify-chip .close {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 18px; height: 18px; border-radius: 50%;
-    background: rgba(255, 255, 255, 0.18); color: #fff;
-    font-size: 14px; line-height: 1; margin-left: 4px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-left: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }
-  .pp-verify-chip .close:hover { background: rgba(255, 255, 255, 0.28); }
-  @media (max-width: 480px) {
-    .pp-verify-chip { top: 12px; right: 12px; font-size: 12px; padding: 8px 12px; }
+  .pp-verify-chip .close-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 16px;
+    line-height: 1;
   }
+  .pp-verify-chip .close:hover .close-mark { background: rgba(255, 255, 255, 0.28); }
 </style>
 </head>
 <body>
@@ -282,11 +388,27 @@
     <a href="/" class="back">← Torna a ParkProof</a>
   </nav>
 
-  <nav class="locale-switcher" aria-label="Language"><span class="marker">🌏</span> <a href="/verify/" hreflang="en">English</a> <span class="sep">·</span> <a href="/verify/zh-CN/" hreflang="zh-CN">简体中文</a> <span class="sep">·</span> <a href="/verify/vi/" hreflang="vi">Tiếng Việt</a> <span class="sep">·</span> <a href="/verify/id/" hreflang="id">Bahasa Indonesia</a> <span class="sep">·</span> <a href="/verify/ko/" hreflang="ko">한국어</a> <span class="sep">·</span> <span class="active">Italiano</span> <span class="sep">·</span> <a href="/verify/el/" hreflang="el">Ελληνικά</a> <span class="sep">·</span> <a href="/verify/hi/" hreflang="hi">हिन्दी</a> <span class="sep">·</span> <a href="/verify/pa/" hreflang="pa">ਪੰਜਾਬੀ</a></nav>
+  <!-- Language chip: points a visitor whose browser language differs from
+       this page's to their language's page. The script at the end fills in
+       the link and shows it. The list below stays for choosing any language. -->
+  <div id="pp-verify-chip" class="pp-verify-chip" hidden>
+    <a id="pp-verify-chip-link" href="#"></a>
+    <button type="button" class="close" aria-label="Chiudi"><span class="close-mark" aria-hidden="true">×</span></button>
+  </div>
 
+  <nav class="locale-switcher" aria-label="Language"><span class="marker" aria-hidden="true">🌏</span> <a href="/verify/" hreflang="en" lang="en">English</a> <span class="sep">·</span> <a href="/verify/zh-CN/" hreflang="zh-CN" lang="zh-CN">简体中文</a> <span class="sep">·</span> <a href="/verify/vi/" hreflang="vi" lang="vi">Tiếng Việt</a> <span class="sep">·</span> <a href="/verify/id/" hreflang="id" lang="id">Bahasa Indonesia</a> <span class="sep">·</span> <a href="/verify/ko/" hreflang="ko" lang="ko">한국어</a> <span class="sep">·</span> <span class="active" lang="it">Italiano</span> <span class="sep">·</span> <a href="/verify/el/" hreflang="el" lang="el">Ελληνικά</a> <span class="sep">·</span> <a href="/verify/hi/" hreflang="hi" lang="hi">हिन्दी</a> <span class="sep">·</span> <a href="/verify/pa/" hreflang="pa" lang="pa">ਪੰਜਾਬੀ</a></nav>
+
+  <main>
   <div class="eyebrow">Controllo delle firme</div>
   <h1>Controlla le firme di un <span class="accent">record ParkProof</span>.</h1>
   <p class="lede">Ogni PDF di prova ParkProof contiene un'appendice di firma crittografica, e ogni record si può salvare come file delle prove. Questa pagina mostra a chiunque, per esempio un funzionario del comune, un assicuratore, un cancelliere o il conducente stesso, come verificare offline che un record non è cambiato da quando ParkProof lo ha firmato.</p>
+
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">Verifica nel browser</h2>
+    <p>Il modo più rapido è lo strumento di verifica di ParkProof. Scegli il file delle prove del record (un file .json): verifica ogni firma con la chiave pubblica di ParkProof, controlla che gli anelli siano collegati in ordine e confronta ogni foto del file con la sua impronta digitale firmata. Funziona nel tuo browser: il file non viene caricato.</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=it">Verifica un file delle prove</a></p>
+    <p class="small">Un PDF non si può verificare in questo modo. Segui i passaggi qui sotto, oppure chiedi al conducente il file delle prove. I passaggi qui sotto sono la via indipendente: verificano le stesse cose con openssl, senza l'app di ParkProof.</p>
+  </section>
 
   <div class="callout">
     <strong>In tutta onestà.</strong> Una firma valida mostra l'<em>integrità</em>: i dettagli e le impronte digitali delle foto firmati sono esattamente quelli che ParkProof ha firmato, all'ora della firma. Non mostra che il record sia <em>vero</em> (l'AI potrebbe aver letto male il cartello), chi guidava, dove si trovava l'auto, né quando è arrivata o ripartita, e non stabilisce quale peso abbia il record. Questo spetta a chi lo esamina.
@@ -420,6 +542,7 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>Domande?</h2>
   <p>Email <a class="link" href="mailto:hello@parkproof.com.au">hello@parkproof.com.au</a>. Rispondiamo.</p>
+  </main>
 
   <footer>
     <span>parkproof.com.au · controllo delle firme</span>
@@ -427,28 +550,20 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
   </footer>
 </div>
 
-<!-- Auto-detect chip: nudges visitors whose browser language differs
-     from the current page's language to their language's /verify/
-     subdirectory. The locale switcher at top remains for explicit
-     switching; this chip is the one-tap discoverability layer. -->
-<a id="pp-verify-chip" class="pp-verify-chip" href="#" hreflang="auto">
-  <span id="pp-verify-chip-text">Continue in your language →</span>
-  <span class="close" role="button" aria-label="Dismiss">×</span>
-</a>
 <script>
   (function() {
-    // Map of supported locales to (chip text, URL). Chip text is in the
-    // TARGET language so a Korean speaker sees Korean prompt etc.
+    // Map of supported locales to (chip text, URL, lang). Chip text is in
+    // the TARGET language so a Korean speaker sees Korean prompt etc.
     var TARGETS = {
-      'en':    { url: '/verify/',         text: 'View in English →' },
-      'zh-cn': { url: '/verify/zh-CN/',   text: '查看简体中文版 →' },
-      'vi':    { url: '/verify/vi/',      text: 'Xem bằng tiếng Việt →' },
-      'id':    { url: '/verify/id/',      text: 'Lihat dalam Bahasa Indonesia →' },
-      'ko':    { url: '/verify/ko/',      text: '한국어로 보기 →' },
-      'it':    { url: '/verify/it/',      text: 'Visualizza in italiano →' },
-      'el':    { url: '/verify/el/',      text: 'Δες στα ελληνικά →' },
-      'hi':    { url: '/verify/hi/',      text: 'हिन्दी में देखें →' },
-      'pa':    { url: '/verify/pa/',      text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }
+      'en':    { url: '/verify/',         lang: 'en',    text: 'View in English →' },
+      'zh-cn': { url: '/verify/zh-CN/',   lang: 'zh-CN', text: '查看简体中文版 →' },
+      'vi':    { url: '/verify/vi/',      lang: 'vi',    text: 'Xem bằng tiếng Việt →' },
+      'id':    { url: '/verify/id/',      lang: 'id',    text: 'Lihat dalam Bahasa Indonesia →' },
+      'ko':    { url: '/verify/ko/',      lang: 'ko',    text: '한국어로 보기 →' },
+      'it':    { url: '/verify/it/',      lang: 'it',    text: 'Visualizza in italiano →' },
+      'el':    { url: '/verify/el/',      lang: 'el',    text: 'Δες στα ελληνικά →' },
+      'hi':    { url: '/verify/hi/',      lang: 'hi',    text: 'हिन्दी में देखें →' },
+      'pa':    { url: '/verify/pa/',      lang: 'pa',    text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →' }
     };
 
     var current = (document.documentElement.lang || 'en').toLowerCase();
@@ -468,23 +583,34 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
     }
 
     var chip = document.getElementById('pp-verify-chip');
-    var text = document.getElementById('pp-verify-chip-text');
-    if (!chip || !text) return;
+    var link = document.getElementById('pp-verify-chip-link');
+    var close = chip && chip.querySelector('button.close');
+    if (!chip || !link || !close) return;
 
     try { if (sessionStorage.getItem('pp-verify-chip-dismissed') === '1') return; } catch(e) {}
 
     var target = pickTarget();
     if (!target) return;
 
-    chip.href = TARGETS[target].url;
-    text.textContent = TARGETS[target].text;
-    chip.setAttribute('data-show', '1');
+    // The link speaks the target language; the close button, a sibling,
+    // keeps this page's.
+    link.href = TARGETS[target].url;
+    link.setAttribute('hreflang', TARGETS[target].lang);
+    link.setAttribute('lang', TARGETS[target].lang);
+    link.textContent = TARGETS[target].text;
+    chip.hidden = false;
 
-    chip.querySelector('.close').addEventListener('click', function(ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      chip.removeAttribute('data-show');
+    // Close hides the chip it sits in. When focus was on it (a key press, or
+    // a click that focused it), it would drop to the page and the next Tab
+    // would start from the top, so it goes on to the language list.
+    close.addEventListener('click', function() {
+      var hadFocus = document.activeElement === close;
+      chip.hidden = true;
       try { sessionStorage.setItem('pp-verify-chip-dismissed', '1'); } catch(e) {}
+      if (hadFocus) {
+        var next = document.querySelector('nav.locale-switcher a');
+        if (next) next.focus();
+      }
     });
   })();
 </script>

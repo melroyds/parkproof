@@ -3,7 +3,7 @@ import type { ParkingSession } from '../types'
 import { departureSummary } from './chain-view'
 import { formatCountdownLocalized, type Urgency } from './countdown'
 import { ACTIVE_AFTER_EXPIRY_MS } from './storage'
-import { formatInZone, isSameDayInZone } from './time-format'
+import { dateLocaleFor, formatInZone, isSameDayInZone } from './time-format'
 
 /**
  * "I've left" is offered on any record the driver hasn't ended yet,
@@ -29,10 +29,11 @@ export function isLateEnd(session: ParkingSession, now: number): boolean {
 
 /**
  * "Sat 25 Oct, 3:05 pm AEDT" in the record's own time zone, with its name:
- * the same format the record screen's departure row shows the tap in.
+ * the same format the record screen's departure row shows the tap in, in
+ * the app's language (design audit F25).
  */
-function tapWhen(ms: number, timeZone: string): string {
-  return formatInZone(ms, timeZone)
+function tapWhen(ms: number, timeZone: string, language?: string | null): string {
+  return formatInZone(ms, timeZone, { language })
 }
 
 /**
@@ -50,9 +51,10 @@ export function endConfirmText(
   timeZone: string,
   onTimeKey: 'active.iveLeftConfirm' | 'session.endConfirm',
   now: number = Date.now(),
+  language?: string | null,
 ): string {
   if (isLateEnd(session, now)) {
-    return t('session.endConfirmLate', { time: tapWhen(now, timeZone) })
+    return t('session.endConfirmLate', { time: tapWhen(now, timeZone, language) })
   }
   return t(onTimeKey)
 }
@@ -70,11 +72,11 @@ export function endConfirmText(
  * A phone time: the departure row right below labels it as the tap on the
  * phone's clock, so this compact line doesn't repeat that.
  */
-export function endedStatusTime(session: ParkingSession, timeZone: string): string | null {
+export function endedStatusTime(session: ParkingSession, timeZone: string, language?: string | null): string | null {
   const tapped = departureSummary(session)?.tapped_at
   if (typeof tapped !== 'string' || !Number.isFinite(Date.parse(tapped))) return null
   const sameDay = isSameDayInZone(tapped, session.arrived_at, timeZone)
-  return formatInZone(tapped, timeZone, { withDate: !sameDay })
+  return formatInZone(tapped, timeZone, { withDate: !sameDay, language })
 }
 
 export type RecordStatusKind = 'ended' | 'expired' | 'no_expiry' | 'counting'
@@ -86,9 +88,9 @@ export interface RecordStatus {
   urgency: Urgency | null
 }
 
-/** "18 May, 3:15 pm" in the record's own time zone. */
-function shortWhen(iso: string, timeZone: string): string {
-  return new Date(iso).toLocaleString('en-AU', {
+/** "18 May, 3:15 pm" in the record's own time zone, in the app's language (design audit F25). */
+function shortWhen(iso: string, timeZone: string, language?: string | null): string {
+  return new Date(iso).toLocaleString(dateLocaleFor(language), {
     timeZone,
     day: 'numeric',
     month: 'short',
@@ -107,11 +109,12 @@ export function recordStatus(
   now: number,
   t: TFunction,
   timeZone: string,
+  language?: string | null,
 ): RecordStatus {
   if (session.ended_at && Number.isFinite(new Date(session.ended_at).getTime())) {
     return {
       kind: 'ended',
-      label: t('session.endedAt', { when: shortWhen(session.ended_at, timeZone) }),
+      label: t('session.endedAt', { when: shortWhen(session.ended_at, timeZone, language) }),
       urgency: null,
     }
   }

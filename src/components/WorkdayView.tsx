@@ -4,6 +4,7 @@ import type { ParkingSession } from '../types'
 import { getWorkday, isActiveRecord } from '../lib/storage'
 import { WORKDAY_STATUS_ID } from '../lib/focus-targets'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { useLiveRecords, useRecordsVersion } from '../lib/use-records-version'
 import { workdayLegs } from '../lib/workday'
@@ -11,6 +12,7 @@ import { legTaggedLater, stopNumber } from '../lib/workday-flow'
 import Icon from './Icon'
 import WorkdayPdfExport from './WorkdayPdfExport'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   workdayId: string
@@ -33,6 +35,7 @@ interface Props {
  */
 export default function WorkdayView({ workdayId, onBack, backLabelKey, onOpenStop, onEnd }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const sessions = useLiveRecords()
   const version = useRecordsVersion()
   // The workday's state (on this device only), re-read when anything changes.
@@ -52,7 +55,7 @@ export default function WorkdayView({ workdayId, onBack, backLabelKey, onOpenSto
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t(backLabelKey)}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('workday.view.title')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('workday.view.title')}</ScreenTitle>
       {/* Where focus goes after End workday, which removes its button:
           these lines then say when the workday ended. */}
       <div
@@ -61,9 +64,9 @@ export default function WorkdayView({ workdayId, onBack, backLabelKey, onOpenSto
         className="text-sm mb-6 leading-relaxed outline-none"
         style={{ color: '#A9CFBE' }}
       >
-        {startedAt && <p>{t('workday.view.started', { time: formatInZone(startedAt, zone) })}</p>}
+        {startedAt && <p>{t('workday.view.started', { time: formatInZone(startedAt, zone, { language }) })}</p>}
         {workday?.ended_at ? (
-          <p>{t('workday.view.ended', { time: formatInZone(workday.ended_at, zone) })}</p>
+          <p>{t('workday.view.ended', { time: formatInZone(workday.ended_at, zone, { language }) })}</p>
         ) : (
           <p className="font-semibold text-[#7BE3A4]">{active ? t('workday.status.active') : t('workday.status.ended')}</p>
         )}
@@ -98,11 +101,11 @@ export default function WorkdayView({ workdayId, onBack, backLabelKey, onOpenSto
                       <p className="font-medium text-ink-900">{t('workday.card.stop', { number })}</p>
                       {leg.location?.address && <p className="text-xs text-ink-700 mt-0.5 truncate">{leg.location.address}</p>}
                       <p className="text-xs text-ink-600 mt-0.5">
-                        {t('session.arrived', { when: formatInZone(leg.arrived_at, tz) })}
+                        {t('session.arrived', { when: formatInZone(leg.arrived_at, tz, { language }) })}
                       </p>
                       {leg.ended_at && (
                         <p className="text-xs text-ink-600 mt-0.5">
-                          {t('departure.tapped', { time: formatInZone(leg.ended_at, tz) })}
+                          {t('departure.tapped', { time: formatInZone(leg.ended_at, tz, { language }) })}
                         </p>
                       )}
                       {legTaggedLater(leg) && (

@@ -40,8 +40,13 @@ describe('readNotice', () => {
   })
 
   it('has English fallbacks identical to en.json, and none of them talks about a sign or a scan', () => {
-    const pairs = [NOTICE_ERROR_COPY.timeout, NOTICE_ERROR_COPY.heavyLoad, ...Object.values(NOTICE_ERROR_COPY.codes ?? {})]
-    expect(pairs).toHaveLength(3)
+    const pairs = [
+      NOTICE_ERROR_COPY.timeout,
+      NOTICE_ERROR_COPY.outage,
+      NOTICE_ERROR_COPY.heavyLoad,
+      ...Object.values(NOTICE_ERROR_COPY.codes ?? {}),
+    ]
+    expect(pairs).toHaveLength(4)
     for (const pair of pairs) {
       const [key, fallback] = pair as [string, string]
       expect(lookup(key), key).toBe(fallback)
@@ -88,7 +93,8 @@ describe('postJsonAndPoll with the notice copy (the real poller, fetch mocked)',
       { status: 503, body: { message: 'Service Unavailable' } },
     ]
     expect(await failureOf(replies, NOTICE_ERROR_COPY)).toBe(en.errors.genericRetry)
-    expect(await failureOf(replies, undefined)).toBe(en.errors.complexSignTimeout)
+    // The sign scan's own line for an outage: never "This sign took too long" (design audit F13).
+    expect(await failureOf(replies, undefined)).toBe(en.errors.signOutage)
   })
 
   it('an oversized photo is described as a notice photo, whether refused up front or by the job', async () => {

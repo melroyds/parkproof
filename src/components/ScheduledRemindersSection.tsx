@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
 import { useNow } from '../lib/use-now'
 import { formatExpiryAbsolute } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { reminderCopy } from '../lib/reminder-copy'
 import {
@@ -158,6 +159,8 @@ type FocusAfter =
 
 export default function ScheduledRemindersSection({ session: initialSession }: Props) {
   const { t } = useTranslation()
+  // Times on this screen in the app's language (design audit F25).
+  const language = useAppLanguage()
   const { user } = useAuth()
   // 30s tick aligns with SAFETY_MARGIN_MS — a row that crosses into "past"
   // disappears from the list on the next tick rather than lingering until
@@ -645,6 +648,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
             const absolute = formatExpiryAbsolute(fireAt, {
               now: new Date(now),
               timeZone,
+              language,
             }).combined
             // Label format: "4:30 PM — 30 min before expiry" or "in 30 min"
             let label = absolute
@@ -779,6 +783,7 @@ export default function ScheduledRemindersSection({ session: initialSession }: P
                         when: formatExpiryAbsolute(chip.fireAt, {
                           now: new Date(now),
                           timeZone,
+                          language,
                         }).combined,
                       })
                 return (

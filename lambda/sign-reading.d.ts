@@ -73,9 +73,27 @@ export function validateUserPermits(value: unknown): CheckedUserPermit[]
 export function permitsInPriorityOrder<T extends { type?: unknown }>(permits: readonly T[] | null | undefined): T[]
 /** A Jurisdiction code or null. Throws SignInputError. */
 export function validateParkingState(value: unknown): JurisdictionCode | null
+
+/** The app's languages and the English name the sign reader's user message gives each (audit F4). */
+export declare const APP_LANGUAGES: Readonly<{
+  en: 'English'
+  'zh-CN': 'Simplified Chinese'
+  vi: 'Vietnamese'
+  id: 'Indonesian'
+  ko: 'Korean'
+  it: 'Italian'
+  el: 'Greek'
+  hi: 'Hindi'
+  pa: 'Punjabi (Gurmukhi script)'
+}>
+export type AppLanguageCode = keyof typeof APP_LANGUAGES
+/** One of APP_LANGUAGES' codes, exactly; anything else is 'en'. Never throws. */
+export function readAppLanguage(value: unknown): AppLanguageCode
+
 export function validateTranslateExtras(body: unknown): {
   user_permits: CheckedUserPermit[]
   parking_state: JurisdictionCode | null
+  app_language: AppLanguageCode
 }
 
 /** The refresh-mode echoes, cleaned (unknown values count as not supplied). */

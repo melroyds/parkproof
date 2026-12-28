@@ -6,6 +6,13 @@
 > - **6.4:** the alarm topic `parkproof-cost-alerts` had **no subscriber**, so the usage alarm had never emailed anyone. The re-run subscribed the script's default `hello@parkproof.com.au`, pending confirmation. Confirm it, or re-run the script with an address that's read.
 > - **Stage 3.1:** the full `npm run lint` shows 1 error and 2 warnings, identical on `main`. They're older than this build.
 
+> **The next deploy: `fix/audit-tier2` (28 Dec 2026).** Main at `192f5f3` plus PR #18 (the design audit's P0 and P1 fixes), Tier 2, PR #17 and the review's fixes, run by this checklist as every deploy is. `scripts/deploy.sh`, `scripts/_deploy-staging.sh` and the setup scripts are unchanged since `192f5f3`, so the route list is too: 4.6's baseline already has the four roadmap-2 routes and 8.2's diff should print nothing. Stage 6 ran with the 10 Nov deploy (the jobs-table grant and the log retention were checked live again on 15 Nov 2026), and `setup-evidence-versions.sh` was checked live on 23 Dec 2026: don't run them again. What this deploy adds:
+> - **3.4, paid, before the deploy:** `node scripts/check-schema-compiles.mjs`, and two real appeal drafts, one from a `can_park` record and one from a `dont_park` record, each read against the appeal rules. Both prompts changed since the last real draft (`t2/words`, then the saved answer).
+> - **8.2b, right after the deploy:** the owner runs the live smoke test, `npm run smoke-test:auth`, which signs up a throwaway user on production.
+> - **8.3:** a language file answers `application/json`, never `text/html`.
+> - **8.6, after the deploy:** re-record K6 (about 2 US cents, the owner's go-ahead), since the appeal rules changed.
+> - **Rollback:** going back to main means going back past the tombstones, so run the tombstone clean-up in CLAUDE.md's rollback playbook just before the redeploy and again right after it (section 3).
+
 What this deploys: `integration/roadmap-2`. That's main plus the field-test fixes, T2, T3, T4, T5a and T5b, T6a, T8, T9, the copy pass and the integration fixes, T7 (merged as `2edc532`), the sign schema fix (`863a230`), the overnight fix list (`6d46dfc`) and T6b and T6c (merged as `09d5c24`). Workday mode (T6a to T6c) is in the code but stays off in this deploy: see 1.4.
 
 Evidence comes from commit `cfdecc7` in `%USERPROFILE%\Downloads\pp-wt\readonly`, compared with `git diff main...HEAD`. Its line numbers were at that commit; the note before "There's no staging backend" says which are current now. T7 has since merged as `2edc532` ("Merge feat/t7-share into integration/roadmap-2"). From `cfdecc7` to `2edc532`, the only change in `lambda/`, `scripts/`, `migrations/`, `public/` or the build config is the new `scripts/_i18n_inject_t7.mjs`. T7 calls no new API route. A share link is `/app/#share=…`, and the fragment never reaches CloudFront or the API (`src/lib/deep-link.ts`). Its handover addendum kind already exists on the server (`lambda/addendum-schema.js:66`, `:309`). Re-check all of this against the final tip in stage 1. The T10 docs pass re-checked the deploy scripts, the setup scripts and the route list at `09d5c24` (second revision note below).
@@ -302,7 +309,7 @@ npm ci
 - [ ] `npm run dev` and open the local URL Vite prints. The dev proxy runs the same Lambda code with the real key from `.env` (`vite.config.ts:88-121` for scans, `:186-219` for notices and appeals). Workday mode is on in dev (the flag is unset there); that doesn't affect the deploy.
 - [ ] Scan one stacked sign photo, then reuse it (refresh mode). The terminal shows `[parkproof] anthropic_call=… stop=end_turn` and a verdict.
 - [ ] Read one notice photo through "Got a fine? Start here". The terminal shows `[parkproof] notice_call=…`.
-- [ ] Draft one appeal from a saved record.
+- [ ] Draft one appeal from a saved record. For `fix/audit-tier2`, draft two, about 2 US cents each, the owner's go-ahead: one from a record saved after a go answer (`saved_answer` `can_park`, any "You can park here" record) and one from a record saved with "Log it anyway" after "Don't park here" (`dont_park`). Read each against the rules in `APPEAL_SYSTEM_PROMPT` (`lambda/index.js`). Nothing in any field may say or suggest that ParkProof, its reading or the sign let the driver park there, or until when. The sign's limit appears only in the sign's own words. The I've left tap is never a "departure time" ("the time I tapped I've left" in the letter, "the time you tapped I've left" in the notes). The letter neither denies the offence nor admits it. The `dont_park` draft gets no expiry at all, so it must not invent one. A sentence that breaks a rule stops the deploy.
 - [ ] Any 400 from Anthropic (a schema or parameter error) means stop. Push routes are stubs in dev (`vite.config.ts:298-416`), so push isn't tested here.
 
 3.5 Rehearse the Lambda package, still no AWS:
@@ -558,6 +565,12 @@ curl -s -w ' %{http_code}\n' "$API/read-notice/status/$J"
 
 The job id is the only key to that row, and the row holds nothing about a real fine.
 
+8.2b The live smoke test of the auth and cloud-sync routes [You, from `fix/audit-tier2` on] (the review's R2-2). Right after 8.2, before 8.4 and the phone sittings. The owner runs it, never Claude: it signs up a throwaway user on production.
+- [ ] In the deploy clone, in the shell from stage 4 (the AWS CLI on `PATH`, `scripts/.aws-resources` and AWS credentials there): `npm run smoke-test:auth` (`node scripts/smoke-test-auth.mjs`). It makes no paid call. It signs up, confirms and signs in a throwaway user, uploads a record twice (rev 1, then rev 2 with changed rules), lists it, presigns a photo, deletes it, checks every route refuses the deleted record (an upload and a presign answer 409 `ERR_RECORD_DELETED`, the listing names it in `deleted` only, materialize gives `data_url` null), and runs Delete forever.
+- [ ] Expect `✓ All 13 steps passed`, with step 8 reporting 1 DDB row (the tombstone).
+- [ ] A failure at 4b means DynamoDB refused the conditional write to an existing row, so every edit, end and merge push-back would fail: roll the Lambda back (section 3). A failure at 7b to 7e means a deleted record can come back or keep its photos: roll back.
+- [ ] After a failure the script deletes only the Cognito user. Its rows stay under `pk` `USER#<the UserSub step 1 printed>` in `parkproof-sessions` (after step 7, a tombstone), with any photo under that prefix in the evidence bucket: remove them by hand, with the go-ahead.
+
 8.3 Static assets [Claude] (item 6):
 
 ```bash
@@ -578,6 +591,7 @@ curl -s "$SITE/accuracy/" | grep -c 'No numbers yet'      # 1
 curl -s "$SITE/app/" | grep -o 'assets/index-[^"]*\.js' | head -1   # differs from bundle-before.txt
 curl -sI -H 'Accept-Encoding: br' "$SITE/app/assets/$(basename dist/app/assets/harfbuzz-*.wasm)" | grep -iE '^content-(type|encoding)'   # application/wasm and br (a PDF with Hindi or Punjabi in it downloads it)
 curl -sI -H 'Accept-Encoding: br' "$SITE/app/fonts/NotoSansSC/1.ttf" | grep -iE '^content-(type|encoding)'   # a font type and br, never text/html (one of the Chinese font's pieces)
+curl -sI -H 'Accept-Encoding: br' "$SITE/app/assets/$(basename dist/app/assets/hi-*.json)" | grep -iE '^content-(type|encoding)'   # application/json and br, never text/html (a language file: a missing one falls through to index.html, and a wrong type loses compression)
 for f in NotoSansSC NotoSansKR; do curl -s "$SITE/app/fonts/$f/pieces.txt" | cmp - "public/fonts/$f/pieces.txt" && echo same; done   # same, twice (the app looks up the pieces here)
 grep -rl "sk-ant-" dist/ || echo "no Anthropic key in dist"
 grep -rlF "$(grep '^VAPID_PRIVATE_KEY=' scripts/.aws-resources | cut -d= -f2-)" dist/ || echo "no VAPID private key in dist"
@@ -698,6 +712,10 @@ rm -f scheduler-probe.tmp.json scheduler-probe-name.tmp.txt
   - Pass: the fire on Saturday 3 April logs `2027-04-02T22:00:00Z` (9 am AEDT), and the fire on Sunday 4 April logs `2027-04-03T23:00:00Z` (9 am AEST).
   - If it fails: in April, Scheduler would fire an hour early on the local clock. In October, an hour late. A late "before" reminder is dropped as stale (`lambda/recurring-schedule.js:480-481`), so failure mostly means silence, not wrong pushes. In-tab reminders and the `.ics` alarms (floating local time) aren't affected. Fix forward with the `EndDate` cap.
 
+8.6 The browser tests on the live site [Claude]. Every deploy since 7 Dec 2026 ends with them. They're free: the AI's answers are played back from recordings.
+- [ ] `npm run e2e`, from a clone or worktree outside Dropbox (about 10 minutes, `e2e/README.md`). Every test passes. When one fails, find out why before you call the deploy good: run the same steps on the version before it if you can't tell whether the release or the connection did it.
+- [ ] Only when the appeal letter's rules changed: delete `e2e/recordings/draft-appeal/kd-appeal-testville-record-a.json`, run `npm run e2e:record -- specs/field-k.android.spec.ts -g "\[K6\]"` once (about 2 US cents), and read the letter it saved against the rules in `lambda/index.js`. The `fix/audit-tier2` deploy changed them (`t2/words`, then the saved answer), and the K6 recording merged with PR #17 is a 23 Dec draft from before both, so do it after that deploy, with the owner's go-ahead.
+
 ### Stage 9. Watch window, 24 hours [Claude, read-only]
 
 Logs Insights on `/aws/lambda/parkproof-sign-translator`:
@@ -723,6 +741,8 @@ fields @timestamp, @message
 ---
 
 ## 3. Rollback (item 9)
+
+**Only for going back to a commit before the roadmap 2 merge (`840120b`).** Every commit since serves the four routes and books the weekly schedules, so for any later deploy skip steps 1 and 2 and follow the CLAUDE.md rollback playbook: revert the bad commit, then `scripts/deploy.sh`. A rollback past the tombstones (`7720572`, XDEL-1), as a rollback of the `fix/audit-tier2` deploy to main is, also runs the playbook's tombstone clean-up just before the redeploy and again right after it, or deleted records come back.
 
 This follows the CLAUDE.md playbook. If `integration/roadmap-2` hasn't been merged to `main`, redeploy `MAIN_SHA` from the deploy clone. If it has, `git revert -m 1 <merge sha>` on main and deploy that. Never `git reset --hard` and force-push.
 
@@ -753,7 +773,7 @@ for n in $(aws scheduler list-schedules --name-prefix parkproof-push-r- --query 
 done
 ```
 
-The phones keep their rules. Rolling forward again re-books them the next time each app opens (replace-all).
+The phones keep their rules, but each books an unchanged rule again only a week after its last booking (`RECURRING_PUSH_RESYNC_MS` in `src/lib/recurring-push.ts`), so after rolling forward again weekly push stays off until then. A rule the driver changes is booked again as soon as it's saved (replace-all).
 
 **Step 3. Redeploy main.**
 

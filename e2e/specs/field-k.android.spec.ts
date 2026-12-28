@@ -57,6 +57,7 @@ import {
   emDashesIn,
   floorMinute,
   inZone,
+  languagePill,
   leading,
   leftovers,
   lt,
@@ -283,7 +284,7 @@ test('[K6][K7][K8] the appeal drafted with Record A claims nothing is verified o
     const w = window as unknown as { __kdSawCapture?: boolean }
     w.__kdSawCapture = false
     const look = () => {
-      if ([...document.querySelectorAll('h2')].some((h) => h.textContent?.trim() === captureHeader)) w.__kdSawCapture = true
+      if ([...document.querySelectorAll('h1, h2')].some((h) => h.textContent?.trim() === captureHeader)) w.__kdSawCapture = true
     }
     new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true })
   }, t('appeal.captureHeader'))
@@ -347,6 +348,10 @@ test('[K6][K7][K8] the appeal drafted with Record A claims nothing is verified o
   const sign = await ai.lastResult<{ sign_status?: string }>('sign-translate')
   const condition = sign.sign_status === 'partially_obscured' ? 'partiallyObscured' : 'readable'
   expect(pdf.flat).toContain(`${t('pdf.evidence.field.signCondition')} ${t(`pdf.evidence.signCondition.${condition}`)}`)
+  // The guidance row says parking was allowed, in the answer screen's words ("You can park"), never "Free to
+  // park", which also reads as "parking costs nothing". Record A's limit (2P at all times) is still ahead.
+  expect(pdf.flat).toMatch(containing('pdf.evidence.guidanceFree'))
+  expect(pdf.flat).not.toMatch(/free to park/i)
   // The Windows paragraph in the verify steps.
   expect(pdf.flat).toContain(squash(t('pdf.signature.verifyWindows')))
   expect(pdf.flat).toContain('certutil -f -decode')
@@ -425,7 +430,10 @@ for (const lang of ['zh-CN', 'ko', 'hi', 'pa', 'vi'] as const) {
     const historyRow = page.getByRole('button', { name: leading(lt(lang, 'home.history')) })
     await expect(historyRow).toBeVisible()
     await expect(page.getByRole('button', { name: leading(lt(lang, 'home.settings')) })).toBeVisible()
-    await expect(page.getByRole('button', { name: whole(lt(lang, 'language.title')) })).toContainText(LANGUAGE_NAMES[lang])
+    // The pill is named by the language it now shows, then "Language" in that language (A11Y-07).
+    const pill = languagePill(page, lang)
+    await expect(pill).toContainText(LANGUAGE_NAMES[lang])
+    await expect(pill.getByText(LANGUAGE_NAMES[lang], { exact: true })).toHaveAttribute('lang', lang)
     await check('Home')
 
     // K10, K11: Record A from History (it has ended, so it has no card on Home).
@@ -453,6 +461,11 @@ for (const lang of ['zh-CN', 'ko', 'hi', 'pa', 'vi'] as const) {
     for (const key of ['pdf.evidence.title', 'pdf.evidence.field.driver', 'pdf.evidence.field.handover', 'pdf.signature.title', 'pdf.evidence.statement']) {
       expect.soft(text, `the PDF has ${key} in ${LANGUAGE_NAMES[lang]}`).toContain(compact(lt(lang, key)))
     }
+    // The guidance row in the language's own words (Record A's limit is still ahead), with the date and time between.
+    const [beforeWhen, afterWhen] = compact(lt(lang, 'pdf.evidence.guidanceFree')).split('{{when}}')
+    expect.soft(text, `the PDF has pdf.evidence.guidanceFree in ${LANGUAGE_NAMES[lang]}`).toMatch(
+      new RegExp(`${escapeRegExp(beforeWhen)}.+?${escapeRegExp(afterWhen)}`),
+    )
     expectNoOwnEmDashes(pdf, signRead, (note) => testInfo.annotations.push({ type: 'note', description: note }))
 
     // K12: Settings, in the language.

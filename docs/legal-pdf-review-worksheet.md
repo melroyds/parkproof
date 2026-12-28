@@ -39,13 +39,15 @@ Both items that were previously left for your decision are now done:
 
 1. **The signature claim says DETECTION, not PREVENTION** (highest risk, and the one thing not term-checkable above). `pdf.signature.intro` + the badge must say the signature lets someone *verify the record was not altered*, never that it cannot be altered.
 2. Council / fine / appeal terms — **done** (verified above).
-3. The accessible-parking-permit consequence ($400, an offence) is accurate and not moralising.
+3. The accessible-parking-permit consequence is accurate and not moralising: an offence, with "$400 or more" in Victoria only, and elsewhere the same offence with no amount (`result.permitRequired.copyNoAmount`).
 4. The evidence statement names the right body and claims only what is true.
 5. The appeal disclaimer is clear it's a draft, not legal advice, and ParkProof does not lodge it.
 
 ---
 
 ## Full string-by-string worksheet
+
+The blocks added on 28 December 2026 (the accessible bay's warning outside Victoria, the accessible permit holder question and the PDF's guidance row) quote the locale files on `fix/audit-tier2` at `e53b2df`. The older blocks quote the English as it was when they were written, which has changed since for some keys (the queue, `docs/legal-review-queue.md`, quotes today's).
 
 ### Chinese (Simplified) (`zh-CN`)
 
@@ -98,7 +100,7 @@ _council 市议会, permit 无障碍停车许可证 — verified_
 >
 > zh-CN: 在这里停车却没有清楚出示有效的无障碍停车许可证属于违法。在维多利亚州,罚款 $400 起,而这个车位是留给真正需要的人的。如果你没有许可证,请换个车位扫描。
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -106,6 +108,27 @@ _council 市议会, permit 无障碍停车许可证 — verified_
 > zh-CN: 这是居民或商业许可证区域。只有持有该区域有效许可证的车辆才能停车。市政执法人员会核对许可证编号与区域,邻近街区的许可证不算数。
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> zh-CN: 在这里停车却没有清楚出示有效的无障碍停车许可证属于违法。你可能会被罚款,而这个车位是留给真正需要的人的。如果你没有许可证,请换个车位扫描。
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> zh-CN: 许可证持有人（我本人或和我同车的人）会在这里下车,而且许可证已展示。
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> zh-CN: "ParkProof 建议": "可停车。请在 {{when}} 前离开。" / "可停车。标志上未显示到期时间。" / "停车时间已于 {{when}} 结束。"
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.
@@ -174,7 +197,7 @@ _council ਕੌਂਸਲ, permit ਪਹੁੰਚਯੋਗ ਪਾਰਕਿੰਗ 
 >
 > pa: ਜਾਇਜ਼ ਪਹੁੰਚਯੋਗ ਪਾਰਕਿੰਗ ਪਰਮਿਟ ਨੂੰ ਸਪਸ਼ਟ ਤੌਰ 'ਤੇ ਦਿਖਾਏ ਬਿਨਾਂ ਇੱਥੇ ਪਾਰਕਿੰਗ ਕਰਨਾ ਅਪਰਾਧ ਹੈ। ਵਿਕਟੋਰੀਆ ਵਿੱਚ ਜੁਰਮਾਨਾ $400 ਜਾਂ ਇਸ ਤੋਂ ਵੱਧ ਹੈ, ਅਤੇ ਇਹ ਥਾਂ ਉਨ੍ਹਾਂ ਲਈ ਰਾਖਵੀਂ ਹੈ ਜਿਨ੍ਹਾਂ ਨੂੰ ਇਸਦੀ ਲੋੜ ਹੈ। ਜੇ ਤੁਹਾਡੇ ਕੋਲ ਨਹੀਂ ਹੈ, ਤਾਂ ਕੋਈ ਹੋਰ ਥਾਂ ਸਕੈਨ ਕਰੋ।
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -182,6 +205,27 @@ _council ਕੌਂਸਲ, permit ਪਹੁੰਚਯੋਗ ਪਾਰਕਿੰਗ 
 > pa: ਇਹ ਇੱਕ ਰਿਹਾਇਸ਼ੀ ਜਾਂ ਕਾਰੋਬਾਰੀ ਪਰਮਿਟ ਜ਼ੋਨ ਹੈ। ਤੁਸੀਂ ਇੱਥੇ ਸਿਰਫ਼ ਤਾਂ ਪਾਰਕ ਕਰ ਸਕਦੇ ਹੋ ਜੇ ਤੁਹਾਡੇ ਕੋਲ ਇਸ ਖੇਤਰ ਲਈ ਜਾਇਜ਼ ਪਰਮਿਟ ਹੈ। ਕੌਂਸਲ ਇੰਸਪੈਕਟਰ ਪਰਮਿਟ ਨੰਬਰ ਨੂੰ ਖੇਤਰ ਨਾਲ ਮਿਲਾ ਕੇ ਜਾਂਚਦੇ ਹਨ — ਨਾਲ ਦੇ ਬਲਾਕ ਦਾ ਪਰਮਿਟ ਨਹੀਂ ਚੱਲੇਗਾ।
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> pa: ਜਾਇਜ਼ ਪਹੁੰਚਯੋਗ ਪਾਰਕਿੰਗ ਪਰਮਿਟ ਨੂੰ ਸਪਸ਼ਟ ਤੌਰ 'ਤੇ ਦਿਖਾਏ ਬਿਨਾਂ ਇੱਥੇ ਪਾਰਕਿੰਗ ਕਰਨਾ ਅਪਰਾਧ ਹੈ। ਤੁਹਾਨੂੰ ਜੁਰਮਾਨਾ ਹੋ ਸਕਦਾ ਹੈ, ਅਤੇ ਇਹ ਥਾਂ ਉਨ੍ਹਾਂ ਲਈ ਰਾਖਵੀਂ ਹੈ ਜਿਨ੍ਹਾਂ ਨੂੰ ਇਸਦੀ ਲੋੜ ਹੈ। ਜੇ ਤੁਹਾਡੇ ਕੋਲ ਨਹੀਂ ਹੈ, ਤਾਂ ਕੋਈ ਹੋਰ ਥਾਂ ਸਕੈਨ ਕਰੋ।
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> pa: ਪਰਮਿਟ ਧਾਰਕ (ਮੈਂ, ਜਾਂ ਮੇਰੇ ਨਾਲ ਕਾਰ ਵਿੱਚ ਮੌਜੂਦ ਵਿਅਕਤੀ) ਇੱਥੇ ਉਤਰ ਰਹੇ ਹਨ, ਅਤੇ ਪਰਮਿਟ ਦਿਖਾਈ ਦੇ ਰਿਹਾ ਹੈ।
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> pa: "ParkProof ਮਾਰਗਦਰਸ਼ਨ": "ਪਾਰਕ ਕਰਨਾ ਠੀਕ ਹੈ। {{when}} ਤੱਕ ਹਟਾ ਲਵੋ।" / "ਪਾਰਕ ਕਰਨਾ ਠੀਕ ਹੈ। ਚਿੰਨ੍ਹ 'ਤੇ ਕੋਈ ਸਮਾਪਤੀ ਨਹੀਂ ਦਿਖਾਈ ਗਈ।" / "ਪਾਰਕਿੰਗ ਦਾ ਸਮਾਂ {{when}} 'ਤੇ ਖ਼ਤਮ ਹੋਇਆ।"
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.
@@ -248,9 +292,9 @@ _council 의회, fine 벌금 — verified (장애인 kept: the natural Korean te
 **Accessible-parking-permit gate** — `result.permitRequired.copy`
 > EN: Parking here without a valid accessible parking permit clearly displayed is an offence. In Victoria the fine is $400 or more, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
 >
-> ko: 유효한 장애인 주차 허가증을 잘 보이게 두지 않고 여기 주차하면 위반입니다. Victoria에서는 벌금가 $400을 넘고, 이 자리는 정말 필요한 분들을 위한 곳이에요. 허가증이 없으시면 다른 자리를 스캔해보세요.
+> ko: 유효한 장애인 주차 허가증을 잘 보이게 두지 않고 여기 주차하면 위반입니다. Victoria에서는 벌금이 $400을 넘고, 이 자리는 정말 필요한 분들을 위한 곳이에요. 허가증이 없으시면 다른 자리를 스캔해보세요.
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -258,6 +302,27 @@ _council 의회, fine 벌금 — verified (장애인 kept: the natural Korean te
 > ko: 이곳은 주거 또는 사업용 허가 구역입니다. 이 구역의 유효한 허가증이 있어야만 주차할 수 있어요. 의회 단속원은 허가증 번호를 구역과 대조합니다. 옆 블록 허가증은 인정되지 않아요.
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> ko: 유효한 장애인 주차 허가증을 잘 보이게 두지 않고 여기 주차하면 위반입니다. 벌금을 물 수 있고, 이 자리는 정말 필요한 분들을 위한 곳이에요. 허가증이 없으시면 다른 자리를 스캔해보세요.
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> ko: 허가증 소지자(저 또는 저와 함께 차에 탄 사람)가 여기서 내리며, 허가증이 보이게 놓여 있습니다.
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> ko: "ParkProof 가이드": "주차 가능. {{when}}까지 이동." / "주차 가능. 표지판에 만료 시간 없음." / "주차 시간이 {{when}}에 끝났습니다."
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.
@@ -326,7 +391,7 @@ _council परिषद, permit सुलभ पार्किंग परम
 >
 > hi: वैध सुलभ पार्किंग परमिट साफ़ दिखाए बिना यहाँ पार्क करना अपराध है। विक्टोरिया में जुर्माना $400 या उससे ज़्यादा है, और यह जगह उन लोगों के लिए आरक्षित है जिन्हें इसकी ज़रूरत है। अगर आपके पास परमिट नहीं है, तो कोई दूसरी जगह स्कैन करें।
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -334,6 +399,27 @@ _council परिषद, permit सुलभ पार्किंग परम
 > hi: यह आवासीय या व्यावसायिक परमिट क्षेत्र है। आप यहाँ तभी पार्क कर सकते हैं जब आपके पास इस क्षेत्र का वैध परमिट हो। निरीक्षक परमिट नंबर को क्षेत्र से मिलाकर जाँचते हैं — बगल वाले ब्लॉक का परमिट यहाँ नहीं चलता।
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> hi: वैध सुलभ पार्किंग परमिट साफ़ दिखाए बिना यहाँ पार्क करना अपराध है। आप पर जुर्माना लग सकता है, और यह जगह उन लोगों के लिए आरक्षित है जिन्हें इसकी ज़रूरत है। अगर आपके पास परमिट नहीं है, तो कोई दूसरी जगह स्कैन करें।
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> hi: परमिट धारक (मैं, या मेरे साथ गाड़ी में मौजूद व्यक्ति) यहीं उतर रहे हैं, और परमिट दिखाई दे रहा है।
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> hi: "ParkProof मार्गदर्शन": "पार्क करना ठीक है। {{when}} तक हटा लें।" / "पार्क करना ठीक है। साइन पर समाप्ति समय नहीं दिखाया गया।" / "पार्किंग का समय {{when}} को समाप्त हुआ।"
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.
@@ -402,7 +488,7 @@ _council/fine/review verified against council pages; permit giấy phép đỗ x
 >
 > vi: Đỗ xe ở đây mà không có giấy phép đỗ xe tiếp cận hợp lệ được hiển thị rõ ràng là vi phạm. Tại Victoria, mức phạt là $400 trở lên, và chỗ đỗ này dành riêng cho người cần đến nó. Nếu bạn không có giấy phép, hãy quét một chỗ khác.
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -410,6 +496,27 @@ _council/fine/review verified against council pages; permit giấy phép đỗ x
 > vi: Đây là khu vực giấy phép cho cư dân hoặc doanh nghiệp. Bạn chỉ đỗ được ở đây nếu có giấy phép hợp lệ cho khu vực này. Cán bộ hội đồng địa phương đối chiếu số giấy phép với khu vực — giấy phép của khu bên cạnh không được tính.
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> vi: Đỗ xe ở đây mà không có giấy phép đỗ xe tiếp cận hợp lệ được hiển thị rõ ràng là vi phạm. Bạn có thể bị phạt, và chỗ đỗ này dành riêng cho người cần đến nó. Nếu bạn không có giấy phép, hãy quét một chỗ khác.
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> vi: Người có giấy phép (là tôi, hoặc người đi cùng xe với tôi) sẽ xuống xe tại đây, và giấy phép đang được hiển thị trên xe.
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> vi: "Hướng dẫn ParkProof": "Được phép đỗ. Di chuyển trước {{when}}." / "Được phép đỗ. Biển báo không ghi giờ hết hạn." / "Thời gian đỗ xe đã kết thúc lúc {{when}}."
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.
@@ -478,7 +585,7 @@ _council dewan kota verified; permit izin parkir aksesibel_
 >
 > id: Parkir di sini tanpa izin parkir aksesibel sah yang ditampilkan dengan jelas adalah pelanggaran. Di Victoria dendanya $400 atau lebih, dan tempat ini dikhususkan untuk orang yang membutuhkannya. Jika kamu tidak punya, pindai tempat lain.
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -486,6 +593,27 @@ _council dewan kota verified; permit izin parkir aksesibel_
 > id: Ini zona izin penduduk atau bisnis. Kamu cuma boleh parkir di sini kalau punya izin sah untuk area ini. Inspektur dewan kota mencocokkan nomor izin dengan areanya. Izin untuk blok sebelah tidak berlaku.
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> id: Parkir di sini tanpa izin parkir aksesibel sah yang ditampilkan dengan jelas adalah pelanggaran. Kamu bisa didenda, dan tempat ini dikhususkan untuk orang yang membutuhkannya. Jika kamu tidak punya, pindai tempat lain.
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> id: Pemegang izin (saya sendiri, atau orang yang semobil dengan saya) turun di sini, dan izinnya dipajang di mobil.
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> id: "Panduan ParkProof": "Boleh parkir. Pindahkan sebelum {{when}}." / "Boleh parkir. Tidak ada waktu berakhir di rambu." / "Waktu parkir berakhir pada {{when}}."
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.
@@ -554,7 +682,7 @@ _comune/multa/ricorso verified; permit parcheggio accessibile_
 >
 > it: Parcheggiare qui senza un permesso di parcheggio accessibile valido chiaramente esposto è un'infrazione. In Victoria la multa è di $400 o più, e il posto è riservato a chi ne ha bisogno. Se non ne hai uno, scansiona un altro posto.
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -562,6 +690,27 @@ _comune/multa/ricorso verified; permit parcheggio accessibile_
 > it: Questa è una zona a permesso residenziale o commerciale. Puoi parcheggiare qui solo se hai un permesso valido per quest'area. Gli ispettori comunali controllano il numero del permesso rispetto all'area: un permesso dell'isolato accanto non vale.
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> it: Parcheggiare qui senza un permesso di parcheggio accessibile valido chiaramente esposto è un'infrazione. Puoi ricevere una multa, e il posto è riservato a chi ne ha bisogno. Se non ne hai uno, scansiona un altro posto.
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> it: La persona titolare del permesso (io, o qualcuno in auto con me) scende qui, e il permesso è esposto.
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> it: "Indicazioni ParkProof": "Parcheggio consentito. Sposta l'auto entro {{when}}." / "Parcheggio consentito. Nessuna scadenza indicata sul cartello." / "Tempo di sosta terminato: {{when}}."
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.
@@ -630,7 +779,7 @@ _δήμος/πρόστιμο/ένσταση verified; permit προσβάσιμ�
 >
 > el: Αν παρκάρεις εδώ χωρίς έγκυρη άδεια προσβάσιμης στάθμευσης σε εμφανές σημείο, διαπράττεις παράβαση. Στη Βικτώρια το πρόστιμο είναι $400 και πάνω, και η θέση προορίζεται για όσους τη χρειάζονται. Αν δεν έχεις άδεια, σάρωσε άλλη θέση.
 >
-> ☐ Check: States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
+> ☐ Check: Shown only when the app places the car in Victoria for sure (audit F28), and the line without an amount, below, shows everywhere else. States the offence and the $400 figure accurately; the permit term is current and respectful; no moralising.
 
 **Permit-zone gate** — `result.permitZone.copy`
 > EN: This is a residential or business permit zone. You can park here only if you hold a valid permit for this area. Council inspectors check the permit number against the area. A permit for the next block over doesn't count.
@@ -638,6 +787,27 @@ _δήμος/πρόστιμο/ένσταση verified; permit προσβάσιμ�
 > el: Αυτή είναι ζώνη με άδεια κατοίκων ή επιχειρήσεων. Μπορείς να παρκάρεις εδώ μόνο αν έχεις έγκυρη άδεια για τη συγκεκριμένη περιοχή. Οι ελεγκτές του δήμου ελέγχουν τον αριθμό της άδειας σε σχέση με την περιοχή. Μια άδεια από το διπλανό τετράγωνο δεν μετράει.
 >
 > ☐ Check: States the permit-zone rule accurately.
+
+**Accessible-parking-permit gate outside Victoria**: `result.permitRequired.copyNoAmount`
+> EN: Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot.
+>
+> el: Αν παρκάρεις εδώ χωρίς έγκυρη άδεια προσβάσιμης στάθμευσης σε εμφανές σημείο, διαπράττεις παράβαση. Μπορεί να σου επιβληθεί πρόστιμο, και η θέση προορίζεται για όσους τη χρειάζονται. Αν δεν έχεις άδεια, σάρωσε άλλη θέση.
+>
+> ☐ Check: States the offence and that a fine can follow, with no amount and no state. Same permit term as the Victorian line. No moralising.
+
+**Accessible permit holder question**: `result.permit.accessibleHolderQuestion` (its Yes is signed through `permit_commitment`)
+> EN: The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.
+>
+> el: Το άτομο που έχει την άδεια (εγώ ή κάποιος που είναι στο αυτοκίνητο μαζί μου) κατεβαίνει εδώ, και η άδεια είναι σε εμφανές σημείο.
+>
+> ☐ Check: Covers a holder who drives and a driver carrying the holder, and keeps all three conditions: in the car, getting out here, permit displayed. First person.
+
+**ParkProof guidance row in the PDF**: `pdf.evidence.field.guidance`, then `guidanceFree`, `guidanceFreeNoExpiry` and `guidanceExpired`
+> EN: "ParkProof Guidance": "You can park. Move by {{when}}." / "You can park. No expiry shown on the sign." / "Parking time ended at {{when}}."
+>
+> el: "Καθοδήγηση ParkProof": "Επιτρέπεται η στάθμευση. Μετακίνηση έως τις {{when}}." / "Επιτρέπεται η στάθμευση. Η πινακίδα δεν αναφέρει χρόνο λήξης." / "Ο χρόνος στάθμευσης έληξε στις {{when}}."
+>
+> ☐ Check: ParkProof's own line in the dispute PDF, printed only for a record whose result screen said the driver could park. It says parking was allowed when the park was logged and nothing more: no "free of charge" sense, no promise about the fine. Ask whether the label should say it was ParkProof's reading when parked.
 
 **KMS signing explainer** — `privacy.signingCopy`
 > EN: When you sign in (or stay anonymous, both work), each record is signed by an AWS KMS-managed ECDSA P-256 key. The private key never leaves AWS. The public key is published at <a>/parkproof-public-key.pem</a> for anyone (a council, court, insurer) to verify the evidence chain using <code>openssl dgst</code>. See the appendix in any exported PDF for the step-by-step.

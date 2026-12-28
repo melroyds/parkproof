@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RecurringFrequency, RecurringRule, Weekday } from '../types'
 import {
@@ -18,6 +18,7 @@ import { dayName, zonePlace } from '../lib/recurring-copy'
 import { ensureReminderPermission, type ReminderPermission } from '../lib/recurring-reminders'
 import { registerForRecurringPush } from '../lib/recurring-push'
 import { isStorageFullError, saveRecurringRule } from '../lib/storage'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import Button from './ui/Button'
 import Input from './ui/Input'
 
@@ -32,6 +33,21 @@ interface Props {
   onCancel: () => void
   /** Edit mode only: delete the rule (the editor asks first). */
   onDelete?: (rule: RecurringRule) => void
+  /**
+   * Told whether closing now would lose something: the driver has changed
+   * a field from `initial`, or a save is under way. The "Remind me every
+   * week" sheet ignores a tap outside while it would (audit A11Y-08).
+   */
+  onDirtyChange?: (dirty: boolean) => void
+}
+
+/** The draft differs from where it started, field by field. */
+function changedFrom(draft: RecurringRule, initial: RecurringRule): boolean {
+  const keys = new Set([...Object.keys(draft), ...Object.keys(initial)]) as Set<keyof RecurringRule>
+  for (const key of keys) {
+    if (JSON.stringify(draft[key] ?? null) !== JSON.stringify(initial[key] ?? null)) return true
+  }
+  return false
 }
 
 type Problem = 'days' | 'times' | 'nth' | 'anchor'
@@ -52,7 +68,7 @@ const CHIP_CLASS =
   'relative inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] min-w-[44px] rounded-full text-sm font-semibold border-2 transition-colors cursor-pointer select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-offset-2'
 // A time or select beside its checkbox: the Input look, at its own width.
 const INLINE_FIELD_CLASS =
-  'bg-white text-ink-900 border border-paper-300 rounded-lg px-3 py-2.5 min-h-[44px] text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
+  'bg-white text-ink-900 border border-ink-400 rounded-lg px-3 py-2.5 min-h-[44px] text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 const chipTone = (on: boolean) =>
   on ? 'bg-brand-500 border-brand-500 text-white' : 'bg-white border-paper-300 text-ink-700 hover:border-brand-300'
 
@@ -65,7 +81,7 @@ const chipTone = (on: boolean) =>
  * the calendar sequence on an edit) and asks for notification permission
  * first when notifications are on.
  */
-export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, onCancel, onDelete }: Props) {
+export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, onCancel, onDelete, onDirtyChange }: Props) {
   const { t } = useTranslation()
   const uid = useId()
   const [draft, setDraft] = useState<RecurringRule>(initial)
@@ -73,7 +89,17 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // "Delete reminder" gives way to its question, and the question's Cancel
+  // gives it back: focus goes to the question, so it is read before Cancel
+  // and Delete, or back to "Delete reminder" (audit A11Y-05).
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const deleteQuestionRef = useRef<HTMLParagraphElement>(null)
+  useFocusAfterChange(confirmDelete, (wasAsking) => (wasAsking ? deleteRef : deleteQuestionRef).current)
   const saving = useRef(false)
+  const dirty = busy || changedFrom(draft, initial)
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const set = (patch: Partial<RecurringRule>) => {
     setDraft((d) => ({ ...d, ...patch }))
@@ -336,7 +362,10 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
       )}
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" disabled={busy} className="w-full min-h-[44px]">
+        {/* aria-disabled, not disabled, while it saves (asking for
+            notifications can take a while): it keeps focus, and submit
+            ignores the tap (audit A11Y-05). */}
+        <Button type="submit" aria-disabled={busy} className="w-full min-h-[44px]">
           {t('common.save')}
         </Button>
         <button
@@ -352,7 +381,7 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
         <div className="border-t border-paper-200 pt-4">
           {confirmDelete ? (
             <div role="group" aria-labelledby={`${uid}-delete-q`} className="flex flex-col gap-2">
-              <p id={`${uid}-delete-q`} className="text-sm text-ink-900 leading-relaxed">
+              <p ref={deleteQuestionRef} id={`${uid}-delete-q`} tabIndex={-1} className="text-sm text-ink-900 leading-relaxed outline-none">
                 {t('recurring.deleteConfirm')}
               </p>
               <div className="flex gap-2">
@@ -366,6 +395,7 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
             </div>
           ) : (
             <button
+              ref={deleteRef}
               type="button"
               onClick={() => setConfirmDelete(true)}
               className="w-full min-h-[44px] text-sm font-semibold text-accent-700 hover:text-accent-800 underline"

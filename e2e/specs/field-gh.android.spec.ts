@@ -49,6 +49,8 @@
 //   arriving (the ledger).
 import { test, expect, photos, download, t, exactly, containing } from '../support/test'
 import { escapeRegExp } from '../support/labels'
+// The app shows the reader's sentences with its own punctuation (audit F24): an em-dash pause reads as a comma.
+import { plainDashes } from '../../src/lib/model-text'
 import {
   ANGLES,
   CONDITION_PHOTOS,
@@ -168,7 +170,7 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       recordA = await scanRecordASign(app, { stopOnClarify: true })
       const clarification = recordA.read.clarification
       expect(clarification, 'the reading asks where the car is').toBeTruthy()
-      const question = page.getByRole('heading', { name: clarification!.question, exact: true })
+      const question = page.getByRole('heading', { name: plainDashes(clarification!.question), exact: true })
       const photo = page.getByRole('img', { name: exactly('clarify.imageAlt') })
       await expectTopToBottom([
         ['the question', question],
@@ -178,7 +180,7 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       expect(fontSize, 'the question is large (px)').toBeGreaterThanOrEqual(28)
       expect(clarification!.options.length, 'at least two positions to choose from').toBeGreaterThanOrEqual(2)
       for (const { label } of clarification!.options) {
-        const option = page.getByRole('button', { name: label, exact: true })
+        const option = page.getByRole('button', { name: plainDashes(label), exact: true })
         await expect(option).toBeVisible()
         expect(label, `"${label}" names a position only`).not.toMatch(NOT_A_POSITION)
         const box = await option.boundingBox()
@@ -190,8 +192,19 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       await app.pickClarifyOption(recordA.side)
       expect(await app.waitForScanOutcome(10_000)).toBe('result')
       expect((await app.answer()).canPark).toBe(true)
+      // When this side's permit zone is in force, the zone is the answer (audit F1). With no saved permit, the
+      // card says not to park without one and gives no leave-by time: the recorded "until" is when the zone ends.
+      if (recordA.permitGate) {
+        await expect(app.verdict()).toHaveText(
+          recordA.option.permit_area
+            ? exactly('result.answer.permitAreaOnly', { area: recordA.option.permit_area })
+            : exactly('result.answer.permitHoldersOnly'),
+        )
+        await expect(app.answerCard().getByText(exactly('result.answer.noPermitDontPark'))).toBeVisible()
+        await expect(app.answerCard().getByText(containing('result.until'))).toHaveCount(0)
+      }
       const card = onTheSignCard(app)
-      const chip = card.getByText(recordA.side, { exact: true })
+      const chip = card.getByText(plainDashes(recordA.side), { exact: true })
       await expect(chip).toBeVisible()
       const heading = await app.heading('result.onTheSign').boundingBox()
       const chipBox = await chip.boundingBox()
@@ -622,10 +635,18 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       await app.tap('common.done')
       const box = app.backupPrompt()
       await expect(box).toBeVisible({ timeout: 10_000 })
-      await expect(box.getByText(exactly('backupPrompt.body'))).toBeVisible()
+      // Not Safari's reason on Android (design audit F37): the records are
+      // in this browser only, and clearing its data deletes them.
+      await expect(box.getByText(exactly('backupPrompt.bodyOther'))).toBeVisible()
+      await expect(box.getByText(/Safari/)).toHaveCount(0)
       // On Android the Home Screen line is the install hint's own text since
-      // 7 Dec (none on Samsung Internet, which can't install safely).
-      await expect(box.getByText(exactly('installPrompt.androidBody'))).toBeVisible()
+      // 7 Dec (none on Samsung Internet, which can't install safely), or,
+      // where Chrome has offered the install, a button that opens its dialog.
+      await expect(
+        box
+          .getByText(exactly('installPrompt.androidBody'))
+          .or(box.getByRole('button', { name: exactly('backupPrompt.addToHomeScreen') })),
+      ).toBeVisible()
       await expect(box.getByText(exactly('backupPrompt.homeScreenOther'))).toHaveCount(0)
       // Never tapped: the suite never signs in.
       await expect(box.getByRole('button', { name: exactly('backupPrompt.signIn') })).toBeVisible()

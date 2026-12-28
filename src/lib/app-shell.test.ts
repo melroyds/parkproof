@@ -23,6 +23,11 @@
 //
 // And what the page waits for: nothing from another site, or the app saved on
 // the phone stays blank on a weak signal.
+//
+// And the scripts the page runs: none from another site. A link with ?debug
+// used to load the latest eruda from jsDelivr, with no version and no
+// integrity check, into ParkProof's own origin, where the sign-in tokens, the
+// records and the photos are.
 import { describe, it, expect } from 'vitest'
 
 interface Fs {
@@ -130,6 +135,66 @@ describe('safe areas (installed iPhone app)', () => {
     expect(rule).toMatch(/100vh - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)/)
   })
 
+  // The UI review of the audit fixes: the storage toast stays until it is closed, and Tab went on to
+  // controls under it (WCAG 2.4.11). Toast.tsx puts the room it covers in --toast-space.
+  it('keeps the room a toast covers clear: scroll padding for focus, and room at the end of the page', () => {
+    const code = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(code).toMatch(/\nhtml\s*\{[^}]*scroll-padding-bottom:\s*var\(--toast-space,\s*0px\)/)
+    expect(code).toMatch(/\nbody\s*\{[^}]*padding-bottom:\s*var\(--toast-space,\s*0px\)/)
+  })
+
+  // The delta review of the audit fixes: the toast (z-50, after the sheets in the page) sat over the bottom
+  // of every sheet App renders in place, on its Confirm and Cancel, where focus is trapped and the toast's
+  // Close can't be reached. A sheet is fixed, so the room above can't help it: the toast goes under it.
+  it('keeps the toast under every sheet and dialog, so an open sheet covers it', () => {
+    const zOf = (classes: string[]) => {
+      const z = classes.map((c) => c.match(/^z-(?:\[(\d+)\]|(\d+))$/)).find(Boolean)
+      return z ? Number(z[1] ?? z[2]) : null
+    }
+    const toast = classNameLiterals(read('components/Toast.tsx')).filter((l) => l.classes.includes('fixed'))
+    expect(toast, 'the toast has one fixed layer').toHaveLength(1)
+    const toastZ = zOf(toast[0].classes)
+    expect(toastZ, 'the toast sets its z-index').not.toBeNull()
+    const sheets: string[] = []
+    const above: string[] = []
+    for (const [file, src] of componentSources()) {
+      for (const { line, classes } of classNameLiterals(src)) {
+        if (!classes.includes('fixed') || !classes.includes('inset-0')) continue
+        sheets.push(`${file}:${line}`)
+        const z = zOf(classes)
+        if (z === null || z <= (toastZ as number)) above.push(`${file}:${line} z-${z}`)
+      }
+    }
+    // The departure, share, handover, add-evidence, feedback, weekly and workday sheets and the backup prompt.
+    expect(sheets.length, 'the scan found the sheets').toBeGreaterThanOrEqual(8)
+    expect(above, `sheets at or under the toast's z-${toastZ}`).toEqual([])
+  })
+
+  // The fourth review of the audit fixes: a photo notice raised under an open sheet ran out its 7 seconds unseen.
+  // Toast.tsx stops its count while something it counts as a cover is open (COVERS_TOAST, aria-modal), so every
+  // layer that covers the toast must say it is modal, on the element that carries the layer's classes.
+  it('marks every full-screen layer over the toast aria-modal, so the photo notice waits under it', () => {
+    const toast = read('components/Toast.tsx')
+    expect(toast).toMatch(/export const COVERS_TOAST = '\[aria-modal="true"\]'/)
+    const layers: string[] = []
+    const unmarked: string[] = []
+    for (const [file, src] of componentSources()) {
+      const lines = src.split('\n')
+      for (const { line, classes } of classNameLiterals(src)) {
+        if (!classes.includes('fixed') || !classes.includes('inset-0')) continue
+        layers.push(`${file}:${line}`)
+        // The element's attributes: from its tag's opening line down to the line that closes the tag.
+        let start = line - 1
+        while (start > 0 && !/<[A-Za-z]/.test(lines[start])) start--
+        let end = line - 1
+        while (end < lines.length - 1 && !/^\s*>\s*$|\/?>\s*$/.test(lines[end])) end++
+        if (!/aria-modal="true"/.test(lines.slice(start, end + 1).join('\n'))) unmarked.push(`${file}:${line}`)
+      }
+    }
+    expect(layers.length, 'the scan found the sheets').toBeGreaterThanOrEqual(8)
+    expect(unmarked, 'full-screen layers without aria-modal="true"').toEqual([])
+  })
+
   it('keeps the vault background on body, so it still draws under the status bar', () => {
     const body = css.match(/\nbody\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(body).toMatch(/background-color:\s*var\(--color-brand-800\)/)
@@ -226,11 +291,15 @@ describe('focus ring', () => {
   // one after a key press, and Safari has its own ideas after a tap.
   it('is off for what only the app itself puts focus on', () => {
     const css = read('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
-    // Same layer, same specificity: the later rule wins.
-    const ring = css.indexOf('[tabindex]:focus-visible')
+    // Same layer, same specificity: the later rule wins. So the rule that
+    // turns the ring off comes after every rule that draws or changes it
+    // (the ring itself is :is(..., [tabindex], ...):focus-visible).
+    const ring = css.search(/:is\([^)]*\[tabindex\][^)]*\):focus-visible/)
     const none = css.search(/\[tabindex='-1'\]:focus-visible\s*\{\s*outline:\s*none;/)
+    const focusRules = [...css.matchAll(/[^{}]*:focus-visible[^{}]*\{/g)].map((m) => m.index)
     expect(ring).toBeGreaterThan(-1)
     expect(none).toBeGreaterThan(ring)
+    expect(Math.max(...focusRules)).toBeLessThanOrEqual(none)
   })
 
   it('stays on every control: none has tabindex -1', () => {
@@ -238,7 +307,7 @@ describe('focus ring', () => {
     let targets = 0
     for (const [file, src] of componentSources()) {
       targets += src.split('tabIndex={-1}').length - 1
-      for (const control of ['a', 'button', 'input', 'textarea', 'select', 'summary', 'Button', 'BackButton', 'Input']) {
+      for (const control of ['a', 'button', 'input', 'textarea', 'select', 'summary', 'Button', 'BackButton', 'Input', 'Textarea']) {
         for (const { line, attrs } of openingTags(src, control)) {
           // The camera and library inputs are never on screen: a button opens them.
           if (attrs.includes('type="file"')) continue
@@ -317,6 +386,60 @@ describe('what the page waits for', () => {
       `<!-- <link ${outside} rel="stylesheet" /> -->`,
     ]
     expect(waitsFor([...waiting, ...fine].join('\n'))).toEqual(waiting)
+  })
+})
+
+/**
+ * What `html` would run from another site: a script tag's src, a script an
+ * inline script makes, and any absolute URL in an inline script's code.
+ * Comments don't count.
+ */
+function outsideScripts(html: string): string[] {
+  const found: string[] = []
+  for (const [, attrs, body] of html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    const src = /\ssrc=["']([^"']*)["']/.exec(attrs)?.[1]
+    if (src !== undefined && /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(src)) found.push(src)
+    if (/createElement\(\s*['"`]script['"`]\s*\)/.test(body)) found.push('createElement(script)')
+    for (const [, url] of body.matchAll(/['"`]((?:[a-z][a-z0-9+.-]*:)?\/\/[^'"`\s]+)['"`]/gi)) found.push(url)
+  }
+  return found
+}
+
+describe('the scripts the page runs', () => {
+  // Anyone can send a link. A script from another site runs as ParkProof,
+  // with the tokens in localStorage, the records and the photos, so a
+  // compromised package or CDN would have all of it.
+  it('are never from another site', () => {
+    expect(outsideScripts(fs.readFileSync(new URL('../index.html', SRC), 'utf8'))).toEqual([])
+  })
+
+  it('are found by the check above', () => {
+    const outside = [
+      '<script src="https://cdn.example/x.js"></script>',
+      '<script async src="//cdn.example/x.js"></script>',
+      // The block that loaded eruda behind ?debug.
+      `<script>
+        if (new URLSearchParams(window.location.search).has('debug')) {
+          var s = document.createElement('script')
+          s.src = 'https://cdn.example/npm/eruda'
+          document.head.appendChild(s)
+        }
+      </script>`,
+      "<script>import('https://cdn.example/m.js')</script>",
+    ]
+    const fine = [
+      '<script type="module" src="/src/main.tsx"></script>',
+      '<script>\n  window.global = window\n</script>',
+      `<!-- <script src="https://cdn.example/x.js"></script> -->`,
+      '<link rel="preconnect" href="https://fonts.example" />',
+    ]
+    expect(outsideScripts([...outside, ...fine].join('\n'))).toEqual([
+      'https://cdn.example/x.js',
+      '//cdn.example/x.js',
+      'createElement(script)',
+      'https://cdn.example/npm/eruda',
+      'https://cdn.example/m.js',
+    ])
   })
 })
 

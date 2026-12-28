@@ -87,7 +87,9 @@ export default function LandingFeatures({ onScanCta, onSignInCta }: Props) {
             and its line break where its own grammar wants it. The accent span
             is `block`, so the brand-blue word drops onto its own line (the
             "simple." rhythm) wherever the translation puts it. */}
-        <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-paper-50 tracking-tight leading-[0.95]">
+        {/* At 200% text (or a larger default size) a size smaller, so its
+            words fit a line ("Parkin / g made", review R3-02). */}
+        <h1 className="font-display text-5xl sm:text-6xl max-[18.75em]:text-4xl font-extrabold text-paper-50 tracking-tight leading-[0.95]">
           <Trans
             i18nKey="landing.heroTitle"
             components={{ accent: <span className="block text-[#7BE3A4]" /> }}
@@ -188,7 +190,10 @@ export default function LandingFeatures({ onScanCta, onSignInCta }: Props) {
       <h2 className="font-display text-2xl font-extrabold text-paper-50 text-center mb-5">
         {t('landing.howItWorks.heading')}
       </h2>
-      <div className="grid grid-cols-3 gap-2 mb-10">
+      {/* One tile to a row on a narrow screen (200% text), where three
+          side by side were 30 px wide and cut their words off (audit
+          RESP-08). 18.75em is 300 px at the usual text size, as in index.css. */}
+      <div className="grid grid-cols-1 min-[18.75em]:grid-cols-3 gap-2 mb-10">
         {steps.map(({ num, tone, key, icon }, idx) => (
           <div key={num} className="relative">
             <div
@@ -228,7 +233,7 @@ export default function LandingFeatures({ onScanCta, onSignInCta }: Props) {
 
       {/* ── Tamper-proof evidence callout ────────────────────────────── */}
       <div
-        className="gf-card-lg p-4 flex items-start gap-3 mb-10"
+        className="gf-card-lg p-4 flex flex-wrap items-start gap-3 mb-10"
         style={{
           background: 'rgba(255,255,255,0.055)',
           backgroundImage:
@@ -238,7 +243,9 @@ export default function LandingFeatures({ onScanCta, onSignInCta }: Props) {
         <div className="shrink-0">
           <VerifiedSeal size={40} glow />
         </div>
-        <div className="flex-1 min-w-0">
+        {/* Under the seal when it would get less than 144 px beside it
+            (200% text, audit RESP-08). */}
+        <div className="flex-[1_1_9rem] min-w-0">
           <h3 className="font-display text-base font-extrabold text-paper-50 leading-tight">
             {t('landing.evidenceCallout.title')}
           </h3>
@@ -246,7 +253,7 @@ export default function LandingFeatures({ onScanCta, onSignInCta }: Props) {
             {t('landing.evidenceCallout.body')}
           </p>
         </div>
-        <span aria-hidden className="text-xl shrink-0 leading-none mt-3 mr-1" style={{ color: 'rgba(123,227,164,0.5)' }}>›</span>
+        <span aria-hidden className="text-xl shrink-0 leading-none mt-3 mr-1 ml-auto" style={{ color: 'rgba(123,227,164,0.5)' }}>›</span>
       </div>
     </div>
   )

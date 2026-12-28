@@ -110,9 +110,12 @@ export async function takeCameraPhoto(button: Locator, file: string): Promise<vo
 /** The parts of a sign answer (ParkingRules in src/types.ts) these tests read. */
 export interface SignAnswer {
   sign_status?: string
+  rules?: string
   sign_issues?: string[]
   can_park_now: boolean
   until: string | null
+  confidence?: string
+  requires_ticket?: boolean
   requires_disabled_permit?: boolean
   is_permit_zone?: boolean
   permit_area?: string | null

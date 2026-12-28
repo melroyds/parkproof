@@ -1,13 +1,13 @@
 // ParkProof — cloud sync handlers.
 //
 // Seven routes, all JWT-protected by API Gateway's Cognito authorizer:
-//   POST   /sessions/upload    — merge one record into the signed-in user's row
-//   GET    /sessions/list      — list all records for the signed-in user
-//   POST   /sessions/delete    — delete one (incl. its S3 photos)
-//   POST   /photos/presign     — issue a presigned S3 URL for a direct photo upload
-//   POST   /photos/materialize — return one stored photo as a data URL
-//   GET    /me/export          — return the user's full data as JSON
-//   POST   /me/delete          — nuke everything (DDB rows + S3 objects + Cognito user)
+//   POST   /sessions/upload     merge one record into the signed-in user's row
+//   GET    /sessions/list       list all records for the signed-in user, and the deleted ones' ids
+//   POST   /sessions/delete     delete one: a tombstone in place of its row, and its S3 photos go
+//   POST   /photos/presign      issue a presigned S3 URL for a direct photo upload
+//   POST   /photos/materialize  return one stored photo as a data URL
+//   GET    /me/export           return the user's full data as JSON
+//   POST   /me/delete           nuke everything (DDB rows + S3 objects + Cognito user)
 //
 // Anonymous-by-default is preserved by keeping the original /sign-translate,
 // /sign-session, /draft-appeal and /feedback routes unauthenticated. Only the
@@ -28,6 +28,9 @@
 // each other's evidence: it reads the stored row and writes with a condition
 // on its `rev` attribute, retrying when another write got in first. See
 // `mergeSessionRows` for the rules.
+//
+// A deleted record leaves a tombstone, so another device can't put it back
+// (see "Deleted records").
 
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import {
@@ -83,7 +86,17 @@ export const ALLOWED_SESSION_FIELDS = Object.freeze([
   'recurring_restrictions', 'place', 'departure', 'driver_name',
   'permit_context', 'permit_salt', 'jurisdiction', 'workday_id', 'leg_index',
   'boundary', 'stretch_deadline', 'shared_from',
+  // The answer the result screen gave when the record was saved (unsigned,
+  // set once). See SAVED_ANSWERS.
+  'saved_answer',
 ])
+
+/**
+ * The values a record's `saved_answer` takes (src/lib/saved-answer.ts keeps
+ * the same list): what the result screen's card told the driver when they
+ * saved it. An upload with any other value is stored without the field.
+ */
+export const SAVED_ANSWERS = Object.freeze(['can_park', 'dont_park'])
 
 /**
  * Fields that describe one device's copy only, never the record: listed
@@ -306,8 +319,12 @@ export function mergePhotoRefs(stored, incoming) {
   return out.slice(0, MAX_PHOTO_REFS)
 }
 
-/** Fields written once per record: a stored value is never replaced. */
-const WRITE_ONCE_FIELDS = Object.freeze(['signature', 'chain_key', 'v1_hashes'])
+/**
+ * Fields written once per record: a stored value is never replaced, and an
+ * upload that lacks one (an older app's) never clears it. `saved_answer` is
+ * set once at save and never changes.
+ */
+const WRITE_ONCE_FIELDS = Object.freeze(['signature', 'chain_key', 'v1_hashes', 'saved_answer'])
 /** Fields an upload can set or change, but never clear. */
 const KEEP_WHEN_INCOMING_EMPTY = Object.freeze(['ended_at', 'departure'])
 
@@ -317,10 +334,11 @@ const KEEP_WHEN_INCOMING_EMPTY = Object.freeze(['ended_at', 'departure'])
  *
  *   - addenda: `mergeAddendaRows` (union by id, never drop a stored signed one).
  *   - photos: union by role and sha256.
- *   - signature, chain_key, v1_hashes: the stored value when there is one.
- *     The upload's is used only when nothing is stored (link 0 and the chain
- *     key are first-write-wins on the device too, and a second link 0 would
- *     orphan every addendum signed on the first).
+ *   - signature, chain_key, v1_hashes, saved_answer: the stored value when
+ *     there is one. The upload's is used only when nothing is stored (link 0
+ *     and the chain key are first-write-wins on the device too, and a second
+ *     link 0 would orphan every addendum signed on the first; the saved
+ *     answer is set once at save, so an upload without it never drops it).
  *   - ended_at, departure: the stored value when the upload has none.
  *   - the legacy photo fields: always null (their bytes live in S3).
  *   - everything else: last write wins, so an upload that leaves a field
@@ -406,6 +424,9 @@ export function readIncomingSession(session) {
   for (const f of ALLOWED_SESSION_FIELDS) {
     if (session[f] !== undefined && !DEVICE_LOCAL_FIELDS.includes(f)) incoming[f] = session[f]
   }
+  // Only a value the app writes. Anything else is left out, so it is never
+  // stored, and a stored answer stays (WRITE_ONCE_FIELDS).
+  if (incoming.saved_answer !== undefined && !SAVED_ANSWERS.includes(incoming.saved_answer)) delete incoming.saved_answer
   const addenda = readAddenda(session.addenda)
   if (addenda !== undefined) incoming.addenda = addenda
   const photos = readPhotoRefs(session.photos)
@@ -413,6 +434,14 @@ export function readIncomingSession(session) {
   return incoming
 }
 
+/**
+ * The condition an upload's write carries: the row is still the one the
+ * merge read. Never a tombstone: a delete can land between the read and the
+ * write, with any rev (it may even equal the one read), so every write to a
+ * row that exists also needs `deleted_at` absent (see "Deleted records"). A
+ * new row is written only where there is no row at all, so a tombstone
+ * stops that write too.
+ */
 function revCondition(stored) {
   if (!stored) {
     return {
@@ -422,15 +451,15 @@ function revCondition(stored) {
   }
   if (typeof stored.rev === 'number') {
     return {
-      ConditionExpression: '#rev = :rev',
-      ExpressionAttributeNames: { '#rev': 'rev' },
+      ConditionExpression: '#rev = :rev AND attribute_not_exists(#deleted_at)',
+      ExpressionAttributeNames: { '#rev': 'rev', '#deleted_at': 'deleted_at' },
       ExpressionAttributeValues: { ':rev': stored.rev },
     }
   }
   // A row written before `rev` existed.
   return {
-    ConditionExpression: 'attribute_exists(#pk) AND attribute_not_exists(#rev)',
-    ExpressionAttributeNames: { '#pk': 'pk', '#rev': 'rev' },
+    ConditionExpression: 'attribute_exists(#pk) AND attribute_not_exists(#rev) AND attribute_not_exists(#deleted_at)',
+    ExpressionAttributeNames: { '#pk': 'pk', '#rev': 'rev', '#deleted_at': 'deleted_at' },
   }
 }
 
@@ -450,8 +479,10 @@ function revCondition(stored) {
 // the account isn't deleted, so it works from every device, and the retry
 // starts clean. /sessions/upload checks again after its write: the marker
 // goes in before the sweep and both reads are strongly consistent, so either
-// the upload sees the marker, or the sweep sees the row. /me/delete is never
-// refused (a retry must always run), and /sessions/delete is left alone.
+// the upload sees the marker, or the sweep sees the row. /sessions/delete
+// writes a tombstone (see "Deleted records"), so it is refused and checks
+// again after its write the same way. /me/delete is never refused (a retry
+// must always run).
 //
 // A refused upload or presign sweeps the account's photos again, for a photo
 // presigned before the marker that lands after the photo sweep. That waits
@@ -640,6 +671,89 @@ async function refuseIfDeleted(route, userId, { resweep = false } = {}) {
   if (marker) await refuseDeletedAccount(route, userId, { resweep: resweep && rowsGone(marker) })
 }
 
+// ─── Deleted records ──────────────────────────────────────────────────────
+// /sessions/delete used to delete the record's row. Another device still
+// holding the record then found no row in its next listing and uploaded the
+// record again, though the delete's confirm says it can't be undone.
+//
+// So /sessions/delete puts a tombstone in place of the row: the same key,
+// with only the record's id, when it was deleted (deleted_at) and a rev, and
+// none of the record's data. /sessions/list returns live rows in `sessions`
+// as before and the tombstones in `deleted` ([{ id, deleted_at }]), so a
+// device removes a record only when the server says the driver deleted it
+// (src/lib/sync.ts). An upload or a photo presign for a tombstoned record is
+// refused with 409 {"error":"ERR_RECORD_DELETED"}, and the upload's write
+// is conditional (revCondition), so one that races the delete can't
+// overwrite the tombstone. /photos/materialize serves no photo of one, and
+// /me/export leaves tombstones out. A refusal sweeps the record's photos
+// again, for a photo presigned before the delete that lands after its sweep
+// (the app uploads a record's photos before its row, so the row's refusal
+// comes after them).
+//
+// A tombstone has no TTL (the table has none): it stays until Delete
+// forever, which deletes every row of the account. `deleted_at` is never a
+// record field (it isn't in ALLOWED_SESSION_FIELDS), so an upload can't make
+// a tombstone, and a row that has it is never a record.
+
+export const ERR_RECORD_DELETED = 'ERR_RECORD_DELETED'
+
+/** True for a deleted record's tombstone row (see "Deleted records"), never for a record. */
+export function isRecordTombstone(row) {
+  return !!row && typeof row === 'object' && typeof row.deleted_at === 'string'
+}
+
+/** A tombstone as /sessions/list gives it: the record's id (its own, else the sort key's) and when it was deleted. */
+function listedTombstone(row) {
+  const id = typeof row.id === 'string' && row.id ? row.id : String(row.sk ?? '').replace(/^SESSION#/, '')
+  return { id, deleted_at: row.deleted_at }
+}
+
+/** The error a deleted record gets. index.js answers it as 409 {"error":"ERR_RECORD_DELETED"}. */
+function recordDeletedError() {
+  const err = new Error(ERR_RECORD_DELETED)
+  err.statusCode = 409
+  return err
+}
+
+/**
+ * Refuse an upload or a presign for a deleted record (throws the 409),
+ * after sweeping the record's photos again, best effort. The log line names
+ * neither the account nor the record: the refusal is expected (an app
+ * version from before tombstones uploads its copy at every start).
+ * `sessionId` has passed isValidSessionId, so its prefix is the record's
+ * own.
+ */
+async function refuseDeletedRecord(route, userId, sessionId) {
+  let swept = 0
+  if (EVIDENCE_BUCKET) {
+    try {
+      swept = await deleteObjectsUnder(`${userId}/${sessionId}/`)
+    } catch (err) {
+      swept = 'failed'
+      console.error(`[parkproof.record] resweep failed route=${route}: ${err?.name || 'error'}`)
+    }
+  }
+  console.log(`[parkproof.record] refused route=${route} resweep_objects=${swept}`)
+  throw recordDeletedError()
+}
+
+/**
+ * The record's row says it was deleted: a strongly consistent read of the
+ * row, of its `deleted_at` only.
+ */
+async function recordDeleted(userId, sessionId) {
+  const got = await ddb().send(
+    new GetCommand({
+      TableName: TABLE_NAME,
+      Key: { pk: pk(userId), sk: sessionSk(sessionId) },
+      ConsistentRead: true,
+      ProjectionExpression: '#deleted_at',
+      ExpressionAttributeNames: { '#deleted_at': 'deleted_at' },
+    }),
+  )
+  return isRecordTombstone(got?.Item)
+}
+
 // ─── /sessions/upload ─────────────────────────────────────────────────────
 /**
  * Merge one record into the signed-in user's row. Reads the stored row,
@@ -648,6 +762,10 @@ async function refuseIfDeleted(route, userId, { resweep = false } = {}) {
  * is never overwritten: the merge is redone from the new row, up to
  * MAX_UPLOAD_ATTEMPTS times, then 409 ERR_CONFLICT (the client retries
  * later; its local copy is untouched).
+ *
+ * A deleted record is refused with 409 ERR_RECORD_DELETED, whenever the
+ * row read is its tombstone (see "Deleted records"): the conflict is
+ * answered only once a read after the last failed write finds none.
  *
  * A deleted account is refused before the write and checked again after
  * it (see "Deleted accounts"): a row written after the marker is deleted
@@ -673,6 +791,13 @@ export async function handleSessionsUpload(event) {
   for (let attempt = 1; ; attempt++) {
     const got = await ddb().send(new GetCommand({ TableName: TABLE_NAME, Key: key, ConsistentRead: true }))
     const stored = got?.Item ?? null
+    // Deleted (on another device, as a rule): it stays deleted.
+    if (isRecordTombstone(stored)) await refuseDeletedRecord('sessions/upload', userId, incoming.id)
+    if (attempt > MAX_UPLOAD_ATTEMPTS) {
+      const conflict = new Error(`${ERR_CONFLICT}: the record changed while it was being saved; try again`)
+      conflict.statusCode = 409
+      throw conflict
+    }
     const rev = typeof stored?.rev === 'number' ? stored.rev : 0
     const item = {
       ...mergeSessionRows(stored, incoming),
@@ -687,11 +812,8 @@ export async function handleSessionsUpload(event) {
       await ddb().send(new PutCommand({ TableName: TABLE_NAME, Item: item, ...revCondition(stored) }))
     } catch (err) {
       if (err?.name !== 'ConditionalCheckFailedException') throw err
-      if (attempt >= MAX_UPLOAD_ATTEMPTS) {
-        const conflict = new Error(`${ERR_CONFLICT}: the record changed while it was being saved; try again`)
-        conflict.statusCode = 409
-        throw conflict
-      }
+      // Another write got in first, or the record was deleted meanwhile:
+      // the next read tells which.
       continue
     }
     // Checked again now the row is written. /me/delete writes its marker
@@ -833,15 +955,26 @@ async function hydrateBestEffort(rows, userId) {
 }
 
 // ─── /sessions/list ───────────────────────────────────────────────────────
+/**
+ * The caller's records in `sessions`, newest first, and the records the
+ * caller deleted in `deleted`, as `{ id, deleted_at }` (their tombstones:
+ * see "Deleted records"). A tombstone is never in `sessions`, so an app
+ * version from before tombstones sees no change but the extra key.
+ */
 export async function handleSessionsList(event) {
   const userId = requireUserId(event)
   // A deleted account's list would be empty, and a device that reads it so
   // would upload all its records again.
   await refuseIfDeleted('sessions/list', userId)
+  const sessions = []
+  const deleted = []
   // Newest first by descending SK.
-  const sessions = (await queryAllRows(userId, false)).map(stripInternalKeys)
+  for (const row of await queryAllRows(userId, false)) {
+    if (isRecordTombstone(row)) deleted.push(listedTombstone(row))
+    else sessions.push(stripInternalKeys(row))
+  }
   await hydrateBestEffort(sessions, userId)
-  return { sessions }
+  return { sessions, deleted }
 }
 
 async function objectExists(key) {
@@ -860,20 +993,47 @@ async function objectExists(key) {
 }
 
 // ─── /sessions/delete ─────────────────────────────────────────────────────
+/**
+ * Delete one record: a tombstone takes the place of its row (see "Deleted
+ * records"), written whether or not a row was there (an upload still on its
+ * way must find it), then every photo under the record goes. A record
+ * deleted before keeps its tombstone, with the first deletion time. The
+ * tombstone is written unconditionally: the delete always wins, and an
+ * upload's write is the conditional one.
+ *
+ * It writes now, so a deleted account is refused here as on the other
+ * routes that add data (see "Deleted accounts"), before the write and again
+ * after it: a tombstone written after /me/delete swept the rows would
+ * outlive the account.
+ */
 export async function handleSessionsDelete(event) {
   const userId = requireUserId(event)
+  await refuseIfDeleted('sessions/delete', userId)
   const body = parseBody(event)
   const sessionId = body?.session_id
   if (typeof sessionId !== 'string' || !sessionId) {
     throw badRequest('session_id is required')
   }
 
-  await ddb().send(
-    new DeleteCommand({
-      TableName: TABLE_NAME,
-      Key: { pk: pk(userId), sk: sessionSk(sessionId) },
-    }),
-  )
+  const key = { pk: pk(userId), sk: sessionSk(sessionId) }
+  const got = await ddb().send(new GetCommand({ TableName: TABLE_NAME, Key: key, ConsistentRead: true }))
+  const stored = got?.Item ?? null
+  if (!isRecordTombstone(stored)) {
+    const tombstone = {
+      ...key,
+      id: sessionId,
+      deleted_at: new Date().toISOString(),
+      rev: (typeof stored?.rev === 'number' ? stored.rev : 0) + 1,
+    }
+    await ddb().send(new PutCommand({ TableName: TABLE_NAME, Item: tombstone }))
+    // As for an upload: a marker written after this write means the account
+    // sweep finds the tombstone, and one written before it is found here.
+    const marker = await deletionMarker(userId)
+    if (marker) {
+      await deleteRowBestEffort(key, userId, sessionId)
+      await refuseDeletedAccount('sessions/delete', userId)
+    }
+  }
 
   // Best-effort sweep of every photo under that record's S3 prefix (legacy
   // per-role objects and content-addressed refs alike).
@@ -921,6 +1081,11 @@ function readContentType(value) {
  * A photo ref's key is content-addressed and written once: when the object
  * already exists the response is `{ exists: true, key }` and no URL, so the
  * client marks it uploaded without sending the bytes again.
+ *
+ * A deleted record gets no URL: 409 ERR_RECORD_DELETED (see "Deleted
+ * records"), so an app version that still holds it can't put its photos
+ * back. A record with no row yet is fine: the app uploads a new record's
+ * photos before its row.
  */
 export async function handlePhotosPresign(event) {
   const userId = requireUserId(event)
@@ -931,6 +1096,9 @@ export async function handlePhotosPresign(event) {
   const body = parseBody(event)
   const target = readPhotoTarget(body, userId)
   const contentType = readContentType(body?.content_type)
+  if (await recordDeleted(userId, target.sessionId)) {
+    await refuseDeletedRecord('photos/presign', userId, target.sessionId)
+  }
 
   const exists = await objectExists(target.key)
   if (target.sha256 && exists) {
@@ -979,6 +1147,10 @@ export async function handlePhotosPresign(event) {
  * Best-effort: returns `data_url: null` when the S3 object doesn't exist.
  * The client checks a photo ref's bytes against its sha256 before using or
  * caching them.
+ *
+ * Nothing for a deleted record either (see "Deleted records"): its photos
+ * were swept, and one that landed after the sweep is never served. Null,
+ * not a refusal, as for any photo that isn't there.
  */
 export async function handlePhotosMaterialize(event) {
   const userId = requireUserId(event)
@@ -987,7 +1159,8 @@ export async function handlePhotosMaterialize(event) {
     throw new Error('S3_BUCKET_EVIDENCE not configured')
   }
   const body = parseBody(event)
-  const { key } = readPhotoTarget(body, userId)
+  const { key, sessionId } = readPhotoTarget(body, userId)
+  if (await recordDeleted(userId, sessionId)) return { data_url: null }
   try {
     const res = await s3().send(
       new GetObjectCommand({ Bucket: EVIDENCE_BUCKET, Key: key }),
@@ -1020,17 +1193,21 @@ export async function handlePhotosMaterialize(event) {
  * /sessions/list); photo refs are listed in each record's `photos`. Each
  * record's `chain_key` is left out: it is a credential for extending the
  * record's signed chain, not information about the user, and an export
- * file can travel further than the user's own devices.
+ * file can travel further than the user's own devices. So are the
+ * tombstones of deleted records (see "Deleted records"): they aren't
+ * records, and `notes` says what they keep.
  */
 export async function handleMeExport(event) {
   const userId = requireUserId(event)
   await refuseIfDeleted('me/export', userId)
   const claims = event.requestContext.authorizer.jwt.claims
-  const sessions = (await queryAllRows(userId)).map((row) => {
-    const out = stripInternalKeys(row)
-    delete out.chain_key
-    return out
-  })
+  const sessions = (await queryAllRows(userId))
+    .filter((row) => !isRecordTombstone(row))
+    .map((row) => {
+      const out = stripInternalKeys(row)
+      delete out.chain_key
+      return out
+    })
   await hydrateBestEffort(sessions, userId)
 
   return {
@@ -1046,16 +1223,19 @@ export async function handleMeExport(event) {
       'This export contains everything ParkProof stores about your account: '
       + 'account metadata + every parking record. Photos saved before the photo store '
       + 'carry a link that works for one hour; newer photos are listed by SHA-256 '
-      + 'fingerprint and stay in your account. ',
+      + 'fingerprint and stay in your account. '
+      + 'It leaves out the records you deleted: for each one, ParkProof keeps only its random ID '
+      + 'and when you deleted it, so your other devices remove it too, until you delete your account.',
   }
 }
 
 // ─── /me/delete ───────────────────────────────────────────────────────────
 /**
- * Nukes the account end-to-end: every record row, every S3 object (old
- * versions included, see deleteObjectsUnder), and the Cognito user record
- * itself. Irreversible: the app confirms before calling. What stays after a
- * delete that worked is the deletion marker, for two days (see "Deleted
+ * Nukes the account end-to-end: every record row (the tombstones of deleted
+ * records too, see "Deleted records"), every S3 object (old versions
+ * included, see deleteObjectsUnder), and the Cognito user record itself.
+ * Irreversible: the app confirms before calling. What stays after a delete
+ * that worked is the deletion marker, for two days (see "Deleted
  * accounts").
  *
  * Safe to call again. A call can delete everything and still lose its answer
@@ -1103,7 +1283,8 @@ export async function handleMeDelete(event) {
  * went, and throws at the first step that fails, with the later ones not run.
  */
 async function deleteAccountData(userId, username, marker) {
-  // 2. Sweep DynamoDB rows in batches of 25 (BatchWriteItem max).
+  // 2. Sweep DynamoDB rows in batches of 25 (BatchWriteItem max): every row
+  // of the partition, the records and the tombstones of deleted ones.
   let deletedRows = 0
   let lastKey
   do {

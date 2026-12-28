@@ -29,6 +29,7 @@ import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
+import Textarea from './ui/Textarea'
 import { HIT_AREA_44 } from './ui/hit-area'
 import { useNow } from '../lib/use-now'
 import { formatCountdownLocalized } from '../lib/countdown'
@@ -38,11 +39,14 @@ import { useAuth } from '../lib/use-auth'
 import { mirrorSessionToCloud, mirrorSessionUpdateToCloud } from '../lib/sync'
 import { verifyUrlForLocale } from '../lib/verify-url'
 import { signedTimeOf } from '../lib/chain-view'
-import { formatInZone } from '../lib/time-format'
+import { dateLocaleFor, formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { RECORD_STATUS_ID, firstFocusTarget } from '../lib/focus-targets'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { canHandOver, handoverParts, type HandoverPart } from '../lib/handover'
 import { recordDriver, type RecordDriver } from '../lib/notice-compare'
+import ScreenTitle from './ui/ScreenTitle'
 
 /** The "Hand the car over" button's id: focus goes back to it when the share sheet it led to closes. */
 const HANDOVER_BUTTON_ID = 'record-handover'
@@ -112,8 +116,16 @@ interface Props {
   onSheetOpenChange?: (open: boolean) => void
 }
 
-function fmtLocal(iso: string, timeZone: string): string {
-  return new Date(iso).toLocaleString('en-AU', {
+/** The AI's confidence as the result screen names it, in the app's language (design audit F25). */
+const CONFIDENCE_KEYS: Record<string, string> = {
+  low: 'common.lowConfidence',
+  medium: 'common.mediumConfidence',
+  high: 'common.highConfidence',
+}
+
+/** "18 May, 3:15 pm" in the record's zone, in the app's language (design audit F25). */
+function fmtLocal(iso: string, timeZone: string, language: string): string {
+  return new Date(iso).toLocaleString(dateLocaleFor(language), {
     timeZone,
     day: 'numeric',
     month: 'short',
@@ -132,6 +144,8 @@ export default function SessionDetail({
   onSheetOpenChange,
 }: Props) {
   const { t, i18n } = useTranslation()
+  // Dates and times in the app's language (design audit F25).
+  const language = useAppLanguage()
   const { user } = useAuth()
   const now = useNow()
   // Live copy: background signing, a cloud pull or the end-session path
@@ -181,7 +195,7 @@ export default function SessionDetail({
   useEffect(() => () => sheetOpenChange.current?.(false), [])
   const timeZone = useMemo(() => sessionTimezone(session.location), [session.location])
   // "Ended 5:23 pm AEDT" on the status line (the I've left tap time).
-  const endedTime = isEnded ? endedStatusTime(session, timeZone) : null
+  const endedTime = isEnded ? endedStatusTime(session, timeZone, language) : null
   // Locale-aware link to the plain-English /verify walkthrough — surfaced at
   // the point the user exports evidence, the moment they most want to know how
   // a council actually verifies the tamper-proof claim.
@@ -191,6 +205,11 @@ export default function SessionDetail({
   // the PDF. Offer a retry (signed-in only — the only state a mirror runs in).
   // Read from the live record, so a flag set after save shows up here too.
   const photoSyncFailed = !!session.photo_sync_failed
+  // A Retry that worked takes its line away, Retry with it: focus goes to the
+  // record's status, the first line of the card that moves up into its
+  // place (audit A11Y-05). A line that goes for any other reason (another
+  // device's upload, say) moves nothing: focus wasn't on its Retry.
+  useFocusAfterChange(photoSyncFailed, (wasFailed) => (wasFailed ? firstFocusTarget(RECORD_STATUS_ID) : null))
   const [retryingPhoto, setRetryingPhoto] = useState(false)
   // #9 — an older record pulled from the cloud shows its legacy photos from
   // HTTPS URLs. Since T0b4 the list mints a fresh URL only for a photo that
@@ -348,6 +367,11 @@ export default function SessionDetail({
   const [noteEditing, setNoteEditing] = useState(false)
   const [noteDraft, setNoteDraft] = useState(currentNote)
   const [noteError, setNoteError] = useState<string | null>(null)
+  // The field takes focus itself as it opens. Save and Cancel go with it,
+  // so focus goes back to the heading's Edit or Add note, which opened it
+  // and takes their place (audit A11Y-05).
+  const noteEditRef = useRef<HTMLButtonElement>(null)
+  useFocusAfterChange(noteEditing, (wasEditing) => (wasEditing ? noteEditRef.current : null))
 
   const startNoteEdit = () => {
     setNoteDraft(currentNote)
@@ -388,14 +412,14 @@ export default function SessionDetail({
         {t(backLabelKey)}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold tracking-tight text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold tracking-tight text-paper-50 mb-1">
         {t('session.header')}
-      </h2>
+      </ScreenTitle>
       {/* Which record this is: the arrival day and time, in the record's own
           zone with its name (field-test fix list, item 6). Prominent, so two
           records from the same afternoon can't be mixed up. */}
       <p className="text-base font-semibold text-paper-50 mb-3 leading-snug tnum">
-        {t('session.arrived', { when: formatInZone(session.arrived_at, timeZone, { withYear: true }) })}
+        {t('session.arrived', { when: formatInZone(session.arrived_at, timeZone, { withYear: true, language }) })}
       </p>
 
       {/* Register A — the signed-record vault panel. The cryptographic proof
@@ -430,7 +454,7 @@ export default function SessionDetail({
                   {/* ParkProof's signing time from the signed payload, in the
                       record's zone with its name: the same as the chain
                       panel's arrival part below. */}
-                  {formatInZone(signedTimeOf(session.signature) ?? session.signature.signed_at, timeZone)}
+                  {formatInZone(signedTimeOf(session.signature) ?? session.signature.signed_at, timeZone, { language })}
                 </span>
               </p>
             </div>
@@ -452,20 +476,29 @@ export default function SessionDetail({
           verifier). A read-only shared copy gets its own check (T7). */}
       {!session.shared_from && <ChainPanel session={session} timeZone={timeZone} />}
 
-      {/* #3 — silent photo-sync failure made visible, with a retry. */}
-      {photoSyncFailed && user && (
-        <div className="mb-4 flex items-center justify-between gap-3 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">
-          <span className="text-xs text-amber-800 font-medium inline-flex items-center gap-1.5 min-w-0">
-            <Icon name="warning" className="w-4 h-4 shrink-0" />
-            <span>{t('session.photoSyncFailed')}</span>
-          </span>
-          <button
-            onClick={retryPhotoSync}
-            disabled={retryingPhoto}
-            className="text-xs font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 disabled:opacity-60 min-h-[44px] inline-flex items-center -my-1.5"
-          >
-            {t('session.photoSyncRetry')}
-          </button>
+      {/* #3: silent photo-sync failure made visible, with a retry. The
+          upload runs in the background, so the line can come while this
+          screen is open: its status region is here whenever the driver is
+          signed in, ready before the line, and a screen reader says it
+          (audit A11Y-04). Empty, it takes no room. */}
+      {user && (
+        <div role="status">
+          {photoSyncFailed && (
+            <div className="mb-4 flex items-center justify-between gap-3 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">
+              <span className="text-xs text-amber-800 font-medium inline-flex items-center gap-1.5 min-w-0">
+                <Icon name="warning" className="w-4 h-4 shrink-0" />
+                <span>{t('session.photoSyncFailed')}</span>
+              </span>
+              {/* aria-disabled, not disabled, while it uploads: it keeps focus. */}
+              <button
+                onClick={retryingPhoto ? undefined : retryPhotoSync}
+                aria-disabled={retryingPhoto}
+                className="text-xs font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 aria-disabled:opacity-60 min-h-[44px] inline-flex items-center -my-1.5"
+              >
+                {t('session.photoSyncRetry')}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -495,7 +528,7 @@ export default function SessionDetail({
                   ? isExpired
                     ? t('history.expired')
                     : t('session.active', {
-                        when: fmtLocal(session.expires_at, timeZone),
+                        when: fmtLocal(session.expires_at, timeZone, language),
                       })
                   : t('session.noExpiryRecorded')}
             </dd>
@@ -537,7 +570,7 @@ export default function SessionDetail({
               </dt>
               {handovers.map((h) => {
                 const unsigned = HANDOVER_SIGNING_KEYS[h.state]
-                const time = formatInZone(h.handed_over_at, timeZone)
+                const time = formatInZone(h.handed_over_at, timeZone, { language })
                 return (
                   <dd key={h.addendum_id} className="mt-1 text-ink-900 break-words">
                     {/* What the record says, worded as the driver's own statement. */}
@@ -562,7 +595,10 @@ export default function SessionDetail({
                   {noSignRead ? t('unclearSign.recordNoSignRead') : t('session.noSignBadgeLong')}
                 </span>
               ) : (
-                session.rules
+                // The sign reader's description of the sign, in English in
+                // every language and signed as written: marked as English, so
+                // a screen reader reads it with an English voice (audit A11Y-06).
+                <span lang="en">{session.rules}</span>
               )}
             </dd>
           </div>
@@ -632,7 +668,11 @@ export default function SessionDetail({
               <dt className="text-xs uppercase tracking-widest font-semibold text-ink-600">
                 {t('session.aiConfidence')}
               </dt>
-              <dd className="mt-1 text-ink-900 capitalize">{session.confidence}</dd>
+              {/* The translated label, as on the result screen: the stored
+                  value ("high") printed as "High" in every language. */}
+              <dd className="mt-1 text-ink-900">
+                {Object.hasOwn(CONFIDENCE_KEYS, session.confidence) ? t(CONFIDENCE_KEYS[session.confidence]) : session.confidence}
+              </dd>
             </div>
           )}
         </dl>
@@ -707,6 +747,7 @@ export default function SessionDetail({
               the focus ring's corner. The text stays where it was. */}
           {!noteEditing && (
             <button
+              ref={noteEditRef}
               onClick={startNoteEdit}
               className="text-xs font-medium text-brand-700 hover:text-brand-800 underline min-h-[44px] inline-flex items-center -my-1.5 pl-5 -ml-5 pr-1 -mr-1"
             >
@@ -716,7 +757,7 @@ export default function SessionDetail({
         </div>
         {noteEditing ? (
           <div className="space-y-2">
-            <textarea
+            <Textarea
               value={noteDraft}
               onChange={(e) =>
                 setNoteDraft(e.target.value.slice(0, NOTE_MAX_LENGTH))
@@ -727,7 +768,7 @@ export default function SessionDetail({
               aria-labelledby="session-note-label"
               aria-invalid={noteError ? true : undefined}
               aria-describedby={noteError ? 'session-note-error' : undefined}
-              className="w-full text-sm text-ink-900 bg-paper-50 border border-paper-300 rounded-xl p-3 leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-y"
+              className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-y"
             />
             <div className="flex items-center justify-between gap-2">
               <span className="text-2xs text-ink-600 font-mono">
@@ -909,19 +950,28 @@ export default function SessionDetail({
       )}
 
       <div className="mt-6 flex flex-col gap-2">
-        <Button onClick={handleExportPdf} disabled={pdfBusy}>
+        {/* aria-disabled, not disabled, while it builds the PDF: it keeps
+            focus, so a failure below is read out from where the driver is
+            (audit A11Y-05). The same for the evidence file. */}
+        <Button onClick={pdfBusy ? undefined : handleExportPdf} aria-disabled={pdfBusy}>
           {pdfBusy ? t('session.buildingPdf') : t('session.exportAsPdf')}
         </Button>
-        {pdfError && (
-          <div className="bg-accent-50 border-2 border-accent-400 rounded-xl p-3 text-sm">
-            <p className="font-display font-bold text-ink-900 mb-1">
-              {t('session.pdfErrorHeader')}
-            </p>
-            <p className="text-xs text-ink-700 leading-relaxed mt-1">
-              {t('session.pdfErrorHelp')}
-            </p>
-          </div>
-        )}
+        {/* The export's failure, in an alert region that is here before it
+            (audit A11Y-04): a region that comes with its text isn't read
+            out. Empty, it would still take a gap in this column, so
+            empty:-mt-2 gives the gap back. */}
+        <div role="alert" className="empty:-mt-2">
+          {pdfError && (
+            <div className="bg-accent-50 border-2 border-accent-400 rounded-xl p-3 text-sm">
+              <p className="font-display font-bold text-ink-900 mb-1">
+                {t('session.pdfErrorHeader')}
+              </p>
+              <p className="text-xs text-ink-700 leading-relaxed mt-1">
+                {t('session.pdfErrorHelp')}
+              </p>
+            </div>
+          )}
+        </div>
         {/* #9 — say so when a cloud-pulled record's photo couldn't be
             loaded, so a blank-evidence PDF doesn't leave silently. */}
         {hasRemotePhoto && (
@@ -948,7 +998,12 @@ export default function SessionDetail({
                 </span>
               </label>
             )}
-            <Button variant="outline" onClick={handleEvidenceFile} disabled={fileBusy} aria-describedby="evidence-file-help">
+            <Button
+              variant="outline"
+              onClick={fileBusy ? undefined : handleEvidenceFile}
+              aria-disabled={fileBusy}
+              aria-describedby="evidence-file-help"
+            >
               {fileBusy ? t('evidenceFile.busy') : t('evidenceFile.download')}
             </Button>
             <p id="evidence-file-help" className="text-xs leading-relaxed px-1" style={{ color: '#A9CFBE' }}>

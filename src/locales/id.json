@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "Bahasa",
-    "tooltipPrefix": "Ubah bahasa aplikasi ke"
+    "tooltipPrefix": "Ubah bahasa aplikasi ke",
+    "loadFailed": "Tidak bisa memuat bahasa ini. Cek koneksimu lalu coba lagi."
   },
   "swUpdate": {
     "available": "Versi baru tersedia",
@@ -283,7 +284,8 @@
       "kicker": "IZIN PARKIR AKSESIBEL DIPERLUKAN",
       "header": "Tempat ini dikhususkan untuk pemegang izin",
       "copy": "Parkir di sini tanpa izin parkir aksesibel sah yang ditampilkan dengan jelas adalah pelanggaran. Di Victoria dendanya $400 atau lebih, dan tempat ini dikhususkan untuk orang yang membutuhkannya. Jika kamu tidak punya, pindai tempat lain.",
-      "ack": "Saya punya izin parkir aksesibel sah yang ditampilkan jelas di kendaraan saya"
+      "ack": "Saya punya izin parkir aksesibel sah yang ditampilkan jelas di kendaraan saya",
+      "copyNoAmount": "Parkir di sini tanpa izin parkir aksesibel sah yang ditampilkan dengan jelas adalah pelanggaran. Kamu bisa didenda, dan tempat ini dikhususkan untuk orang yang membutuhkannya. Jika kamu tidak punya, pindai tempat lain."
     },
     "permitZone": {
       "kicker": "ZONA IZIN",
@@ -312,12 +314,38 @@
       "accessibleNo": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Jangan parkir di tempat parkir aksesibel.",
       "forThisCarQuestion": "Apakah izin ini untuk mobil ini, dan dipajang di mobil atau terdaftar untuk mobil ini?",
       "forThisCarNo": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Jangan parkir di zona izin ini tanpa izin yang berlaku untuk zona ini.",
-      "noStandardApplies": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Hanya jawaban standar yang berlaku.",
+      "noStandardApplies": "Kalau begitu, izin ini tidak bisa dipakai untuk parkir kali ini. Hanya jawaban tanpa izin yang berlaku.",
       "timeToggle": "Apakah rambu ini memberi izinmu batas waktu yang lebih lama?",
       "timeLabel": "Waktu izinmu di rambu ini berakhir pukul",
       "timeHint": "Baca dari rambunya. ParkProof tidak menghitung waktu izin.",
       "timeSet": "Pengingatmu akan menghitung mundur ke {{time}}, waktu yang kamu isi, ditambah satu pengingat saat batas standar berakhir.",
-      "timeNotLater": "Waktu itu tidak melewati batas standar, jadi pengingatmu tetap mengikuti batas standar."
+      "timeNotLater": "Waktu itu tidak melewati batas standar, jadi pengingatmu tetap mengikuti batas standar.",
+      "accessibleHolderQuestion": "Pemegang izin (saya sendiri, atau orang yang semobil dengan saya) turun di sini, dan izinnya dipajang di mobil."
+    },
+    "answer": {
+      "accessibleOnly": "Hanya pemegang izin parkir aksesibel",
+      "permitHoldersOnly": "Hanya pemegang izin",
+      "permitAreaOnly": "Hanya pemegang izin untuk Area Izin {{area}}",
+      "noPermitDontPark": "Jangan parkir di sini tanpa izin.",
+      "withoutPermit": "Tanpa izin",
+      "payToPark": "Kamu bisa parkir di sini kalau membayar",
+      "probably": "Kemungkinan besar kamu bisa parkir di sini",
+      "probablyUntil": "Kemungkinan sampai {{when}}",
+      "checkEndTime": "Periksa jam berakhirnya di rambu sebelum kamu meninggalkan mobil.",
+      "checkSign": "Periksa rambunya sebelum kamu meninggalkan mobil.",
+      "reasonLowConfidence": "ParkProof tidak yakin sudah membaca rambu ini dengan benar."
+    },
+    "scope": {
+      "left": "Panah kiri",
+      "right": "Panah kanan",
+      "up": "Panah atas",
+      "down": "Panah bawah",
+      "both": "Kedua arah",
+      "wholeSign": "Seluruh rambu",
+      "bay": "Petak parkir {{number}}"
+    },
+    "symbol": {
+      "accessible": "Simbol parkir aksesibel"
     }
   },
   "logger": {
@@ -492,7 +520,11 @@
     "emptyHelp": "Pindai rambu dan catat parkirmu. Nanti muncul di sini.",
     "expired": "Waktu habis",
     "noExpiry": "Tanpa berakhir",
-    "noSignBadge": "Tidak ada larangan terpasang terekam"
+    "noSignBadge": "Tidak ada larangan terpasang terekam",
+    "storageEvicted_one": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi {{count}} catatan parkir lama dihapus untuk memberi ruang.",
+    "storageEvicted_other": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi {{count}} catatan parkir lama dihapus untuk memberi ruang.",
+    "storagePhotos_one": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi foto dari {{count}} catatan parkir lama dihapus untuk memberi ruang.",
+    "storagePhotos_other": "Pada {{when}}, penyimpanan perangkatmu penuh, jadi foto dari {{count}} catatan parkir lama dihapus untuk memberi ruang."
   },
   "session": {
     "header": "Catatan parkir",
@@ -630,12 +662,12 @@
     "signOutCopy": "Catatan lokalmu tetap di perangkat ini. Kamu bisa masuk kembali kapan saja.",
     "signOutCta": "Keluar",
     "deleteHeader": "Hapus akun",
-    "deleteCopy": "Menghapus akunmu, setiap catatan yang tersimpan di cloud, dan setiap foto di S3. Tidak bisa dibatalkan. Catatan lokal di perangkat ini ikut terhapus sebagai bagian dari proses keluar setelahnya.",
+    "deleteCopy": "Menghapus akunmu, serta setiap catatan dan foto yang tersimpan di cloud. Tidak bisa dibatalkan. Catatan lokal di perangkat ini ikut terhapus sebagai bagian dari proses keluar setelahnya.",
     "deleteStart": "Saya ingin menghapus akun saya",
-    "deleteConfirmLabel": "Ketik DELETE untuk konfirmasi",
+    "deleteConfirmLabel": "Ketik {{word}} untuk konfirmasi",
     "deleteForever": "Hapus selamanya",
     "deleting": "Menghapus…",
-    "deleteTypoError": "Ketik DELETE dengan huruf kapital untuk konfirmasi.",
+    "deleteTypoError": "Ketik {{word}} untuk konfirmasi.",
     "youSignedOut": "Kamu telah keluar.",
     "pushHeader": "Notifikasi push di perangkat ini",
     "pushCopy": "Push memungkinkan pengingat sampai ke perangkat ini saat ParkProof ditutup. Mengaktifkan push saja tidak mengatur pengingat apa pun. Ketuk 'Ingatkan saya' di catatan parkir untuk mengaturnya. Push diatur per browser di setiap perangkat, terpisah dari akunmu.",
@@ -647,7 +679,8 @@
     "pushDenied": "Kamu memblokir notifikasi untuk situs ini. Untuk mengaktifkan, ubah izinnya di pengaturan situs browsermu, lalu kunjungi lagi halaman ini.",
     "pushRequesting": "Bertanya pada browser…",
     "pushErrorRetry": "Tidak bisa mengaktifkan. Coba lagi",
-    "accountDeletedNotice": "Akunmu sudah dihapus, jadi kamu sudah keluar di perangkat ini. Catatanmu di perangkat ini masih ada."
+    "accountDeletedNotice": "Akunmu sudah dihapus, jadi kamu sudah keluar di perangkat ini. Catatanmu di perangkat ini masih ada.",
+    "deleteConfirmWord": "HAPUS"
   },
   "privacy": {
     "header": "Privasi",
@@ -695,7 +728,9 @@
     "anonymousPermits": "<strong>Izin yang kamu pakai untuk suatu parkir</strong>: jenisnya, area atau zonanya, dan waktu izin yang kamu isi disimpan bersama catatan itu. Saat catatan ditandatangani, yang dikirim adalah sidik jari detail ini, bukan detailnya, bersama jawabanmu atas pertanyaan tentang izin. Menghapus izin di Pengaturan tidak mengubah catatan yang sudah disimpan. Menghapus catatannya akan menghapus detail ini.",
     "signedInPermits": "<strong>Detail izin</strong> yang disimpan bersama catatan (jenis, area atau zona, dan waktu izin yang kamu isi, untuk parkir yang memakai izin tersimpan) disimpan bersama catatan itu di AWS DynamoDB. Izin yang kamu simpan di Pengaturan tidak. Menghapus catatannya akan menghapus detail ini.",
     "anonymousWeeklyPush": "<strong>Pengingat mingguan lewat push</strong>, kalau kamu menyalakannya: nama setiap pengingat dan alamat yang kamu isi (kalau ada), hari, jam, pola pengulangan, dan zona waktunya, kapan kamu ingin diingatkan, serta teks notifikasinya dikirim ke <strong>server ParkProof</strong>, bersama ID acak untuk perangkat ini. Server menyimpannya selama pengingat itu aktif, supaya pengingatnya bisa dikirim setiap minggu. Semuanya dihapus saat kamu menjeda atau menghapus pengingat itu, atau mematikan notifikasinya, begitu ParkProof terbuka dan tersambung ke internet. Setiap kali ParkProof mengirimnya, server menyimpannya paling lama 90 hari. ParkProof mengirimnya lagi sesekali selama kamu terus membukanya, jadi kalau kamu berhenti, semuanya dihapus dalam 90 hari sejak terakhir kali kamu membuka ParkProof.",
-    "rightsDeleteOtherDevices": "Saat kamu menghapus akunmu, selama beberapa hari kami menyimpan ID acak akun itu dan waktu penghapusannya, supaya perangkat yang masih masuk ke akun itu tidak bisa mengunggah catatan lagi. Log server kami juga mencatat ID itu saat kamu menghapus akun dan setiap kali perangkat seperti itu ditolak, beserta apa yang diminta, apakah setiap langkah berhasil, dan berapa banyak catatan dan foto yang dihapus. Kalau catatan dari perangkat seperti itu tidak bisa dihapus, log itu juga mencatat ID acak catatan tersebut. Log ini dihapus setelah 90 hari. Catatanmu di perangkat lain tetap ada di perangkat itu sampai kamu menghapusnya di sana."
+    "rightsDeleteOtherDevices": "Saat kamu menghapus akunmu, selama beberapa hari kami menyimpan ID acak akun itu dan waktu penghapusannya, supaya perangkat yang masih masuk ke akun itu tidak bisa mengunggah catatan lagi. Log server kami juga mencatat ID itu saat kamu menghapus akun dan setiap kali perangkat seperti itu ditolak, beserta apa yang diminta, apakah setiap langkah berhasil, dan berapa banyak catatan dan foto yang dihapus. Kalau catatan dari perangkat seperti itu tidak bisa dihapus, log itu juga mencatat ID acak catatan tersebut. Log ini dihapus setelah 90 hari. Catatanmu di perangkat lain tetap ada di perangkat itu sampai kamu menghapusnya di sana.",
+    "anonymousScanLanguage": "Setiap pemindaian dan cek ulang juga mengirim bahasa yang kamu atur untuk ParkProof, supaya pertanyaan dan catatan tentang rambu bisa dikirim balik dalam bahasa itu.",
+    "rightsDeletedRecords": "Saat kamu menghapus sebuah catatan, kami menyimpan ID acak catatan itu dan waktu kamu menghapusnya, supaya perangkat lain yang masuk ke akunmu juga bisa menghapusnya. Menghapus akunmu juga akan menghapus data ini."
   },
   "loading": {
     "step1": "Membaca rambu…",
@@ -754,7 +789,9 @@
     "notANotice": "Foto itu sepertinya bukan surat denda parkir. Foto langsung surat dendanya.",
     "noticeHeavyLoad": "ParkProof sedang sibuk saat ini dan tidak sempat selesai membaca surat denda. Tunggu sebentar lalu coba lagi.",
     "noticeImageTooLarge": "Foto itu terlalu besar. Coba foto lain dari surat dendanya.",
-    "deleteAccountFailed": "Akunmu belum selesai dihapus. Catatanmu di perangkat ini masih ada. Cek koneksimu, lalu coba lagi."
+    "deleteAccountFailed": "Akunmu belum selesai dihapus. Catatanmu di perangkat ini masih ada. Cek koneksimu, lalu coba lagi.",
+    "signOutage": "ParkProof sedang tidak bisa membaca rambu. Ini bukan karena fotomu. Coba lagi beberapa menit lagi.",
+    "tryAgainSamePhoto": "Coba lagi dengan foto yang sama"
   },
   "pdf": {
     "common": {
@@ -823,8 +860,8 @@
       "gpsNoticeTitle": "Pemberitahuan akurasi GPS",
       "gpsNoticeBody": "Pembacaan GPS saat data diambil memiliki radius akurasi {{accuracy}}, lebih lebar dari biasanya untuk keperluan bukti. Koordinat di atas menunjukkan satu titik di dalam radius itu, bukan lokasi yang persis. Penyebab umum: tempat parkir dalam ruangan atau bertingkat, koneksi Starlink atau VPN, atau sinyal satelit yang lemah. Peninjau sebaiknya menilai alamat yang tercatat dengan mempertimbangkan radius ini.",
       "statement": "Ini adalah catatan peristiwa parkir yang dibuat dengan ParkProof. Waktu yang ditandai sebagai waktu ponsel berasal dari ponsel pengemudi. Pernyataan yang ditandai sebagai pernyataan pengemudi adalah pernyataan pengemudi sendiri. Catatan ini bukan putusan hukum tentang apa yang terjadi. Hal itu diputuskan oleh dewan kota atau pengadilan.",
-      "guidanceFree": "Bebas parkir. Pindahkan sebelum {{when}}.",
-      "guidanceFreeNoExpiry": "Bebas parkir. Tidak ada waktu berakhir di rambu.",
+      "guidanceFree": "Boleh parkir. Pindahkan sebelum {{when}}.",
+      "guidanceFreeNoExpiry": "Boleh parkir. Tidak ada waktu berakhir di rambu.",
       "guidanceExpired": "Waktu parkir berakhir pada {{when}}.",
       "driverNoteUnsigned": "Ditambahkan oleh pengemudi. Catatan ini tidak tercakup oleh tanda tangan kriptografis.",
       "signing": {
@@ -1563,7 +1600,10 @@
     "homeScreenIos": "Tambahkan ParkProof ke Layar Utama: ketuk Bagikan, lalu pilih 'Tambah ke Layar Utama'. Catatan yang kamu simpan dari aplikasi di Layar Utama tetap ada di aplikasi itu. Catatan yang sudah tersimpan di Safari tetap di Safari dan tidak pindah ke aplikasi.",
     "homeScreenOther": "Tambahkan ParkProof ke Layar Utama dari menu browser ('Instal aplikasi' atau 'Tambahkan ke Layar utama').",
     "signIn": "Masuk untuk mencadangkan",
-    "dismiss": "Nanti saja"
+    "dismiss": "Nanti saja",
+    "bodySafari": "Catatan dan foto bertanda tanganmu hanya disimpan di browser ini. Safari bisa menghapusnya kalau kamu tidak membuka ParkProof selama beberapa waktu.",
+    "bodyOther": "Catatan dan foto bertanda tanganmu hanya disimpan di browser ini, di perangkat ini. Menghapus data browser juga akan menghapusnya.",
+    "addToHomeScreen": "Tambahkan ke Layar Utama"
   },
   "evidenceFile": {
     "download": "Unduh berkas bukti",
@@ -1689,5 +1729,20 @@
     "offerShare": "Kamu bisa mengirim tautan lokasi mobil kepada orang itu.",
     "line": "Catatanmu menyebut mobil diserahkan kepada {{to_driver}} pada {{time}} (jam ponsel).",
     "lineFromTo": "Catatanmu menyebut {{from_driver}} menyerahkan mobil kepada {{to_driver}} pada {{time}} (jam ponsel)."
+  },
+  "fileCheck": {
+    "title": "Cek berkas bukti",
+    "intro": "Pilih berkas bukti ParkProof (.json) untuk mengecek tanda tangan dan fotonya di browser ini. Tidak ada yang diunggah.",
+    "choose": "Pilih berkas bukti",
+    "pdfNote": "PDF tidak bisa dicek di sini. Gunakan perintah di <a>halaman cek tanda tangan</a>, atau minta berkas bukti kepada pengemudi.",
+    "isPdf": "Berkas ini PDF, jadi tidak bisa dicek di sini. Gunakan perintah di halaman cek tanda tangan, atau minta berkas bukti kepada pengemudi.",
+    "unreadable": "Berkas ini tidak bisa dicek. Ini bukan berkas bukti ParkProof, atau berkasnya sudah diubah sehingga tidak bisa dibaca.",
+    "tooBig": "Berkas ini terlalu besar untuk sebuah berkas bukti ParkProof.",
+    "validPhotosNotInFile_one": "Semua tanda tangan valid ({{count}}). Beberapa foto tidak ada di berkas ini, jadi tidak bisa dicocokkan dengan sidik jarinya. Itu tidak menunjukkan bahwa isi catatan ini benar.",
+    "validPhotosNotInFile_other": "Semua tanda tangan valid ({{count}}). Beberapa foto tidak ada di berkas ini, jadi tidak bisa dicocokkan dengan sidik jarinya. Itu tidak menunjukkan bahwa isi catatan ini benar.",
+    "chainBroken": "Posisi bagian ini dalam catatan tidak bisa dicek. Bagian yang ditandatangani sebelum bagian ini tidak ada di berkas ini atau tidak cocok.",
+    "photoNotInFile": "Foto ini tidak ada di berkas ini. Sidik jari yang ditandatangani: {{fingerprint}}.",
+    "photoNotInFileDevKey": "Foto ini tidak ada di berkas ini. Sidik jari: {{fingerprint}}. Ditandatangani dengan kunci pengembangan.",
+    "photoUnsigned": "Tidak ada tanda tangan valid yang memuat sidik jari foto ini, jadi foto ini tidak bisa dicek."
   }
 }

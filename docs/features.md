@@ -11,7 +11,7 @@ Curated for *impressive*, not *exhaustive*. The README and CLAUDE.md have the lo
 
 Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Source at **[github.com/melroyds/parkproof](https://github.com/melroyds/parkproof)**
 
-> **Status, 9 Nov 2026.** Production runs `main`. Bullets marked *(roadmap 2)* are built and tested on `integration/roadmap-2` but not deployed yet. Workday mode is built and stays off in production until a lawyer has read its copy.
+> **Status, 28 Dec 2026.** Production runs `main`. Bullets marked *(roadmap 2)* went live in November 2026. Bullets marked *(next deploy)* come with the design audit's fixes (`fix/audit-tier2`), which are built, reviewed and not deployed yet. Workday mode is built and stays off in production until a lawyer has read its copy.
 
 ---
 
@@ -36,7 +36,7 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 - **Check it yourself**: **Check signatures** on any record checks every part's signature, the links between parts and every photo's fingerprint in the browser (WebCrypto). The PDF's signature pages and the `/verify/` page (9 languages) walk anyone through the same checks with `openssl`
 - **Condition photos and proof of payment** *(roadmap 2)*: camera-only photos of the car at parking and on return, and a photo of your meter ticket, payment confirmation or permit, each signed as its own part
 - **I've left, signed**: the departure records your tap (phone clock) and your phone's location, and says so if your phone was far from the car
-- **Evidence PDF and evidence file** *(roadmap 2 for the file)*: times labelled phone clock or server clock, signature pages per part, and a `.json` file with every signature and the original photos so a third party can re-hash them
+- **Evidence PDF and evidence file** *(roadmap 2 for the file)*: times labelled phone clock or server clock, signature pages per part, and a `.json` file with every signature and the original photos so a third party can re-hash them. **Check an evidence file** *(next deploy)*, from `/verify/` or About, checks one in the browser, on the device, with nothing uploaded
 - **Health information stays out of the signature**: an accessible permit is signed only as a salted hash, revealed only if the driver ticks "Include permit details"
 - **Background signing**: parts that couldn't be signed (offline, tab closed) are signed later, in order, one queue per record; a part the server refuses is marked and never retried
 
@@ -91,7 +91,7 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 > **Free, no app store, nine languages.**
 
 - **PWA**: installable to the iPhone, Android or desktop home screen, with its own icon, splash and service worker
-- **9 languages**: English, 简体中文, Tiếng Việt, Bahasa Indonesia, 한국어, Italiano, Ελληνικά, हिन्दी, ਪੰਜਾਬੀ, chosen from the **top languages spoken at home in the City of Melbourne** (2021 ABS Census). The whole app *and* the evidence PDFs translate (per-locale Noto font subsets). The evidence-chain strings had two language reviewers per locale, and the roadmap 2 strings are in review now. The AI's sign reading stays in English because it quotes the sign
+- **9 languages**: English, 简体中文, Tiếng Việt, Bahasa Indonesia, 한국어, Italiano, Ελληνικά, हिन्दी, ਪੰਜਾਬੀ, chosen from the **top languages spoken at home in the City of Melbourne** (2021 ABS Census). The whole app *and* the evidence PDFs translate (per-locale Noto font subsets). The evidence-chain strings had two language reviewers per locale, and the roadmap 2 strings had their own language review (T10). The AI's questions, notes and heads-ups about the sign come back in the app's language *(next deploy)*, while the sign's own rules stay in English because they quote it. An iPhone set to one of the 8 other languages opens the app in it on a first visit *(next deploy)*
 - **Anonymous by default**: every feature works without an account. Sign-in is opt-in, for cloud backup
 - **Mobile first**: built for the moment you're standing at the pole
 - **Accessible**: 44 px touch targets, back and destructive buttons tested for AA contrast on the dark vault, `<html lang>` set to the language on screen so screen readers use the right voice
@@ -103,6 +103,7 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 - **Email and password, Apple or Google** via the Cognito Hosted UI
 - **Cloud mirror**: records to **DynamoDB**, photos to a private per-user **S3** prefix (presigned upload, read back through the API)
 - **A merge that never loses a signed part**: both sides union the signed parts, so two devices can add to one record
+- **Deletes that stay deleted** *(next deploy)*: a deleted record leaves a tombstone holding only its random ID and when it was deleted, so it goes from your other signed-in devices instead of coming back, and a delete made offline or signed out is sent at the next sync
 - **Account export**: every record as one PDF
 - **Account delete**: database rows, photos and the Cognito user, all gone
 
@@ -110,17 +111,17 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 
 > **The engineering rigour that's invisible until something breaks.**
 
-- **One Lambda, 23 API Gateway routes** (14 anonymous, 9 JWT) once roadmap 2 is deployed, plus the self-invoked job worker and the EventBridge target for one-shot and weekly pushes. The same code runs as the local dev proxy
+- **One Lambda, 23 API Gateway routes** (14 anonymous, 9 JWT), plus the self-invoked job worker and the EventBridge target for one-shot and weekly pushes. The same code runs as the local dev proxy
 - **Legal-safety discipline**: a copy lint fails the build on em-dashes in all 9 languages, and on banned claims ("verified record", "tamper-proof", "strong evidence"…) in the English strings, JSX text and error messages. It doesn't check the translations' wording: that is left to the language reviews (`docs/build/translation-human-review.md`). Every string a lawyer should read is listed in `docs/legal-review-queue.md`
 - **A feature held back on purpose**: workday mode (moving between time-limited spots all day) is built and tested, and off in production until a lawyer has read it. The deploy scripts set the flag explicitly, and tests prove a `.env` line can't turn it on
 - **Server checks on every signed part**: the parent's signature, its sequence, the chain key, no phone time from the future, size caps; malformed parts are refused, never repaired
 - **AI feedback telemetry**: every "Yes, looks right" / "Retake photo" logs the reading's shape to CloudWatch, and the privacy policy lists exactly which fields (a test fails if they drift)
 - **Accuracy benchmark harness** *(roadmap 2)*: Wilson intervals, false "you can park" counted apart from false "you can't", a held-out test split. No numbers published until that split is labelled
-- **3,037 tests in 168 files**, all green (9 Nov 2026): time maths across daylight saving, the signing chain, the merge, quota recovery, push ownership, the deploy scripts against a fake AWS, the schema budget, locale parity, the copy lint
+- **5,353 tests in 282 files** on `fix/audit-tier2` (28 Dec 2026), 5,352 passing and 1 skipped: time maths across daylight saving, the signing chain, the merge, quota recovery, push ownership, the deploy scripts against a fake AWS, the schema budget, locale parity, the copy lint
 - **CloudFront + OAC** with a private S3 origin
 - **Cost-bounded**: account concurrency cap, a \$25 a month budget alarm, a Claude call-volume alarm, per-IP rate limits and API throttling
 - **Custom domain**: `www.parkproof.com.au` on Cloudflare DNS; the apex and both forms of `parkproof.au` redirect to it
-- **Lazy-loaded heavy code**: jsPDF, html2canvas, ics and the cloud sync code load on use. The 9 locales are bundled inline so switching language is instant, which puts the main chunk at about 517 KB gzipped
+- **Lazy-loaded heavy code**: jsPDF and ics load on use. Live, the 9 locales are bundled inline, which puts the main chunk at about 517 KB gzipped. *(next deploy)* Only English is bundled: the other 8 languages download when first picked and are kept for offline use, jsPDF's unused html2canvas, canvg and DOMPurify are gone, and the main chunk is about 236 KB gzipped, with the first screen about half its old size
 - **MIT-licensed open source**
 
 ---
@@ -133,10 +134,10 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 | Source | github.com/melroyds/parkproof |
 | First build | 7 active days (16 to 22 May 2026); roadmap 2 in October and November 2026 |
 | Commits | 188 on `main`, 223 on `integration/roadmap-2` (9 Nov 2026) |
-| API routes | 23 (14 anonymous + 9 JWT) once roadmap 2 is deployed |
+| API routes | 23 (14 anonymous + 9 JWT) |
 | Lambda invocation modes | HTTP routes, self-invoked job worker, EventBridge Scheduler target (one-shot and weekly), warmer |
 | Languages | 9 |
-| Tests passing | 3,037 in 168 files |
+| Tests passing | 4,187 in 224 files on `main` (23 Dec 2026), and 5,352 of 5,353 in 282 files on `fix/audit-tier2` (28 Dec 2026, 1 skipped) |
 | Monthly running cost | about \$5 to 7 AUD at launch volumes (May 2026 estimate) |
 | Real users | 0 (portfolio grade, not a startup attempt) |
 
@@ -146,7 +147,6 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 
 Honest about gaps:
 
-- **Roadmap 2 isn't deployed.** Built, tested and documented; the deploy runbook is `docs/build/deploy-checklist-roadmap-2.md`.
 - **Workday mode** is built and off in production. No lawyer is engaged to read its copy.
 - **The About page and landing** for roadmap 2 wait on the redesign choice.
 - **Accuracy numbers**: the harness and method page exist; the labelled test set doesn't yet.
@@ -154,7 +154,7 @@ Honest about gaps:
 - **Citywide parking map**: every scan has the data; it needs a share toggle, a viewer and the cold start solved.
 - **Council-specific appeal auto-submit**: blocked by council captchas and no public APIs.
 
-*Recently moved off this list: Web Push (VAPID + EventBridge Scheduler), and the notice lookup, weekly reminders, sharing and permits (roadmap 2, awaiting deploy).*
+*Recently moved off this list: Web Push (VAPID + EventBridge Scheduler), and the notice lookup, weekly reminders, sharing and permits (roadmap 2, live since November 2026).*
 
 ---
 

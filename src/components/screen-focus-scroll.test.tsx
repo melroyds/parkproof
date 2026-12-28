@@ -76,7 +76,7 @@ describe('[R2-A51] mount-time focus leaves the scroll to App', () => {
         onBack={vi.fn()}
       />,
     )
-    const heading = screen.getByRole('heading', { level: 2, name: 'No readable parking sign' })
+    const heading = screen.getByRole('heading', { level: 1, name: 'No readable parking sign' })
     expect(document.activeElement).toBe(heading)
     const mine = calls.filter((c) => c.el === heading)
     expect(mine.length).toBeGreaterThan(0)

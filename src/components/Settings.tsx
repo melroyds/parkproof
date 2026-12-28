@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/use-auth'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { isStorageFullError, loadProfile, saveProfile } from '../lib/storage'
+import { dateLocaleFor } from '../lib/time-format'
 import {
   DRIVER_NAME_MAX,
   MAX_SAVED_PERMITS,
@@ -20,6 +22,7 @@ import BackButton from './ui/BackButton'
 import Button from './ui/Button'
 import Card from './ui/Card'
 import Input from './ui/Input'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -48,11 +51,12 @@ const EMPTY_FORM: PermitForm = { type: null, state: '', area: '', expires_on: ''
 /**
  * A 'YYYY-MM-DD' date in the app's language, as printed on the permit (no
  * time zone involved). English uses Australian date order, as elsewhere in
- * the app.
+ * the app, and so does a language whose month names the browser lacks
+ * (dateLocaleFor: Punjabi in Chromium wrote "2026 M12 15").
  */
 function formatPermitDate(date: string, language: string): string {
   const [y, m, d] = date.split('-').map(Number)
-  const locale = language === 'en' || language.startsWith('en-') ? 'en-AU' : language
+  const locale = dateLocaleFor(language)
   try {
     return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
       new Date(Date.UTC(y, m - 1, d)),
@@ -89,6 +93,28 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
     const target = permitsAction.current?.querySelector<HTMLElement>('button') ?? permitsHeading.current
     target?.focus()
   }, [form])
+  // "Add a permit" gives way to the form: focus goes to its first choice,
+  // the permit's type (audit A11Y-05).
+  useFocusAfterChange(form !== null, (wasOpen) =>
+    wasOpen ? null : permitsAction.current?.querySelector<HTMLElement>('input[type="radio"]'),
+  )
+  // A permit's Delete goes with its permit: focus goes to the next permit's
+  // Delete, which moves up into its place, else the one before it, else
+  // "Add a permit", as for a removed reminder (audit A11Y-05).
+  const permitList = useRef<HTMLUListElement>(null)
+  const deleted = useRef<{ from: SavedPermit[]; at: number } | null>(null)
+  useFocusAfterChange(profile.permits, (before) => {
+    const gone = deleted.current
+    if (!gone || gone.from !== before) return null
+    deleted.current = null
+    const deletes = [...(permitList.current?.querySelectorAll<HTMLElement>('li button') ?? [])]
+    return (
+      deletes[gone.at] ??
+      deletes[gone.at - 1] ??
+      permitsAction.current?.querySelector<HTMLElement>('button') ??
+      permitsHeading.current
+    )
+  })
 
   const errorText = (err: unknown) => (isStorageFullError(err) ? t('errors.storageFull') : t('prefs.saveFailed'))
 
@@ -144,10 +170,13 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
   }
 
   const deletePermit = (id: string) => {
+    deleted.current = { from: profile.permits, at: profile.permits.findIndex((p) => p.id === id) }
     try {
       store((current) => ({ ...current, permits: current.permits.filter((p) => p.id !== id) }))
       setPermitError(null)
     } catch (err) {
+      // Nothing was deleted: Delete is still there, with focus.
+      deleted.current = null
       console.warn('[settings] could not delete the permit:', err)
       setPermitError(errorText(err))
     }
@@ -164,7 +193,7 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.back')}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('prefs.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('prefs.header')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('prefs.intro')}
       </p>
@@ -190,7 +219,15 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
           }}
         />
         <div className="flex items-center gap-3 mt-3">
-          <Button variant="secondary" size="sm" className="px-4 min-h-[44px]" onClick={saveName} disabled={!nameChanged}>
+          {/* Off once saved, as aria-disabled: a tap that saves keeps focus
+              here, where "Saved" beside it is read out (audit A11Y-05). */}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="px-4 min-h-[44px]"
+            onClick={nameChanged ? saveName : undefined}
+            aria-disabled={!nameChanged}
+          >
             {t('prefs.saveName')}
           </Button>
           <p role="status" aria-live="polite" className="text-xs text-ink-600">
@@ -209,7 +246,7 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
         {profile.permits.length === 0 && !form && <p className="text-sm text-ink-700 mb-3">{t('prefs.permitsEmpty')}</p>}
 
         {profile.permits.length > 0 && (
-          <ul className="space-y-2 mb-3">
+          <ul ref={permitList} className="space-y-2 mb-3">
             {profile.permits.map((p) => {
               const expired = isPermitExpired(p)
               const details = permitSummary(p)
@@ -363,7 +400,7 @@ function PermitFormFields({
           id={`${ids}-state`}
           value={form.state}
           onChange={(e) => set({ state: e.target.value as Jurisdiction | '' })}
-          className="w-full min-h-[44px] bg-white text-ink-900 border border-paper-300 rounded-lg px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+          className="w-full min-h-[44px] bg-white text-ink-900 border border-ink-400 rounded-lg px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         >
           <option value="">{t('prefs.stateNotSet')}</option>
           {STATE_CODES.map((code) => (

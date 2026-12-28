@@ -378,6 +378,13 @@ export interface AddendumDataByKind {
 }
 
 /**
+ * The answer the result screen's card gave the driver when they saved the
+ * record (`saved_answer`): 'can_park' or 'dont_park'. See
+ * src/lib/saved-answer.ts. Set once at save, never changed, never signed.
+ */
+export type SavedAnswer = 'can_park' | 'dont_park'
+
+/**
  * What the clarify, result and logging views carry towards the logger.
  * Later tasks add data to a new record only through this draft.
  */
@@ -386,6 +393,13 @@ export interface LogDraft {
   permit_context: PermitContext | null
   workday: { workday_id: string; leg_index: number; previous_session_id: string | null } | null
   driver_name: string | null
+  /**
+   * The answer the result screen's card gave when the driver tapped Save or
+   * "Log it anyway" (withResultAnswers). The sign logger saves it on the
+   * record as `saved_answer`. Absent until the result screen hands it over,
+   * and on the no-sign path, which has no answer.
+   */
+  saved_answer?: SavedAnswer
 }
 
 /**
@@ -635,6 +649,18 @@ export interface ParkingSession {
   leg_index?: number | null
   boundary?: BoundaryStatement | null
   stretch_deadline?: string | null
+  /**
+   * The answer the result screen's card gave the driver when they saved
+   * this record: 'can_park' ("You can park here", "You can probably park
+   * here", "You can park if you pay", or "With your permit: You can park
+   * here") or 'dont_park' ("Don't park here", or "Don't park here without a
+   * permit."). Holder-aware, from the card's own state (savedAnswerFor in
+   * src/lib/answer-state.ts). Set once at save and never changed. Not
+   * signed, never in arrival_context. Absent on no-sign records, shared
+   * copies and records saved before it. The PDFs' guidance row reads it
+   * (src/lib/saved-answer.ts).
+   */
+  saved_answer?: SavedAnswer
   /** Set on a read-only copy imported from someone's share link (T7). */
   shared_from?: {
     original_session_id: string

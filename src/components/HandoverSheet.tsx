@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { HANDOVER_NAME_MAX, currentDriver, queueHandover } from '../lib/handover'
 import { fitText } from '../lib/evidence-chain'
 import { isStorageFullError } from '../lib/storage'
@@ -18,7 +18,7 @@ interface Props {
   onAdded: (sessionId: string) => void
   /** "Share where the car is" after the handover: the record screen swaps this sheet for its share sheet. */
   onShare: () => void
-  /** Closes the sheet (Cancel, Done, Escape or a tap outside). */
+  /** Closes the sheet (Cancel, Done, Escape, or a tap outside unless a name is typed). */
   onClose: () => void
   /** Where focus goes on close when the button that opened the sheet has gone. */
   returnFocus?: () => HTMLElement | null
@@ -49,6 +49,9 @@ export default function HandoverSheet({ session: initial, onAdded, onShare, onCl
   // Set while a handover is being added and after it was: one tap adds one part.
   const adding = useRef(false)
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: onClose, returnFocus })
+  // A name typed and not yet handed over stays: a tap outside leaves the
+  // sheet open then (audit A11Y-08). Cancel, Escape and back still close it.
+  const backdrop = useBackdropClose(onClose, { blocked: () => !handedTo && name.trim() !== '' })
 
   // The form is replaced by the outcome: move focus there, so it isn't lost
   // with the button that was tapped, and the outcome is read out.
@@ -94,9 +97,7 @@ export default function HandoverSheet({ session: initial, onAdded, onShare, onCl
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e)) onClose()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"

@@ -284,6 +284,11 @@ describe('SessionLogger and the photo store', () => {
       const cancelButton = screen.getByRole('button', { name: i18n.t('common.cancel') })
       const backButton = screen.getByRole('button', { name: i18n.t('common.back') })
       expect(screen.getByRole('button', { name: i18n.t('logger.saving') })).toBeTruthy()
+      // Save itself keeps focus while it waits: aria-disabled, not disabled (audit A11Y-05).
+      const saving = screen.getByRole('button', { name: i18n.t('logger.saving') }) as HTMLButtonElement
+      expect(saving.getAttribute('aria-disabled')).toBe('true')
+      expect(saving.disabled).toBe(false)
+      fireEvent.click(saving)
       expect((cancelButton as HTMLButtonElement).disabled).toBe(true)
       expect((backButton as HTMLButtonElement).disabled).toBe(true)
       // Even a click that gets through (a disabled button ignores it) changes nothing.

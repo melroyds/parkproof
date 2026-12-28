@@ -12,6 +12,10 @@
 //     (link 0 is first-write-wins; the addenda signed here hang off it).
 //   - ended_at, departure: this device's value, or the cloud's when this
 //     device has none.
+//   - saved_answer (the answer the result screen gave at save, set once and
+//     never changed): this device's value, or the cloud's when this device
+//     has none. A cloud copy without it is no reason to upload again: an
+//     older Lambda stores no such field, and every sync would send it back.
 //   - photos: union by role and sha256.
 //   - everything else: this device's copy (it is the source of truth here;
 //     the next upload makes the cloud match it).
@@ -20,6 +24,7 @@
 // instead of forking beside them.
 import type { ParkingSession, PhotoRef, SignedAddendum } from '../types'
 import { MAX_ADDENDA, compactPendingSeqs } from './evidence-chain'
+import { isSavedAnswer } from './saved-answer'
 
 const isSigned = (a: SignedAddendum): boolean => !!a.bundle
 const isRejected = (a: SignedAddendum): boolean => !a.bundle && !!a.rejected
@@ -165,6 +170,8 @@ export function mergeEvidence(local: ParkingSession, cloud: ParkingSession): Par
   for (const f of FILL_FROM_CLOUD) {
     if (isNone(target[f]) && !isNone(source[f])) target[f] = source[f]
   }
+  // Only a value the app writes is taken (savedAnswerOf would ignore any other anyway).
+  if (!isSavedAnswer(local.saved_answer) && isSavedAnswer(cloud.saved_answer)) out.saved_answer = cloud.saved_answer
   const addenda = mergeAddenda(local.addenda, cloud.addenda)
   if (addenda !== local.addenda) out.addenda = addenda
   const photos = mergePhotoRefs(local.photos, cloud.photos)
@@ -175,11 +182,15 @@ export function mergeEvidence(local: ParkingSession, cloud: ParkingSession): Par
 /** The evidence fields `mergeEvidence` can change. */
 const EVIDENCE_FIELDS = [...FILL_FROM_CLOUD, 'addenda', 'photos'] as const
 
-/** Do two copies of a record hold the same evidence? (A false "different" only costs an extra write.) */
+/**
+ * Do two copies of a record hold the same evidence, and the same saved
+ * answer (which `mergeEvidence` can also fill in)? A false "different" only
+ * costs an extra write.
+ */
 export function sameEvidence(a: ParkingSession, b: ParkingSession): boolean {
   const ra = a as unknown as Record<string, unknown>
   const rb = b as unknown as Record<string, unknown>
-  return EVIDENCE_FIELDS.every((f) => JSON.stringify(ra[f] ?? null) === JSON.stringify(rb[f] ?? null))
+  return [...EVIDENCE_FIELDS, 'saved_answer'].every((f) => JSON.stringify(ra[f] ?? null) === JSON.stringify(rb[f] ?? null))
 }
 
 /**

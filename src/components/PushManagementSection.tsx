@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   getPushPermissionState,
@@ -6,6 +6,8 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from '../lib/push'
+import { lastKnownPushStatus, rememberPushStatus } from '../lib/push-status-memory'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import PushReconnect from './PushReconnect'
 import { ReminderHelp } from './ReminderStatus'
 import Card from './ui/Card'
@@ -30,16 +32,46 @@ import Card from './ui/Card'
  * Carries the field-test fix list's push block as it was in Account:
  * "Reminders not arriving? Reconnect" while subscribed, and the shared
  * reliability line (ReminderHelp, with the Android tips) under it.
+ *
+ * It starts from what it last found on this page (lib/push-status-memory.ts),
+ * so coming back to Settings puts the screen back at the box's real height.
  */
+type Status = 'idle' | 'requesting' | 'subscribed' | 'notSubscribed' | 'denied' | 'unsupported' | 'error'
+
+/** The part of the box a status shows: Enable push and its busy and retry words are one button. */
+function partFor(status: Status): 'subscribed' | 'denied' | 'unsupported' | 'enable' {
+  return status === 'subscribed' || status === 'denied' || status === 'unsupported' ? status : 'enable'
+}
+
 export default function PushManagementSection() {
   const { t } = useTranslation()
-  const [status, setStatus] = useState<
-    'idle' | 'requesting' | 'subscribed' | 'notSubscribed' | 'denied' | 'unsupported' | 'error'
-  >(() => {
+  const [status, setStatus] = useState<Status>(() => {
     const perm = getPushPermissionState()
     if (perm === 'unsupported') return 'unsupported'
     if (perm === 'denied') return 'denied'
-    return 'idle'
+    return lastKnownPushStatus() ?? 'idle'
+  })
+  useEffect(() => {
+    if (status === 'subscribed' || status === 'notSubscribed') rememberPushStatus(status)
+  }, [status])
+
+  // A tap here can take its own button away: Enable push gives way to the
+  // subscribed line, Turn off and a failed Reconnect to Enable push, and a
+  // refusal to the line that says notifications are blocked. Focus goes to
+  // what takes its place (audit A11Y-05), only after a tap here, never for
+  // the check as the box opens.
+  const tapped = useRef(false)
+  const subscribedRef = useRef<HTMLDivElement>(null)
+  const enableRef = useRef<HTMLButtonElement>(null)
+  const blockedRef = useRef<HTMLParagraphElement>(null)
+  const unsupportedRef = useRef<HTMLParagraphElement>(null)
+  useFocusAfterChange(partFor(status), () => {
+    if (!tapped.current) return null
+    tapped.current = false
+    const part = partFor(status)
+    return (
+      part === 'subscribed' ? subscribedRef : part === 'denied' ? blockedRef : part === 'unsupported' ? unsupportedRef : enableRef
+    ).current
   })
 
   useEffect(() => {
@@ -57,6 +89,9 @@ export default function PushManagementSection() {
   }, [])
 
   const handleEnable = async () => {
+    // Busy: the button keeps focus (aria-disabled) and ignores the tap.
+    if (status === 'requesting') return
+    tapped.current = true
     setStatus('requesting')
     const result = await subscribeToPush()
     if (result.ok) setStatus('subscribed')
@@ -67,6 +102,7 @@ export default function PushManagementSection() {
 
   const handleDisable = async () => {
     if (!window.confirm(t('settings.pushDisableConfirm'))) return
+    tapped.current = true
     setStatus('requesting')
     const ok = await unsubscribeFromPush()
     setStatus(ok ? 'notSubscribed' : 'error')
@@ -76,7 +112,9 @@ export default function PushManagementSection() {
   // Enable again when it's gone.
   const handleReconnectFailed = () => {
     void hasActiveSubscription().then((has) => {
-      if (!has) setStatus(getPushPermissionState() === 'denied' ? 'denied' : 'notSubscribed')
+      if (has) return
+      tapped.current = true
+      setStatus(getPushPermissionState() === 'denied' ? 'denied' : 'notSubscribed')
     })
   }
 
@@ -86,7 +124,9 @@ export default function PushManagementSection() {
       {status === 'unsupported' ? (
         // Settings is where the driver looks for notifications, so say why
         // there's nothing to switch on rather than leaving a gap.
-        <p className="text-xs text-ink-600 leading-relaxed">{t('prefs.pushUnsupported')}</p>
+        <p ref={unsupportedRef} tabIndex={-1} className="text-xs text-ink-600 leading-relaxed outline-none">
+          {t('prefs.pushUnsupported')}
+        </p>
       ) : (
         <>
           <p className="text-xs text-ink-600 mb-3 leading-relaxed">{t('settings.pushCopy')}</p>
@@ -95,7 +135,11 @@ export default function PushManagementSection() {
             <>
               {/* The string starts with its own tick in every language, so
                   no tick icon here: one would show two ticks. */}
-              <div className="mb-3 px-3 py-2 rounded-lg bg-brand-50 border border-brand-200 text-brand-800 text-xs font-medium flex items-center gap-2">
+              <div
+                ref={subscribedRef}
+                tabIndex={-1}
+                className="mb-3 px-3 py-2 rounded-lg bg-brand-50 border border-brand-200 text-brand-800 text-xs font-medium flex items-center gap-2 outline-none"
+              >
                 <span className="leading-snug">{t('settings.pushSubscribed')}</span>
               </div>
               <div className="mb-3 -mt-2">
@@ -111,13 +155,17 @@ export default function PushManagementSection() {
               <p className="text-2xs text-ink-600 mt-2 leading-relaxed">{t('settings.pushDisableNote')}</p>
             </>
           ) : status === 'denied' ? (
-            <p className="text-xs text-ink-700 leading-relaxed">{t('settings.pushDenied')}</p>
+            <p ref={blockedRef} tabIndex={-1} className="text-xs text-ink-700 leading-relaxed outline-none">
+              {t('settings.pushDenied')}
+            </p>
           ) : (
+            // aria-disabled, not disabled, while it asks: it keeps focus.
             <button
+              ref={enableRef}
               type="button"
               onClick={handleEnable}
-              disabled={status === 'requesting'}
-              className="w-full min-h-[44px] bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors"
+              aria-disabled={status === 'requesting'}
+              className="w-full min-h-[44px] bg-brand-500 hover:bg-brand-600 aria-disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors"
             >
               {status === 'requesting'
                 ? t('settings.pushRequesting')

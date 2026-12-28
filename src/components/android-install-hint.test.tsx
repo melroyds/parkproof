@@ -133,6 +133,26 @@ describe('the Android menu hint', () => {
     expect(hint()).toBeNull()
   })
 
+  it('Install keeps focus while the browser asks, and ignores another tap (audit A11Y-05)', () => {
+    render(<InstallPromptBanner />)
+    const prompt = vi.fn(() => new Promise<void>(() => {}))
+    const event = new Event('beforeinstallprompt', { cancelable: true })
+    Object.assign(event, { platforms: ['web'], prompt, userChoice: new Promise(() => {}) })
+    act(() => {
+      window.dispatchEvent(event)
+    })
+    const install = installButton() as HTMLButtonElement
+    install.focus()
+    fireEvent.click(install)
+    expect(install.textContent).toBe(i18n.t('installPrompt.installing'))
+    // aria-disabled, not disabled: a disabled button loses focus.
+    expect(install.getAttribute('aria-disabled')).toBe('true')
+    expect(install.disabled).toBe(false)
+    expect(document.activeElement).toBe(install)
+    fireEvent.click(install)
+    expect(prompt).toHaveBeenCalledTimes(1)
+  })
+
   it('an offer within the wait wins, and closing it brings no hint instead', () => {
     render(<InstallPromptBanner />)
     wait(1000)

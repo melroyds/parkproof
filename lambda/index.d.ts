@@ -2,6 +2,7 @@
 // during dev without TS complaining about implicit `any`.
 
 import type {
+  AppLanguageCode,
   CheckedUserPermit,
   JurisdictionCode,
   ModelParkingRules,
@@ -11,6 +12,7 @@ import type {
 } from './sign-reading.js'
 
 export type {
+  AppLanguageCode,
   CheckedUserPermit,
   JurisdictionCode,
   ModelParkingRules,
@@ -47,6 +49,12 @@ export interface TranslateSignInput {
   user_permits?: UserPermitInput[] | null
   /** The state or territory the car is parked in. Both modes. */
   parking_state?: JurisdictionCode | null
+  /**
+   * The language the app is set to (audit F4), one of APP_LANGUAGES' codes.
+   * The question, the position labels, the notes and the heads-up come back
+   * in it; anything else, or nothing, means English. Never a 400. Both modes.
+   */
+  app_language?: string | null
 }
 
 /** Throws Error('ERR_...') codes, or SignInputError (status 400) for bad permits or state. */
@@ -67,6 +75,7 @@ export function normalizeModelOutput(raw: unknown, context?: NormalizeContext): 
 export function validateTranslateExtras(body: unknown): {
   user_permits: CheckedUserPermit[]
   parking_state: JurisdictionCode | null
+  app_language: AppLanguageCode
 }
 
 /**

@@ -19,6 +19,7 @@ import { arrivalSigningRejection } from '../lib/signing'
 import { fetchRemotePhoto } from '../lib/session-photos'
 import { materializePhotoFromCloud } from '../lib/sync'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import type { LinkCheck, RecordVerification } from '../lib/verify'
 import Icon from './Icon'
 
@@ -62,6 +63,7 @@ const GLASS = { background: 'rgba(255,255,255,0.055)' }
  */
 export default function ChainPanel({ session, timeZone }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const bodyId = useId()
   const [open, setOpen] = useState(false)
   const fingerprint = chainFingerprint(session)
@@ -77,7 +79,7 @@ export default function ChainPanel({ session, timeZone }: Props) {
   const result = current && 'result' in current ? current.result : null
   const verifier = current && 'result' in current ? current.verifier : null
 
-  const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone) : '')
+  const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone, { language }) : '')
 
   const runCheck = async () => {
     if (checking) return
@@ -189,12 +191,14 @@ export default function ChainPanel({ session, timeZone }: Props) {
         </ol>
 
         {/* Nothing to check until a part is signed. */}
+        {/* aria-disabled, not disabled, while it checks: it keeps focus, and
+            runCheck ignores the tap (audit A11Y-05). */}
         {anySigned && (
           <button
             type="button"
             onClick={() => void runCheck()}
-            disabled={checking}
-            className="mt-3 w-full min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/15 disabled:opacity-60 text-paper-50 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+            aria-disabled={checking}
+            className="mt-3 w-full min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/15 aria-disabled:opacity-60 text-paper-50 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
           >
             <Icon name="check" className="w-4 h-4" strokeWidth={2.5} />
             {checking ? t('chain.checking') : t('chain.check')}

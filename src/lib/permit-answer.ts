@@ -3,8 +3,14 @@
 // network, and the clock only where a caller passes it in.
 //
 // What ParkProof says about permits, and what it never does:
-// - The answer card is the STANDARD answer: what the sign says with no
-//   permit (the model's can_park_now and until never change for permits).
+// - The model's can_park_now and until never change for permits. The answer
+//   card (src/lib/answer-state.ts, design audit F1) makes a permit condition
+//   in force its headline ("Permit Area 25 holders only", "Accessible permit
+//   holders only"). With a usable saved permit (permitAnswerFor's gate) it
+//   labels two answers, "Without a permit" and "With your permit", and shows
+//   the time only on the second; without one it says not to park without a
+//   permit and shows no time. Elsewhere, when the sign prints an exception
+//   for a saved permit type, its headline is labelled "Without a permit".
 // - When the sign itself prints an exception for one of the driver's saved
 //   permit types, the result screen shows it separately: the sign's own
 //   words, and nothing ParkProof worked out.
@@ -15,6 +21,7 @@
 //   and typed in. ParkProof doesn't calculate permit times or concessions.
 import { HEX64_RE } from '../../lambda/addendum-schema.js'
 import { draftWithGateAcks } from './evidence-chain'
+import { isSavedAnswer } from './saved-answer'
 import { wallClockInZone, type ZonedClockReading } from './time-format'
 import type {
   GateAcks,
@@ -23,6 +30,7 @@ import type {
   ParkingSession,
   PermitContext,
   PermitException,
+  SavedAnswer,
   SavedPermit,
   UserPermitType,
 } from '../types'
@@ -205,12 +213,56 @@ export function permitAnswerFor(result: ParkingRules, permits: readonly SavedPer
   }
 }
 
+/** The sign reader's weekly restriction kinds that no permit lets a car stay into. */
+const NO_PERMIT_STAYS_KINDS: readonly string[] = ['clearway', 'no_stopping', 'street_cleaning']
+/**
+ * The same in the sign's own words: the rules and each weekly restriction's
+ * label, which the reader writes in English whatever the app's language. A
+ * no parking or no standing time, a zone kept for loading, buses, taxis,
+ * trucks, mail or works, a bus or transit lane, and street sweeping the
+ * reader gives only in the rules (a re-check of a record saved before T3
+ * has no weekly list) or as kind 'other' (no parking is one).
+ */
+const NO_PERMIT_STAYS_WORDS =
+  /\b(?:clearway|no (?:stopping|standing|parking)|tow[ -]?away|(?:loading|bus|taxi|truck|mail|works?) zone|(?:bus|transit) lane|street (?:sweeping|cleaning))\b/i
+
+/**
+ * The sign has a restriction no permit lets a car stay into: a clearway, a
+ * no stopping, no standing or no parking time, a loading, bus, taxi, truck,
+ * mail or works zone, a bus or transit lane, street sweeping or a tow-away
+ * area. Its start is often the answer's until: the recorded clearway reading
+ * (ef-clearway-resident) answers "You can park here, Until 7:00 am", the
+ * clearway's start.
+ */
+function hasRestrictionNoPermitExtends(result: Pick<ParkingRules, 'recurring_restrictions' | 'rules'>): boolean {
+  const weekly: unknown = result.recurring_restrictions
+  if (
+    Array.isArray(weekly) &&
+    weekly.some((r) => {
+      if (!r || typeof r !== 'object') return false
+      const { kind, label } = r as { kind?: unknown; label?: unknown }
+      return NO_PERMIT_STAYS_KINDS.includes(String(kind)) || (typeof label === 'string' && NO_PERMIT_STAYS_WORDS.test(label))
+    })
+  ) {
+    return true
+  }
+  return typeof result.rules === 'string' && NO_PERMIT_STAYS_WORDS.test(result.rules)
+}
+
 /**
  * Show "Your permit may allow more time under {{state}} rules..."? Only
  * when the driver holds a usable permit that can apply to this sign (not a
  * permit for another area), the sign prints no exception for any of their
  * permit types, and the standard answer is a time limit (you can park now,
- * until a set time). ParkProof never says how much more.
+ * until a set time). Not when the reading names a restriction no permit lets
+ * a car stay into (hasRestrictionNoPermitExtends: a clearway, a no stopping or
+ * no parking time, a loading or bus zone, street sweeping, a tow-away area and
+ * the like, found by the weekly kinds and the words of the rules and labels,
+ * so one worded another way can still show it): the time may be its start,
+ * and no permit gives more time there (the UI review, the delta review and
+ * the fourth review of December 2026). ParkProof never
+ * says how much more. The result screen also leaves it out under a card
+ * that says not to park without a permit (answer-state.ts).
  */
 export function showsMayAllowMore(result: ParkingRules, permits: readonly SavedPermit[]): boolean {
   const relevant = permitsForSign(result, permits)
@@ -218,6 +270,7 @@ export function showsMayAllowMore(result: ParkingRules, permits: readonly SavedP
   if (result.can_park_now !== true || typeof result.until !== 'string' || !Number.isFinite(Date.parse(result.until))) {
     return false
   }
+  if (hasRestrictionNoPermitExtends(result)) return false
   return !relevant.some((p) => exceptionFor(result, p.type))
 }
 
@@ -360,6 +413,11 @@ export function buildPermitContext(
 export interface ResultAnswers {
   gate_acks: GateAcks
   permit_context: PermitContext | null
+  /**
+   * The answer the card gave when the driver tapped Save or "Log it anyway"
+   * (savedAnswerFor in answer-state.ts), for the record's `saved_answer`.
+   */
+  saved_answer: SavedAnswer
 }
 
 const isAck = (v: unknown): v is boolean | null => v === null || typeof v === 'boolean'
@@ -382,14 +440,18 @@ function isPermitContext(v: unknown): v is PermitContext {
 }
 
 /**
- * The draft with the result screen's answers in: the gate answers and the
- * permit context. This is the one path from the result screen into the
- * logging draft: the gate answers go through draftWithGateAcks, so they
- * reach the record's `gate_acks` and arrival_context. Anything that isn't
- * one of those (a click event from a caller that passes nothing on) leaves
- * the draft as it was, the same object, and so do answers that change
- * nothing (no gate asked, no permit), so a scan keeps one draft from scan
- * to save. Pure: a draft with answers that change it is a new object.
+ * The draft with the result screen's answers in: the gate answers, the
+ * permit context and the answer the card gave. This is the one path from
+ * the result screen into the logging draft: the gate answers go through
+ * draftWithGateAcks, so they reach the record's `gate_acks` and
+ * arrival_context, and the card's answer reaches the record's
+ * `saved_answer` (never anything signed). Anything that isn't one of those
+ * (a click event from a caller that passes nothing on) leaves the draft as
+ * it was, the same object, and so do answers that change nothing (no gate
+ * asked, no permit, the answer the draft already has), so a scan keeps one
+ * draft from scan to save. A later Save after Cancel brings the card's
+ * answer at that tap. Pure: a draft with answers that change it is a new
+ * object.
  */
 export function withResultAnswers(draft: LogDraft, answers: unknown): LogDraft {
   if (!answers || typeof answers !== 'object') return draft
@@ -407,6 +469,9 @@ export function withResultAnswers(draft: LogDraft, answers: unknown): LogDraft {
     if (out.permit_context !== null) out = { ...out, permit_context: null }
   } else if (isPermitContext(a.permit_context)) {
     out = { ...out, permit_context: { ...a.permit_context } }
+  }
+  if (isSavedAnswer(a.saved_answer) && out.saved_answer !== a.saved_answer) {
+    out = { ...out, saved_answer: a.saved_answer }
   }
   return out
 }

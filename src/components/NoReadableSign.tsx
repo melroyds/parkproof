@@ -2,10 +2,12 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingRules } from '../types'
 import { signIssuesOf } from '../lib/sign-result'
+import { plainDashes } from '../lib/model-text'
 import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /** The answer, with sign_status 'missing' or 'not_a_parking_sign'. */
@@ -33,8 +35,9 @@ interface Props {
  */
 export default function NoReadableSign({ result, signPhoto, onRetake, onLogWithoutSign, onBack, onEndWorkday }: Props) {
   const { t } = useTranslation()
-  // The model's notes on what the photo shows instead (its own words).
-  const notes = signIssuesOf(result)
+  // The model's notes on what the photo shows instead (its own words, in
+  // the app's language since audit F4), with the app's punctuation (F24).
+  const notes = signIssuesOf(result).map(plainDashes)
   // Focus the heading on this route-like change so a screen reader reads the
   // outcome first, as the result screen does with its verdict. Without
   // scrolling: App's scroll memory owns where the page is
@@ -58,14 +61,14 @@ export default function NoReadableSign({ result, signPhoto, onRetake, onLogWitho
             <Icon name="warning" className="w-12 h-12" strokeWidth={2.5} />
           </div>
         </div>
-        <h2
+        <ScreenTitle
           ref={headingRef}
           tabIndex={-1}
           aria-describedby="no-readable-sign-body"
           className="font-display text-3xl font-extrabold tracking-tight leading-tight text-ink-900 text-center outline-none"
         >
           {t('unclearSign.noSignTitle')}
-        </h2>
+        </ScreenTitle>
         <p id="no-readable-sign-body" className="mt-4 text-sm text-ink-700 leading-relaxed">
           {onEndWorkday ? t('workday.noSign.body') : t('unclearSign.noSignBody')}
         </p>

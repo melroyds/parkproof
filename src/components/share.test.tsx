@@ -279,7 +279,6 @@ describe('the receive view', () => {
     render(<SharedLinkView token={token} onDone={vi.fn()} checkOptions={{ publicKeys: [signer.publicKey], acceptDevKey: false }} />)
 
   it('shows the banner, the signed details and the labelled extras, and keeps a copy', async () => {
-    const title = document.title
     const sharedAt = new Date()
     const original = await signedOwnRecord(signer, { rules: '2P Mon-Fri 8am-6pm' })
     renderView(tokenOf(original, sharedAt))
@@ -297,8 +296,9 @@ describe('the receive view', () => {
     expect(directions.href).toContain('-37.8136')
     expect(screen.getByText(en.share.saved)).toBeTruthy()
     expect(loadSessions().filter((s) => s.shared_from?.original_session_id === original.id)).toHaveLength(1)
-    // Never the page title from the snapshot.
-    expect(document.title).toBe(title)
+    // Never the page title from the snapshot: the screen's own title names
+    // the page (audit A11Y-16), whatever the link carries.
+    expect(document.title).toBe(`${en.share.receivedTitle} · ParkProof`)
   })
 
   it('names nobody when the sender named no driver', async () => {
@@ -365,6 +365,20 @@ describe("the copy's record screen", () => {
     expect(screen.getByRole('link', { name: en.share.directions })).toBeTruthy()
     const buttons = screen.getAllByRole('button').map((b) => b.textContent)
     expect(buttons).toEqual([en.common.backToHistory, en.share.check, en.share.remove])
+  })
+
+  it('Check the signature keeps focus while it checks (audit A11Y-05)', async () => {
+    const copy = await storedCopy()
+    render(<SharedRecordScreen session={copy} onBack={vi.fn()} onRemove={vi.fn()} publicKeys={[signer.publicKey]} acceptDevKey={false} />)
+    const button = screen.getByRole('button', { name: en.share.check }) as HTMLButtonElement
+    button.focus()
+    fireEvent.click(button)
+    expect(button.textContent).toBe(en.chain.checking)
+    // aria-disabled, not disabled: a disabled button loses focus.
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.disabled).toBe(false)
+    expect(document.activeElement).toBe(button)
+    expect(await screen.findByText(en.share.checkValid)).toBeTruthy()
   })
 
   it('checks the sender bundle, and a copy that fails loses its map link', async () => {
@@ -474,6 +488,18 @@ describe('the signed details of a shared record', () => {
     expect(screen.getByText(en.share.field.limit)).toBeTruthy()
     expect(screen.queryByText(en.share.field.limitRecorded)).toBeNull()
     expect(screen.queryByText(/extra time from a permit/)).toBeNull()
+  })
+
+  // A record saved after "Don't park here" has no limit (it keeps no expiry, savedExpiry), and a link never
+  // says what the sender's result screen told them. "Limit read from the sign: No limit recorded" read
+  // as leave to park with no limit, so with no limit the row names only what the record holds.
+  it('with no limit signed, never says it was read from the sign', () => {
+    const { container } = render(<SharedFactsPanel facts={facts({}, { expires_at: null })} now={NOW} showDirections />)
+    expect(screen.queryByText(en.share.field.limit)).toBeNull()
+    expect(screen.getByText(en.share.field.limitRecorded)).toBeTruthy()
+    expect(screen.getByText(en.share.noLimit)).toBeTruthy()
+    // No countdown either.
+    expect(countdown(container)).toBeNull()
   })
 
   it("on a permit-adjusted share, label the signed limit neutrally and say the sign's standard limit applies without the permit", () => {

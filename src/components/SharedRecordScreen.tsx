@@ -10,6 +10,7 @@ import SharedFactsPanel from './SharedFactsPanel'
 import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /** A read-only copy from a share link (`shared_from` set). */
@@ -80,7 +81,7 @@ export default function SharedRecordScreen({ session: initial, onBack, onRemove,
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.backToHistory')}</BackButton>
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('share.badge')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('share.badge')}</ScreenTitle>
 
       {facts ? (
         <SharedFactsPanel
@@ -99,7 +100,13 @@ export default function SharedRecordScreen({ session: initial, onBack, onRemove,
 
       <div className="mt-6 flex flex-col gap-2">
         {facts && (
-          <Button variant="outline" type="button" onClick={() => void runCheck()} disabled={result === 'checking'}>
+          // aria-disabled, not disabled, while it checks: it keeps focus (audit A11Y-05).
+          <Button
+            variant="outline"
+            type="button"
+            onClick={result === 'checking' ? undefined : () => void runCheck()}
+            aria-disabled={result === 'checking'}
+          >
             {result === 'checking' ? t('chain.checking') : t('share.check')}
           </Button>
         )}

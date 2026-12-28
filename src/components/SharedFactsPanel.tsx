@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { SharedFacts } from '../lib/shared-record'
 import { formatCountdownLocalized } from '../lib/countdown'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { navigationUrlForPoint } from '../lib/walk-back'
 import Icon from './Icon'
 import Card from './ui/Card'
@@ -27,8 +28,9 @@ const SECTION_HEADING = 'font-display text-base font-bold text-ink-900'
  */
 export default function SharedFactsPanel({ facts, now, showDirections, devKey = false }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const tz = facts.time_zone
-  const when = (iso: string) => formatInZone(iso, tz)
+  const when = (iso: string) => formatInZone(iso, tz, { language })
   const { driver, ended_at, rules, standard_until } = facts.extras
 
   const banner = facts.shared_at
@@ -120,8 +122,16 @@ export default function SharedFactsPanel({ facts, now, showDirections, devKey = 
             <dt className={FIELD_LABEL}>{t('share.field.arrived')}</dt>
             <dd className="mt-1 text-ink-900 tnum">{t('share.phoneClock', { time: when(facts.arrived_at) })}</dd>
           </div>
+          {/* "Limit read from the sign" only over a limit. With none, the
+              row names what the record holds ("Limit on this record: No
+              limit recorded"): a link never says what the sender's result
+              screen told them, and a record saved after "Don't park here"
+              has no limit either, so "read from the sign" over "No limit
+              recorded" read as leave to park with no limit. */}
           <div>
-            <dt className={FIELD_LABEL}>{t(permitAdjusted ? 'share.field.limitRecorded' : 'share.field.limit')}</dt>
+            <dt className={FIELD_LABEL}>
+              {t(permitAdjusted || !facts.expires_at ? 'share.field.limitRecorded' : 'share.field.limit')}
+            </dt>
             <dd className="mt-1 text-ink-900 tnum">{facts.expires_at ? when(facts.expires_at) : t('share.noLimit')}</dd>
           </div>
         </dl>
@@ -152,7 +162,10 @@ export default function SharedFactsPanel({ facts, now, showDirections, devKey = 
             {rules && (
               <div>
                 <dt className={FIELD_LABEL}>{t('share.field.rules')}</dt>
-                <dd className="mt-1 text-ink-900 break-words">{rules}</dd>
+                {/* The sign reader's English description of the sign (audit A11Y-06). */}
+                <dd lang="en" className="mt-1 text-ink-900 break-words">
+                  {rules}
+                </dd>
               </div>
             )}
             {standard_until && (

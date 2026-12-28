@@ -213,6 +213,69 @@ describe('"Your permit may allow more time under {{state}} rules"', () => {
     const printed = answer({ permit_area: '25', permit_exception: [exception('resident', true, 'AREA 25 EXCEPTED')] })
     expect(showsMayAllowMore(printed, [permit({ area: 'Area 12' }), ACCESSIBLE])).toBe(true)
   })
+
+  // The UI review of December 2026: the recorded clearway reading (ef-clearway-resident) says "You can park
+  // here, Until 7:00 am", the clearway's start, and with a resident permit saved this line showed under it.
+  it("doesn't show at a clearway, a no stopping time, street sweeping or a tow-away area: no permit gives more time there", () => {
+    const weekly = (kind: NonNullable<ParkingRules['recurring_restrictions']>[number]['kind']) => ({
+      kind,
+      days: ['MO' as const],
+      start: '07:00',
+      end: '09:00',
+      week_of_month: [],
+      exceptions_text: '',
+      label: '',
+    })
+    const clearway = answer({ rules: 'Clearway 7-9am Mon-Fri; Tow Away Area', recurring_restrictions: [weekly('clearway')] })
+    expect(showsMayAllowMore(clearway, [RESIDENT])).toBe(false)
+    expect(showsMayAllowMore(answer({ recurring_restrictions: [weekly('no_stopping')] }), [RESIDENT, ACCESSIBLE])).toBe(false)
+    expect(showsMayAllowMore(answer({ recurring_restrictions: [weekly('street_cleaning')] }), [ACCESSIBLE])).toBe(false)
+    // The rules' own words, when the reader listed no weekly restriction.
+    expect(showsMayAllowMore(answer({ rules: 'No Stopping 7am-9am Mon-Fri; 2P 9am-6pm' }), [RESIDENT])).toBe(false)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm; Tow-away zone' }), [RESIDENT])).toBe(false)
+    // Another kind of weekly restriction, or a plain time limit, leaves it as it was.
+    expect(showsMayAllowMore(answer({ recurring_restrictions: [weekly('other')] }), [RESIDENT])).toBe(true)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm Mon-Fri' }), [RESIDENT])).toBe(true)
+  })
+
+  // The delta review of December 2026 (D3, UI-N6): the same kind of restriction, missed. No parking, which the
+  // reader gives as kind 'other'; loading, bus, taxi and the other zones kept for someone else; and street
+  // sweeping named only in the rules, as a re-check of a record saved before T3 has no weekly list.
+  it("doesn't show at a no parking time, a loading or bus zone, or street sweeping named only in the rules", () => {
+    const weekly = (kind: NonNullable<ParkingRules['recurring_restrictions']>[number]['kind'], label: string) => ({
+      kind,
+      days: ['MO' as const, 'TU' as const, 'WE' as const, 'TH' as const, 'FR' as const],
+      start: '16:30',
+      end: '18:30',
+      week_of_month: [],
+      exceptions_text: '',
+      label,
+    })
+    const noParking = answer({
+      rules: '2P 8am-4:30pm Mon-Fri; No Parking 4:30pm-6:30pm Mon-Fri',
+      recurring_restrictions: [weekly('other', 'No Parking 4:30pm-6:30pm Mon-Fri')],
+    })
+    expect(showsMayAllowMore(noParking, [ACCESSIBLE])).toBe(false)
+    // Kind 'other' named only in its label, with rules that don't say it.
+    expect(showsMayAllowMore(answer({ rules: '2P', recurring_restrictions: [weekly('other', 'No Parking')] }), [RESIDENT])).toBe(false)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm; Street Sweeping 1st Tue 7am-9am', recurring_restrictions: undefined }), [ACCESSIBLE])).toBe(false)
+    expect(showsMayAllowMore(answer({ rules: '2P 8am-6pm; Street cleaning Tue 7am-9am' }), [ACCESSIBLE])).toBe(false)
+    for (const rules of [
+      '1P 9am-4pm; Loading Zone 4pm-6pm Mon-Fri',
+      '2P 8am-6pm; Bus Zone 6pm-8pm',
+      '1P; Taxi Zone 10pm-6am',
+      '2P; Truck Zone 6am-10am',
+      '1P; Mail Zone 9am-5pm',
+      '2P; Works Zone 7am-5pm',
+      '2P 9am-4pm; No Standing 4pm-6pm',
+      '2P 9:30am-4pm; Bus Lane 4pm-7pm',
+    ]) {
+      expect(showsMayAllowMore(answer({ rules }), [RESIDENT]), rules).toBe(false)
+    }
+    // A weekly restriction of kind 'other' that keeps the car parked, or a plain time limit, still shows it.
+    expect(showsMayAllowMore(answer({ rules: '2P', recurring_restrictions: [weekly('other', '1P 4:30pm-6:30pm')] }), [RESIDENT])).toBe(true)
+    expect(showsMayAllowMore(answer({ rules: '1/2P 8am-6pm Mon-Sat' }), [ACCESSIBLE])).toBe(true)
+  })
 })
 
 describe('the permit time typed in from the sign', () => {
@@ -358,6 +421,22 @@ describe('the draft the result screen hands to the logger', () => {
     // A malformed permit is never taken.
     expect(withResultAnswers(draft, { permit_context: { ...context, type: 'disabled' } })).toBe(draft)
     expect(withResultAnswers(draft, { gate_acks: { meter_ticket: 'yes' } })).toBe(draft)
+    // Nor an answer the card never gives.
+    expect(withResultAnswers(draft, { saved_answer: 'maybe' })).toBe(draft)
+  })
+
+  it('takes the answer the card gave, the latest tap\'s after Cancel, and keeps the draft when it is the same', () => {
+    const draft = emptyLogDraft()
+    const stop = withResultAnswers(draft, { gate_acks: draft.gate_acks, permit_context: null, saved_answer: 'dont_park' })
+    expect(stop).not.toBe(draft)
+    expect(stop.saved_answer).toBe('dont_park')
+    expect('saved_answer' in draft).toBe(false)
+    // Save again with the same answer: the same draft.
+    expect(withResultAnswers(stop, { gate_acks: draft.gate_acks, permit_context: null, saved_answer: 'dont_park' })).toBe(stop)
+    // Back to the result, an answer changed, Save again: the card's answer at that tap.
+    expect(withResultAnswers(stop, { saved_answer: 'can_park' }).saved_answer).toBe('can_park')
+    // It never reaches the record through the draft's defaults: the sign logger saves it (sign mode only).
+    expect('saved_answer' in applyLogDraftDefaults({ id: 'r', rules: '2P' } as ParkingSession, stop)).toBe(false)
   })
 
   it('reaches the record: gate answers and permit context, never over what the record says itself', () => {

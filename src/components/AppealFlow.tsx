@@ -4,12 +4,15 @@ import type { AppealDraft, ParkingSession } from '../types'
 import type { CapturedNotice } from '../lib/notice-read'
 import { draftAppeal, type NoticeWhen } from '../lib/claude'
 import { resizeImageFile } from '../lib/image'
+import { useAutoGrow } from '../lib/use-auto-grow'
 import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import Icon from './Icon'
 import BrandMark from './BrandMark'
 import BackButton from './ui/BackButton'
 import Button from './ui/Button'
 import Card from './ui/Card'
+import Textarea from './ui/Textarea'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /**
@@ -66,6 +69,9 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
   const [stage, setStage] = useState<Stage>(() => (initialNotice ? { name: 'drafting' } : { name: 'capture' }))
   useScreenTitleFocus(stage.name)
   const [editedLetter, setEditedLetter] = useState<string>('')
+  // The letter's box is as tall as the letter: no scroll inside the page's
+  // scroll (design audit F43).
+  const letterRef = useAutoGrow(editedLetter)
   const [copied, setCopied] = useState(false)
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const libraryInputRef = useRef<HTMLInputElement>(null)
@@ -157,30 +163,32 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
     }
   }
 
+  // Every stage sits inside App's main landmark, so none renders another
+  // (one main on the page, audit A11Y-16).
   if (stage.name === 'drafting') {
     return (
-      <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <BrandMark className="w-20 h-20 mb-5 animate-pulse" />
-        <h2 className="font-display text-2xl font-extrabold text-paper-50">
+        <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50">
           {t('appeal.draftingHeader')}
-        </h2>
+        </ScreenTitle>
         <p className="text-sm mt-2" style={{ color: '#A9CFBE' }}>
           {t('appeal.draftingSub')}
         </p>
-      </main>
+      </div>
     )
   }
 
   if (stage.name === 'error') {
     return (
-      <main className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
+      <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
         <BackButton onClick={onBack}>{t('common.back')}</BackButton>
         <div className="w-16 h-16 rounded-full bg-accent-100 border-2 border-accent-500 text-accent-700 flex items-center justify-center mb-4 mx-auto">
           <Icon name="warning" className="w-8 h-8" />
         </div>
-        <h2 className="font-display text-2xl font-extrabold text-paper-50 text-center">
+        <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50 text-center">
           {t('appeal.errorHeader')}
-        </h2>
+        </ScreenTitle>
         <p role="alert" className="text-sm mt-3 mb-6 break-words text-center" style={{ color: '#A9CFBE' }}>{stage.message}</p>
         <button
           onClick={() => setStage({ name: 'capture' })}
@@ -188,7 +196,7 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
         >
           {t('appeal.tryDifferentPhoto')}
         </button>
-      </main>
+      </div>
     )
   }
 
@@ -199,10 +207,15 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
           {backLabel}
         </BackButton>
 
-        <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-2">
+        <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-2">
           {t('appeal.reviewHeader')}
-        </h2>
-        <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>{stage.draft.ticket_summary}</p>
+        </ScreenTitle>
+        {/* The draft is written in English for the council, whatever the
+            app's language: its summary, notes and subject are marked as
+            English for screen readers (audit A11Y-06). */}
+        <p lang="en" className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
+          {stage.draft.ticket_summary}
+        </p>
 
         {/* No verdict label: the model's evidence_strength ("strong
             evidence" and the like) is never shown. ParkProof doesn't rate a
@@ -212,17 +225,26 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
           <h3 className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-2">
             {t('appeal.strategy')}
           </h3>
-          <p className="text-sm text-ink-800 leading-relaxed">{stage.draft.notes}</p>
+          <p lang="en" className="text-sm text-ink-800 leading-relaxed">
+            {stage.draft.notes}
+          </p>
         </Card>
 
         <Card className="mb-4">
           <h3 className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-2">
             {t('appeal.subjectLine')}
           </h3>
-          <p className="font-display text-base font-bold text-ink-900">
+          <p lang="en" className="font-display text-base font-bold text-ink-900">
             {stage.draft.appeal_subject}
           </p>
         </Card>
+
+        {/* The caution comes before the letter, so it is read before the
+            letter is copied or downloaded (design audit F43: it sat under
+            the buttons). */}
+        <p className="text-xs mb-4 leading-relaxed" style={{ color: '#A9CFBE' }}>
+          {t('appeal.reviewDisclaimer')}
+        </p>
 
         <Card className="mb-6">
           <div className="flex items-baseline justify-between mb-2">
@@ -236,12 +258,19 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
               {t('appeal.resetDraft')}
             </button>
           </div>
-          <textarea
+          {/* ParkProof drafts the letter in English, for the council, in any
+              app language: lang="en" has a screen reader voice set to the
+              driver's language read it as English (WCAG 3.1.2). The box
+              grows with the letter (useAutoGrow), so the page is the only
+              thing that scrolls; its rows are the shortest it gets. */}
+          <Textarea
+            ref={letterRef}
             value={editedLetter}
             onChange={(e) => setEditedLetter(e.target.value)}
-            rows={16}
+            rows={6}
+            lang="en"
             aria-labelledby="appeal-letter-label"
-            className="w-full text-sm text-ink-900 bg-paper-50 border border-paper-300 rounded-xl p-3 leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-y"
+            className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-none overflow-hidden"
           />
         </Card>
 
@@ -256,27 +285,30 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
               offered when there is one. The standalone path (no session) keeps
               copy-to-clipboard as the way out. */}
           {session && (
+            // aria-disabled, not disabled, while it builds: it keeps focus,
+            // so a failure below is read out from where the driver is (audit A11Y-05).
             <button
-              onClick={handleDownloadPdf}
-              disabled={pdfBusy}
-              className="bg-white border border-paper-300 hover:border-brand-500 hover:text-brand-700 disabled:opacity-60 text-ink-900 font-medium py-3.5 rounded-xl transition-colors"
+              onClick={pdfBusy ? undefined : handleDownloadPdf}
+              aria-disabled={pdfBusy}
+              className="bg-white border border-paper-300 hover:border-brand-500 hover:text-brand-700 aria-disabled:opacity-60 text-ink-900 font-medium py-3.5 rounded-xl transition-colors"
             >
               {pdfBusy ? t('appeal.downloadingPdf') : t('appeal.downloadPdf')}
             </button>
           )}
         </div>
-        {pdfError && (
-          <div className="gf-card mt-3 bg-accent-50 p-3 text-sm">
-            <p className="font-display font-bold text-ink-900 mb-1">
-              {t('session.pdfErrorHeader')}
-            </p>
-            <p className="text-xs text-ink-700 leading-relaxed mt-1">{t('session.pdfErrorHelp')}</p>
-          </div>
-        )}
-
-        <p className="text-xs mt-4 text-center leading-relaxed" style={{ color: '#A9CFBE' }}>
-          {t('appeal.reviewDisclaimer')}
-        </p>
+        {/* The PDF's failure, in an alert region that is here before it
+            (audit A11Y-04), so a screen reader says it. Empty, it takes no
+            room. */}
+        <div role="alert">
+          {pdfError && (
+            <div className="gf-card mt-3 bg-accent-50 p-3 text-sm">
+              <p className="font-display font-bold text-ink-900 mb-1">
+                {t('session.pdfErrorHeader')}
+              </p>
+              <p className="text-xs text-ink-700 leading-relaxed mt-1">{t('session.pdfErrorHelp')}</p>
+            </div>
+          )}
+        </div>
       </div>
     )
   }
@@ -288,9 +320,9 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
         {backLabel}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">
         {t('appeal.captureHeader')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {session ? t('appeal.captureIntro') : t('appeal.captureIntroStandalone')}
       </p>

@@ -8,12 +8,18 @@ import { sessionTimezone } from '../lib/timezone'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { HISTORY_HEADING_ID } from '../lib/focus-targets'
 import { getWorkday, isActiveRecord } from '../lib/storage'
+import { clearStorageNotice, useStorageNotice } from '../lib/storage-notice'
+import { deviceTimeZone } from '../lib/recurring'
+import { dateLocaleFor, formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { historyEntries } from '../lib/workday-flow'
 import Icon from './Icon'
 import VerifiedSeal from './VerifiedSeal'
 import BackButton from './ui/BackButton'
 import { RecordThumbnail } from './RecordPhoto'
 import { DEV_KEY_ALIAS } from '../lib/evidence-chain'
+import ScreenTitle from './ui/ScreenTitle'
 
 /** Thumbnail priority for a row: the sign photo, then the surroundings photo, then the car photo. */
 const THUMB_ROLES = ['sign', 'ambient', 'car'] as const
@@ -34,9 +40,10 @@ function statusFor(
   now: number,
   t: TFunction,
   timeZone: string,
+  language: string,
 ): { label: string; color: string } {
   // An ended record reads "Ended ..." even if its expiry is still ahead.
-  const status = recordStatus(session, now, t, timeZone)
+  const status = recordStatus(session, now, t, timeZone, language)
   if (status.kind !== 'counting') return { label: status.label, color: 'text-ink-600' }
   const color =
     status.urgency === 'urgent' || status.urgency === 'expired'
@@ -60,6 +67,7 @@ function WorkdayRow({
   onOpen: () => void
 }) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const first = legs[0]
   const last = legs[legs.length - 1]
   const timeZone = sessionTimezone(first?.location ?? null)
@@ -78,7 +86,7 @@ function WorkdayRow({
           <p className="font-medium text-ink-900 truncate">{t('workday.history.row', { count: legs.length })}</p>
           {arrival && (
             <p className="text-xs text-ink-700 mt-0.5">
-              {arrival.toLocaleDateString('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' })}
+              {arrival.toLocaleDateString(dateLocaleFor(language), { timeZone, weekday: 'short', day: 'numeric', month: 'short' })}
             </p>
           )}
           {last?.location?.address && <p className="text-xs text-ink-700 mt-0.5 truncate">{last.location.address}</p>}
@@ -93,23 +101,60 @@ function WorkdayRow({
 
 export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props) {
   const { t } = useTranslation()
+  // Dates and times in the app's language (design audit F25).
+  const language = useAppLanguage()
   // Re-read on every records change, so a signature or a cloud pull that
   // lands while History is open shows up without leaving the screen.
   const sessions = useLiveRecords()
   const now = useNow()
+  // What quota recovery deleted on this device to make space, kept until the
+  // driver closes it here (audit A11Y-09, lib/storage-notice.ts): the toast
+  // that said so may never have been seen. The time is the phone's own, in
+  // the app's language like the sentence around it (design audit F25).
+  const storageNotice = useStorageNotice()
+  const storageWhen = storageNotice
+    ? formatInZone(storageNotice.at, deviceTimeZone(), { withYear: true, language })
+    : ''
+  // Close takes the notice and itself off the page: focus goes to the title.
+  useFocusAfterChange(storageNotice !== null, (wasShown) => (wasShown ? document.getElementById(HISTORY_HEADING_ID) : null))
 
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.backToHome')}</BackButton>
 
-      <h2
+      <ScreenTitle
         id={HISTORY_HEADING_ID}
         tabIndex={-1}
         className="font-display text-3xl font-extrabold text-paper-50 mb-1 outline-none"
       >
         {t('history.header')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>{t('history.intro')}</p>
+
+      {storageNotice && (
+        <div className="mb-6 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-2 min-w-0">
+            {storageNotice.evicted > 0 && (
+              <p className="text-sm text-amber-900 leading-snug">
+                {t('history.storageEvicted', { count: storageNotice.evicted, when: storageWhen })}
+              </p>
+            )}
+            {storageNotice.trimmedPhotosFrom > 0 && (
+              <p className="text-sm text-amber-900 leading-snug">
+                {t('history.storagePhotos', { count: storageNotice.trimmedPhotosFrom, when: storageWhen })}
+              </p>
+            )}
+          </div>
+          {/* The same 44 px box as the banners' Close on Home: its negative
+              margins reach into the notice's padding and the gap. */}
+          <button
+            onClick={clearStorageNotice}
+            className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
+          >
+            {t('common.close')}
+          </button>
+        </div>
+      )}
 
       {sessions.length === 0 ? (
         <div className="gf-card bg-white p-8 text-center">
@@ -142,7 +187,7 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
             // One zone for the whole row (the record's own, as on the record
             // screen), so arrival and "Ended ..." can't disagree.
             const timeZone = sessionTimezone(s.location)
-            const status = statusFor(s, now, t, timeZone)
+            const status = statusFor(s, now, t, timeZone, language)
             const arrival = new Date(s.arrived_at)
             return (
               <button
@@ -150,7 +195,11 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                 onClick={() => onOpen(s)}
                 className="gf-card text-left bg-white hover:bg-paper-50 p-4 transition-colors"
               >
-                <div className="flex items-start gap-3">
+                {/* At 200% text (or a larger default size) the thumbnail goes
+                    above the words and the date and address wrap: beside a
+                    thumbnail twice the size they were cut to "Mo…" and
+                    "Degr…" (review of 28 Dec, V-M1). */}
+                <div className="flex items-start gap-3 max-[18.75em]:flex-col">
                   {/* Thumbnail priority for the row: sign photo (translated
                       records) → surroundings photo (no-sign) → car photo →
                       placeholder square (no photo, or its bytes aren't on
@@ -187,15 +236,15 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                           }
                         />
                       )}
-                      <p className="font-medium text-ink-900 truncate">
-                        {arrival.toLocaleDateString('en-AU', {
+                      <p className="font-medium text-ink-900 truncate max-[18.75em]:whitespace-normal">
+                        {arrival.toLocaleDateString(dateLocaleFor(language), {
                           timeZone,
                           weekday: 'short',
                           day: 'numeric',
                           month: 'short',
                         })}
                         {' · '}
-                        {arrival.toLocaleTimeString('en-AU', {
+                        {arrival.toLocaleTimeString(dateLocaleFor(language), {
                           timeZone,
                           hour: 'numeric',
                           minute: '2-digit',
@@ -203,10 +252,15 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                       </p>
                     </div>
                     {s.location?.address && (
-                      <p className="text-xs text-ink-700 mt-0.5 truncate">{s.location.address}</p>
+                      <p className="text-xs text-ink-700 mt-0.5 truncate max-[18.75em]:whitespace-normal">{s.location.address}</p>
                     )}
+                    {/* The sign's rules are the reader's English (audit A11Y-06). */}
                     <p className="text-xs text-ink-600 mt-0.5 line-clamp-2">
-                      {s.no_sign ? t(isNoSignReadRecord(s) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge') : s.rules}
+                      {s.no_sign ? (
+                        t(isNoSignReadRecord(s) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge')
+                      ) : (
+                        <span lang="en">{s.rules}</span>
+                      )}
                     </p>
                     <p className={`text-xs font-semibold mt-1 ${status.color}`}>{status.label}</p>
                   </div>

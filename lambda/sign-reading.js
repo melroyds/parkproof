@@ -6,10 +6,14 @@
 // built-ins, so the browser can import it too (T4 can check saved permits
 // with these exact rules before sending them).
 //
-// Two kinds of input, two policies:
+// Three kinds of input, three policies:
 // - user_permits and parking_state are typed or chosen on the phone and go
 //   into the prompt. They are untrusted: anything outside the contract is
 //   rejected with HTTP 400 (SignInputError), never repaired.
+// - app_language is the language the app is set to. Anything but one of
+//   APP_LANGUAGES' codes means English, never a 400, and the code itself
+//   never reaches the prompt: the user message names the language from the
+//   fixed list.
 // - The model's answer and the refresh-mode echoes (prior_sign_status and
 //   friends, which are earlier model answers stored on the phone) are
 //   normalised: wrong enums fall back to a stated default, strings lose
@@ -155,14 +159,48 @@ export function validateParkingState(value) {
 }
 
 /**
- * Checks the request fields T3 added. Run before any work is queued, so a
- * bad request is a 400 at once rather than a failed job later.
+ * The app's languages (SUPPORTED_LANGUAGES in src/lib/i18n.ts, a test keeps
+ * the two lists equal) and the English name the sign reader's user message
+ * gives each (design audit F4). Punjabi names its script, Gurmukhi, the one
+ * the app's Punjabi is written in.
+ */
+export const APP_LANGUAGES = Object.freeze({
+  en: 'English',
+  'zh-CN': 'Simplified Chinese',
+  vi: 'Vietnamese',
+  id: 'Indonesian',
+  ko: 'Korean',
+  it: 'Italian',
+  el: 'Greek',
+  hi: 'Hindi',
+  pa: 'Punjabi (Gurmukhi script)',
+})
+
+/**
+ * The language a /sign-translate request asks the reading's words in: one
+ * of APP_LANGUAGES' codes, exactly as the app sends it ('zh-CN', not 'zh'
+ * or 'ZH-CN'). Anything else (missing, unknown, another case, not a string)
+ * is 'en' and never an error: an app that predates the field, or names a
+ * language this server doesn't know yet, still gets its reading, in English
+ * as before.
+ *
+ * @returns {keyof typeof APP_LANGUAGES}
+ */
+export function readAppLanguage(value) {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(APP_LANGUAGES, value) ? value : 'en'
+}
+
+/**
+ * Checks the request fields T3 added, and reads the app language (audit
+ * F4), which is never rejected. Run before any work is queued, so a bad
+ * request is a 400 at once rather than a failed job later.
  */
 export function validateTranslateExtras(body) {
   const b = isPlainObject(body) ? body : {}
   return {
     user_permits: validateUserPermits(b.user_permits),
     parking_state: validateParkingState(b.parking_state),
+    app_language: readAppLanguage(b.app_language),
   }
 }
 

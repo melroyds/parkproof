@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "Language",
-    "tooltipPrefix": "Switch app language to"
+    "tooltipPrefix": "Switch app language to",
+    "loadFailed": "Couldn't load this language. Check your connection and try again."
   },
   "swUpdate": {
     "available": "New version available",
@@ -298,7 +299,8 @@
       "kicker": "ACCESSIBLE PARKING PERMIT REQUIRED",
       "header": "This bay is reserved for permit holders",
       "copy": "Parking here without a valid accessible parking permit clearly displayed is an offence. In Victoria the fine is $400 or more, and the bay is reserved for people who need it. If you don't have one, scan a different spot.",
-      "ack": "I have a valid accessible parking permit clearly displayed in my vehicle"
+      "ack": "I have a valid accessible parking permit clearly displayed in my vehicle",
+      "copyNoAmount": "Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot."
     },
     "permitZone": {
       "kicker": "PERMIT ZONE",
@@ -323,12 +325,38 @@
       "accessibleNo": "Then the permit can't be used for this park. Don't park in the accessible bay.",
       "forThisCarQuestion": "Is this permit for this car, and displayed or registered to it?",
       "forThisCarNo": "Then the permit can't be used for this park. Don't park in this permit zone without a valid permit for it.",
-      "noStandardApplies": "Then the permit can't be used for this park. Only the standard answer applies.",
+      "noStandardApplies": "Then the permit can't be used for this park. Only the answer without a permit applies.",
       "timeToggle": "Does the sign give your permit a later time?",
       "timeLabel": "Your permit time on this sign ends at",
       "timeHint": "Read it from the sign. ParkProof doesn't work out permit times.",
       "timeSet": "Your reminders will count down to {{time}}, the time you entered, with one more when the standard limit ends.",
-      "timeNotLater": "That time isn't later than the standard limit, so your reminders stay with the standard limit."
+      "timeNotLater": "That time isn't later than the standard limit, so your reminders stay with the standard limit.",
+      "accessibleHolderQuestion": "The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed."
+    },
+    "answer": {
+      "accessibleOnly": "Accessible permit holders only",
+      "permitHoldersOnly": "Permit holders only",
+      "permitAreaOnly": "Permit Area {{area}} holders only",
+      "noPermitDontPark": "Don't park here without a permit.",
+      "withoutPermit": "Without a permit",
+      "payToPark": "You can park if you pay",
+      "probably": "You can probably park here",
+      "probablyUntil": "Probably until {{when}}",
+      "checkEndTime": "Check the end time on the sign before you leave the car.",
+      "checkSign": "Check the sign before you leave the car.",
+      "reasonLowConfidence": "ParkProof isn't sure it read this sign right."
+    },
+    "scope": {
+      "left": "Left arrow",
+      "right": "Right arrow",
+      "up": "Up arrow",
+      "down": "Down arrow",
+      "both": "Both directions",
+      "wholeSign": "Whole sign",
+      "bay": "Bay {{number}}"
+    },
+    "symbol": {
+      "accessible": "Accessible parking symbol"
     }
   },
   "logger": {
@@ -529,7 +557,11 @@
     "emptyHelp": "Scan a sign and log a park. It'll appear here.",
     "expired": "Expired",
     "noExpiry": "No expiry",
-    "noSignBadge": "No posted restrictions captured"
+    "noSignBadge": "No posted restrictions captured",
+    "storageEvicted_one": "On {{when}}, your device storage was full, so {{count}} older parking record was deleted to make space.",
+    "storageEvicted_other": "On {{when}}, your device storage was full, so {{count}} older parking records were deleted to make space.",
+    "storagePhotos_one": "On {{when}}, your device storage was full, so the photo from {{count}} older parking record was removed to make space.",
+    "storagePhotos_other": "On {{when}}, your device storage was full, so photos from {{count}} older parking records were removed to make space."
   },
   "session": {
     "header": "Parking record",
@@ -667,12 +699,12 @@
     "signOutCopy": "Your local records stay on this device. You can sign back in any time.",
     "signOutCta": "Sign out",
     "deleteHeader": "Delete account",
-    "deleteCopy": "Removes your account, every cloud-stored record, and every photo from S3. Irreversible. Local records on this device are also cleared as part of the sign-out that follows.",
+    "deleteCopy": "Removes your account, and every cloud-stored record and photo. Irreversible. Local records on this device are also cleared as part of the sign-out that follows.",
     "deleteStart": "I want to delete my account",
-    "deleteConfirmLabel": "Type DELETE to confirm",
+    "deleteConfirmLabel": "Type {{word}} to confirm",
     "deleteForever": "Delete forever",
     "deleting": "Deleting…",
-    "deleteTypoError": "Please type DELETE in capitals to confirm.",
+    "deleteTypoError": "Please type {{word}} to confirm.",
     "youSignedOut": "You're signed out.",
     "pushHeader": "Push notifications on this device",
     "pushCopy": "Push lets reminders reach this device when ParkProof is closed. Turning it on sets no reminder by itself. Tap Remind me on a parking record to set one. It's set up per browser on each device, separate from your account.",
@@ -684,7 +716,8 @@
     "pushDenied": "You've blocked notifications for this site. To enable, change the permission in your browser's site settings, then revisit this page.",
     "pushRequesting": "Asking your browser…",
     "pushErrorRetry": "Couldn't enable. Try again",
-    "accountDeletedNotice": "Your account was deleted, so you're signed out on this device. Your records on this device are still here."
+    "accountDeletedNotice": "Your account was deleted, so you're signed out on this device. Your records on this device are still here.",
+    "deleteConfirmWord": "DELETE"
   },
   "privacy": {
     "header": "Privacy",
@@ -732,7 +765,9 @@
     "anonymousPermits": "<strong>A permit you use for a park</strong>: its type, its area or zone and any permit time you entered are kept with that record. Signing the record sends a fingerprint of these details, not the details, along with your answers to the permit questions. Deleting a permit in Settings doesn't change records already saved. Deleting the record removes them.",
     "signedInPermits": "<strong>Permit details</strong> kept with a record (the type, area or zone and any permit time you entered, for a park where you used a saved permit) are stored with that record in AWS DynamoDB. Your saved permits in Settings aren't. Deleting the record removes them.",
     "anonymousWeeklyPush": "<strong>Weekly reminders by push</strong>, if you turn them on: each reminder's name and any address you entered, its days, times, repeat pattern and time zone, when it should remind you, and its notification text go to <strong>ParkProof's server</strong>, with a random ID for this device. The server keeps them while the reminder is on, so it can go out every week. They're deleted when you pause or delete the reminder or switch off its notifications, the next time ParkProof is open and online. Each time ParkProof sends them, the server keeps them for 90 days at most. ParkProof sends them again from time to time while you keep opening it, so if you stop, they're deleted within 90 days of the last time you opened ParkProof.",
-    "rightsDeleteOtherDevices": "When you delete your account, we keep its random ID and the deletion time for a few days, so a device still signed in to it can't upload records again. Our server's logs also record that ID when you delete the account and each time such a device is refused, with what was asked for, whether each step worked and how many records and photos were removed. If a record from such a device can't be removed, the log also gives that record's random ID. The logs are deleted after 90 days. Your records on another device stay on that device until you delete them there."
+    "rightsDeleteOtherDevices": "When you delete your account, we keep its random ID and the deletion time for a few days, so a device still signed in to it can't upload records again. Our server's logs also record that ID when you delete the account and each time such a device is refused, with what was asked for, whether each step worked and how many records and photos were removed. If a record from such a device can't be removed, the log also gives that record's random ID. The logs are deleted after 90 days. Your records on another device stay on that device until you delete them there.",
+    "anonymousScanLanguage": "Each scan and re-check also sends the language ParkProof is set to, so questions and notes about the sign can come back in that language.",
+    "rightsDeletedRecords": "When you delete a record, we keep its random ID and when you deleted it, so your other devices signed in to your account can remove it as well. Deleting your account removes these."
   },
   "loading": {
     "step1": "Reading the sign…",
@@ -791,7 +826,9 @@
     "notANotice": "That photo doesn't look like a parking fine notice. Take a photo of the infringement notice itself.",
     "noticeHeavyLoad": "ParkProof is busy right now and couldn't finish reading the notice in time. Wait a minute and try again.",
     "noticeImageTooLarge": "That photo is too large. Try another photo of the notice.",
-    "deleteAccountFailed": "Couldn't finish deleting your account. Your records on this device are still here. Check your connection, then try again."
+    "deleteAccountFailed": "Couldn't finish deleting your account. Your records on this device are still here. Check your connection, then try again.",
+    "signOutage": "ParkProof can't read signs right now. It isn't your photo. Try again in a few minutes.",
+    "tryAgainSamePhoto": "Try again with the same photo"
   },
   "pdf": {
     "common": {
@@ -861,8 +898,8 @@
       "gpsNoticeTitle": "GPS accuracy notice",
       "gpsNoticeBody": "The GPS reading at capture time was {{accuracy}}, wider than typical for evidence purposes. The coordinates above identify a point within that radius, not an exact spot. Common causes: indoor / multi-storey carparks, Starlink or VPN connections, or weak satellite signal. Reviewers should weight the captured address against this radius.",
       "statement": "This is a record of a parking event made with ParkProof. Times marked as phone times come from the driver's phone. Statements marked as the driver's are the driver's own. It is not a legal finding about what happened. The council or court decides that.",
-      "guidanceFree": "Free to park. Move by {{when}}.",
-      "guidanceFreeNoExpiry": "Free to park. No expiry shown on the sign.",
+      "guidanceFree": "You can park. Move by {{when}}.",
+      "guidanceFreeNoExpiry": "You can park. No expiry shown on the sign.",
       "guidanceExpired": "Parking time ended at {{when}}.",
       "signing": {
         "devKey": "{{time}}, with a development key. It can't be checked with ParkProof's published key.",
@@ -1563,7 +1600,10 @@
     "homeScreenIos": "Add ParkProof to your Home Screen: tap Share, then Add to Home Screen. Records you save from the Home Screen app stay with the app. Records already saved in Safari stay in Safari and don't move to the app.",
     "homeScreenOther": "Add ParkProof to your Home Screen from your browser's menu (Install app, or Add to Home screen).",
     "signIn": "Sign in to back up",
-    "dismiss": "Not now"
+    "dismiss": "Not now",
+    "bodySafari": "Your records and their signed photos are kept only in this browser. Safari can clear them if you don't open ParkProof for a while.",
+    "bodyOther": "Your records and their signed photos are kept only in this browser, on this device. Clearing the browser's data deletes them.",
+    "addToHomeScreen": "Add to Home Screen"
   },
   "evidenceFile": {
     "download": "Download evidence file",
@@ -1689,5 +1729,20 @@
     "offerShare": "You can send them a link to where the car is.",
     "line": "Your record says the car was handed to {{to_driver}} at {{time}} (phone clock).",
     "lineFromTo": "Your record says {{from_driver}} handed the car to {{to_driver}} at {{time}} (phone clock)."
+  },
+  "fileCheck": {
+    "title": "Check an evidence file",
+    "intro": "Choose a ParkProof evidence file (.json) to check its signatures and photos in this browser. Nothing is uploaded.",
+    "choose": "Choose evidence file",
+    "pdfNote": "A PDF can't be checked here. Use the commands on the <a>signature check page</a>, or ask the driver for the evidence file.",
+    "isPdf": "This file is a PDF, so it can't be checked here. Use the commands on the signature check page, or ask the driver for the evidence file.",
+    "unreadable": "This file can't be checked. It isn't a ParkProof evidence file, or it was changed so it can't be read.",
+    "tooBig": "This file is too big to be a ParkProof evidence file.",
+    "validPhotosNotInFile_one": "{{count}} signature is valid. Some photos aren't in this file, so they couldn't be compared with their fingerprints. That doesn't show what the record says is true.",
+    "validPhotosNotInFile_other": "All {{count}} signatures are valid. Some photos aren't in this file, so they couldn't be compared with their fingerprints. That doesn't show what the record says is true.",
+    "chainBroken": "Its place in the record can't be checked. The part signed before it is missing from this file or doesn't match.",
+    "photoNotInFile": "Photo not in this file. Signed fingerprint {{fingerprint}}.",
+    "photoNotInFileDevKey": "Photo not in this file. Fingerprint {{fingerprint}}. Signed with a development key.",
+    "photoUnsigned": "No valid signature carries this photo's fingerprint, so it can't be checked."
   }
 }

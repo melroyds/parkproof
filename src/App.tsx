@@ -21,6 +21,7 @@ import DepartureSheet, { type DepartureConfirmation } from './components/Departu
 import BackupPrompt from './components/BackupPrompt'
 import LandingFeatures from './components/LandingFeatures'
 import AboutFeatures from './components/AboutFeatures'
+import EvidenceFileCheck from './components/EvidenceFileCheck'
 import LanguageSelector from './components/LanguageSelector'
 import BrandMark from './components/BrandMark'
 import Icon from './components/Icon'
@@ -38,6 +39,9 @@ import WorkdayStart, { type WorkdayStartInput } from './components/WorkdayStart'
 import WorkdayCard from './components/WorkdayCard'
 import WorkdayView from './components/WorkdayView'
 import WorkdayEndDialog from './components/WorkdayEndDialog'
+import Toast, { type ToastNotice } from './components/Toast'
+import ScreenTitle, { DocumentTitle } from './components/ui/ScreenTitle'
+import { isPhotoProblem } from './lib/api'
 import { refreshInterpretation, translateSign } from './lib/claude'
 import {
   deleteSession,
@@ -61,6 +65,8 @@ import {
   updateSession,
 } from './lib/storage'
 import { deleteSessionPhotos, sweepOrphanPhotos } from './lib/photo-store'
+import { RECORD_DELETED_ELSEWHERE_EVENT, type RecordDeletedElsewhereDetail } from './lib/record-removal'
+import { recordStorageLoss } from './lib/storage-notice'
 import {
   getSessionPhoto,
   notifyPhotoSourceChanged,
@@ -73,6 +79,7 @@ import { useRecurringInTabReminders, useRecurringRules } from './lib/use-recurri
 import { recurringHomeCount, recurringHomeNext } from './lib/recurring-copy'
 import { useRecurringPushSync } from './lib/use-recurring-push'
 import {
+  forgetRecordSigningState,
   holdAddendumSigning,
   installSigningTriggers,
   permitCommitmentFor,
@@ -83,8 +90,9 @@ import {
   setSignedRecordListener,
   signNewRecord,
 } from './lib/signing'
+import { notePendingDelete } from './lib/pending-deletes'
 import { applyLogDraftDefaults } from './lib/evidence-chain'
-import { logDraftFromProfile, signReaderExtras, usablePermits } from './lib/profile'
+import { logDraftFromProfile, permitsForParkingState, signReaderExtras, usablePermits } from './lib/profile'
 import { withResultAnswers } from './lib/permit-answer'
 import { parkingStateForCoords, parkingStateForRecord } from './lib/parking-state'
 import {
@@ -93,6 +101,7 @@ import {
   noSignReadingOf,
   refreshPriorOf,
   viewForReading,
+  withSingleOptionMerged,
   type NoSignReading,
   type ReadingView,
 } from './lib/sign-result'
@@ -125,6 +134,7 @@ import { clearDeepLinkParams, parseDeepLink } from './lib/deep-link'
 import { useBackNavigation } from './lib/use-back-nav'
 import { useScreenScroll } from './lib/use-screen-scroll'
 import { useScreenTitleFocus } from './lib/use-focus-after-change'
+import { useAppLanguage } from './lib/use-app-language'
 import { isWorkdayEnabled } from './lib/features'
 import {
   firstStopOffer,
@@ -173,6 +183,17 @@ interface RecordView {
    */
   back?: 'home' | 'actives'
 }
+
+/**
+ * What the error screen's Try again reads again, without a new photo
+ * (design audit F13): the photo just sent, with its place and capture time,
+ * or a record's re-check. Only for a failure that isn't the photo's own
+ * (isPhotoProblem): an outage, a timeout, a busy server or no connection.
+ * It is the driver's tap, and a paid read once it reaches the server.
+ */
+type ReadRetry =
+  | { kind: 'photo'; dataUrl: string; mediaType: string; coords: Coords; meta: PhotoCaptureMeta }
+  | { kind: 'recheck'; session: ParkingSession }
 
 interface ScanView<N extends 'clarify' | 'result' | 'logging' | 'noReadableSign'> {
   name: N
@@ -270,6 +291,11 @@ export type View =
   /** `back`: the screen the policy was opened from, when not home. */
   | { name: 'privacy'; back?: 'settings' | 'account' }
   | { name: 'about' }
+  /**
+   * "Check an evidence file" (design audit F31): opened by /verify's button
+   * (?check=open, where its Back goes home) or from About (`back: 'about'`).
+   */
+  | { name: 'check'; back?: 'about' }
   /** Street sweeping and weekly reminders: the list and its editor (T5a). */
   | { name: 'recurring' }
   /**
@@ -278,7 +304,8 @@ export type View =
    * the address bar.
    */
   | { name: 'shared'; token: string }
-  | { name: 'error'; message: string; offline?: boolean }
+  /** `retry`: a failed reading Try again sends again (ReadRetry). Without one, Try again opens the camera. */
+  | { name: 'error'; message: string; offline?: boolean; retry?: ReadRetry }
 
 /**
  * The departure sheet while it is open: the record being ended, the GPS fix
@@ -358,6 +385,8 @@ function backViewFor(view: View): View | null {
         : view.back === 'account'
           ? { name: 'account' }
           : { name: 'home' }
+    case 'check':
+      return view.back === 'about' ? { name: 'about' } : { name: 'home' }
     case 'scan':
     case 'loading':
     case 'clarify':
@@ -426,6 +455,24 @@ function screenKeyFor(view: View): string {
   }
 }
 
+/**
+ * Does this view show the record `id`: its screen, an appeal letter for it,
+ * or the reminder screen after saving it? Such a view leaves for History
+ * when the record goes because it was deleted on another device
+ * (lib/record-removal.ts), the way it does after a delete here.
+ */
+function viewShowsRecord(view: View, id: string): boolean {
+  switch (view.name) {
+    case 'session':
+    case 'remind':
+      return view.session.id === id
+    case 'appeal':
+      return view.session?.id === id || view.record?.session.id === id
+    default:
+      return false
+  }
+}
+
 function stripDataUrlPrefix(dataUrl: string): string {
   return dataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
 }
@@ -467,31 +514,6 @@ function settleSyncRun(run: Promise<InitialSyncResult>, setUnreachable: (unreach
 }
 
 /**
- * Transient bottom-of-screen notice. Used for save-time events the user would
- * otherwise never learn about: a photo that failed to back up to the cloud, or
- * evidence photos stripped to recover localStorage quota.
- */
-function Toast({ message, onClose }: { message: string | null; onClose: () => void }) {
-  const { t } = useTranslation()
-  if (!message) return null
-  return (
-    <div
-      role="alert"
-      className="fixed safe-bottom-4 safe-inset-x-4 z-50 max-w-md mx-auto bg-ink-900 text-white rounded-xl shadow-sm p-4 flex items-start gap-3"
-    >
-      <p className="text-sm leading-relaxed flex-1">{message}</p>
-      <button
-        onClick={onClose}
-        aria-label={t('common.close')}
-        className="text-white/70 hover:text-white text-sm font-semibold shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center -my-2.5 -mr-2"
-      >
-        ✕
-      </button>
-    </div>
-  )
-}
-
-/**
  * Views a share link opened in an already open tab may replace at once
  * (T7). Every other view is mid-flow (a scan being read, the logger with
  * unsaved photos, a form being filled in): there the link waits, and opens
@@ -506,6 +528,8 @@ const SHARE_SAFE_VIEWS: ReadonlySet<View['name']> = new Set<View['name']>([
   'shared',
   'privacy',
   'about',
+  // A check's result is a file away: nothing is lost.
+  'check',
   'error',
 ])
 
@@ -526,6 +550,8 @@ function App() {
     }
     if (initialLink?.kind === 'privacy') return { name: 'privacy' }
     if (initialLink?.kind === 'recurring') return { name: 'recurring' }
+    // /verify's button: straight to the check, with no welcome screen first.
+    if (initialLink?.kind === 'check') return { name: 'check' }
     return { name: 'home' }
   })
   const [feedbackOpen, setFeedbackOpen] = useState(() => initialLink?.kind === 'feedback')
@@ -549,8 +575,16 @@ function App() {
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
-  // Transient save-time notice (quota recovery, photo-sync failure). Auto-clears.
-  const [notice, setNotice] = useState<string | null>(null)
+  // Save-time notice (quota recovery, photo-sync failure), shown by Toast.
+  // The storage notices stay until closed (audit A11Y-09); the photo one
+  // closes by itself, and never replaces a storage notice still showing:
+  // the record keeps its own line for the photo, with a Retry.
+  const [notice, setNotice] = useState<ToastNotice | null>(null)
+  const showNotice = (next: ToastNotice) => setNotice((shown) => (shown?.sticky && !next.sticky ? shown : next))
+  // The notice a toast has read out, handed to the toast on each screen, so
+  // a notice that goes with the driver to the next screen isn't read out
+  // there again (Toast.tsx).
+  const [noticeAnnounced, setNoticeAnnounced] = useState<ToastNotice | null>(null)
   // The "I've left" departure sheet, open over home or the record screen.
   const [departureSheet, setDepartureSheet] = useState<DepartureSheetState | null>(null)
   // Set when Confirm I've left takes a record to its top (confirmDeparture),
@@ -576,30 +610,50 @@ function App() {
   const [syncError, setSyncError] = useState(false)
   const auth = useAuth()
   const { t } = useTranslation()
+  // Home's dates and times in the app's language (design audit F25).
+  const appLanguage = useAppLanguage()
 
+  // A record the driver deleted on another device goes from this device at
+  // the next sync, or when the server refuses its upload
+  // (lib/record-removal.ts). If it is on screen (its record screen, an
+  // appeal letter for it, its reminder screen), the app leaves it for
+  // History, as after a delete here, and a sheet open for it (I've left,
+  // Share) closes. Home's card and the lists update through the
+  // records-changed event. No notice says so: the driver deleted it.
   useEffect(() => {
-    if (!notice) return
-    const id = setTimeout(() => setNotice(null), 7000)
-    return () => clearTimeout(id)
-  }, [notice])
+    const onDeletedElsewhere = (e: Event) => {
+      const id = (e as CustomEvent<RecordDeletedElsewhereDetail>).detail?.id
+      if (typeof id !== 'string') return
+      setDepartureSheet((sheet) => (sheet?.session.id === id ? null : sheet))
+      setShareSheet((sheet) => (sheet?.id === id ? null : sheet))
+      setView((current) => (viewShowsRecord(current, id) ? { name: 'history' } : current))
+    }
+    window.addEventListener(RECORD_DELETED_ELSEWHERE_EVENT, onDeletedElsewhere)
+    return () => window.removeEventListener(RECORD_DELETED_ELSEWHERE_EVENT, onDeletedElsewhere)
+  }, [])
 
   // Any write that only fitted after quota recovery stripped photos from or
   // deleted older records tells the driver, including the background
   // evidence-chain writes (link 0 and link 1 bundles, the departure
   // catch-up) that land after the save itself. Silently deleting evidence
   // contradicts the whole "your evidence is safe" promise. Whole records
-  // deleted is the bigger loss, so it gets its own message.
+  // deleted is the bigger loss, so it gets its own message. The toast stays
+  // until it is closed, and the loss is kept for History too, until the
+  // driver closes it there (audit A11Y-09, lib/storage-notice.ts).
   useEffect(
     () =>
       subscribeStorageRecovered((report) => {
         console.info(
           `[storage] freed space: stripped photos from ${report.trimmedPhotosFrom}, evicted ${report.evicted} old record(s).`,
         )
-        setNotice(
-          report.evicted > 0
-            ? t('errors.storageEvicted', { count: report.evicted })
-            : t('errors.storageRecovered', { count: report.trimmedPhotosFrom }),
-        )
+        recordStorageLoss(report)
+        setNotice({
+          text:
+            report.evicted > 0
+              ? t('errors.storageEvicted', { count: report.evicted })
+              : t('errors.storageRecovered', { count: report.trimmedPhotosFrom }),
+          sticky: true,
+        })
       }),
     [t],
   )
@@ -866,7 +920,11 @@ function App() {
       // business permit) and the state the car is parked in, when the
       // coordinates place it without doubt (T4 item 3).
       const profile = loadProfile()
-      const result = await translateSign(base64, mediaType, coords, signReaderExtras(profile, parkingStateForCoords(coords)))
+      // A clarification with one position has nothing to pick: that
+      // position's answer and flags are the reading (withSingleOptionMerged).
+      const result = withSingleOptionMerged(
+        await translateSign(base64, mediaType, coords, signReaderExtras(profile, parkingStateForCoords(coords))),
+      )
       if (seq !== readSeq.current) return
       // The new record's driver defaults to the name saved in Settings. A
       // scan while a workday is between moves is its next stop (T6b item 6):
@@ -879,7 +937,13 @@ function App() {
     } catch (err) {
       if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
-      setView({ name: 'error', message, offline: isOffline() })
+      // Try again sends this photo again, unless the photo is the trouble
+      // (its sign unreadable, the file too big or the wrong kind): then a
+      // new one is needed, and the camera opens.
+      const retry: ReadRetry | undefined = isPhotoProblem(err)
+        ? undefined
+        : { kind: 'photo', dataUrl, mediaType, coords, meta: signPhotoMeta }
+      setView({ name: 'error', message, offline: isOffline(), retry })
     }
   }
 
@@ -988,8 +1052,21 @@ function App() {
     } catch (err) {
       if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
-      setView({ name: 'error', message, offline: isOffline() })
+      // A re-check sends no photo: Try again runs the same re-check.
+      setView({ name: 'error', message, offline: isOffline(), retry: { kind: 'recheck', session } })
     }
+  }
+
+  /**
+   * The error screen's Try again, for a reading that failed through no
+   * fault of its photo (design audit F13): the same photo, or the same
+   * re-check, read again through the same path, so readSeq drops its
+   * answer if the driver goes back meanwhile. One tap, one read: nothing
+   * waits to send itself later, offline or not.
+   */
+  const retryRead = (retry: ReadRetry) => {
+    if (retry.kind === 'photo') void handleCapture(retry.dataUrl, retry.mediaType, retry.coords, retry.meta)
+    else void handleReuseSession(getSession(retry.session.id) ?? retry.session)
   }
 
   /**
@@ -1134,7 +1211,7 @@ function App() {
             } catch (e) {
               console.warn('[sync] could not flag photo-sync failure:', e)
             }
-            setNotice(t('errors.photoSyncFailed'))
+            showNotice({ text: t('errors.photoSyncFailed'), sticky: false })
           }
         })
       }
@@ -1334,6 +1411,11 @@ function App() {
     />
   )
 
+  // The save-time notice, on the four screens that show it (each its own
+  // toast, sharing what was read out).
+  const toastView = (
+    <Toast notice={notice} onClose={() => setNotice(null)} announced={noticeAnnounced} onAnnounced={setNoticeAnnounced} />
+  )
   const departureSheetView = departureSheet ? (
     <DepartureSheet
       session={departureSheet.session}
@@ -1476,9 +1558,10 @@ function App() {
 
   /**
    * The ONE delete path. The record screen only asks (after its confirm);
-   * this deletes the record and its photo-store photos, mirrors the delete
-   * to the cloud when signed in, cancels push and in-tab reminders, and
-   * goes back to History.
+   * this deletes the record and its photo-store photos, keeps the delete
+   * until the server confirms it, mirrors it to the cloud when signed in,
+   * forgets the record's signing state, cancels push and in-tab reminders,
+   * and goes back to History.
    */
   const handleDeleteRecord = (session: ParkingSession) => {
     try {
@@ -1494,12 +1577,18 @@ function App() {
       setView({ name: 'history' })
       return
     }
+    // Signed in or out: a delete the server hasn't confirmed is sent by the
+    // next sync after a sign-in or a reconnect, so the record can't come
+    // back from the cloud (pending-deletes.ts).
+    notePendingDelete(session.id)
     // Fire-and-forget; the local delete is authoritative for this device.
     if (auth.user) {
       void deleteCloudSession(session.id).catch((err) => {
         console.warn('[sync] cloud delete failed:', err)
       })
     }
+    // As for a record deleted on another device (record-removal.ts).
+    forgetRecordSigningState(session.id)
     // Stale pushes or in-tab alerts for a record the driver has thrown away
     // would be jarring. Best-effort, as on the end path.
     void cancelPushReminders(session.id)
@@ -1562,9 +1651,9 @@ function App() {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <BrandMark className="w-20 h-20 mb-5 animate-pulse" />
-        <h2 className="font-display text-2xl font-extrabold text-paper-50">
+        <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50">
           {t('auth.signingIn')}
-        </h2>
+        </ScreenTitle>
       </main>
     )
   }
@@ -1650,25 +1739,28 @@ function App() {
   }
 
   if (view.name === 'error') {
+    const retry = view.retry
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
         <div className="w-16 h-16 rounded-full bg-amber-50 border-2 border-amber-400 text-amber-700 flex items-center justify-center mb-4">
           <Icon name="warning" className="w-8 h-8" />
         </div>
         <div role="alert">
-          <h2 className="font-display text-2xl font-extrabold text-paper-50">
+          <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50">
             {view.offline ? t('errors.offlineTitle') : t('errors.somethingWrong')}
-          </h2>
+          </ScreenTitle>
           <p className="text-sm mt-3 mb-6 break-words" style={{ color: '#A9CFBE' }}>
             {view.offline ? t('errors.offlineBody') : view.message}
           </p>
         </div>
         <div className="flex flex-col gap-2 w-full">
+          {/* With a reading to send again, Try again sends the same photo
+              (or re-check), and says so; otherwise it opens the camera. */}
           <button
-            onClick={openScan}
+            onClick={retry ? () => retryRead(retry) : openScan}
             className="bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 text-white font-semibold py-3 rounded-xl shadow-sm shadow-brand-900/10 transition-colors"
           >
-            {t('errors.tryAgain')}
+            {retry?.kind === 'photo' ? t('errors.tryAgainSamePhoto') : t('errors.tryAgain')}
           </button>
           <button
             onClick={goBack}
@@ -1697,6 +1789,9 @@ function App() {
   }
 
   if (view.name === 'result') {
+    // The state for "under {{state}} rules", the accessible bay's fine, and
+    // which saved permits the screen may use (see below).
+    const parkingState = parkingStateForCoords(view.coords)
     return (
       <main className="min-h-screen">
         <ParkingResult
@@ -1721,14 +1816,17 @@ function App() {
           }
           onRetake={() => setView({ name: 'scan' })}
           isFirstSave={loadSessions().length === 0}
-          // The saved permits the scan was read with (T4 item 4), and the
-          // state for "under {{state}} rules", only when the coordinates
-          // place it for sure. A fresh scan has no reverse-geocoded place
-          // yet (T6a's jurisdiction comes when the logger geocodes), so this
-          // stays the no-network check; a re-check of a saved record uses
-          // the record's own jurisdiction (parkingStateForRecord).
-          permits={usablePermits(loadProfile())}
-          parkingState={parkingStateForCoords(view.coords)}
+          // The saved permits the scan was read with (T4 item 4), less a
+          // resident or business permit saved for another state than the
+          // one the car is in (permitsForParkingState: area labels repeat
+          // across states), and the state for "under {{state}} rules", only
+          // when the coordinates place it for sure. A fresh scan has no
+          // reverse-geocoded place yet (T6a's jurisdiction comes when the
+          // logger geocodes), so this stays the no-network check; a re-check
+          // of a saved record asks the sign reader with the record's own
+          // jurisdiction (parkingStateForRecord).
+          permits={permitsForParkingState(usablePermits(loadProfile()), parkingState)}
+          parkingState={parkingState}
         />
       </main>
     )
@@ -1766,7 +1864,7 @@ function App() {
         <ReminderOptions session={view.session} onDone={() => setView({ name: 'home' })} />
         {/* Save-time notice (quota recovery / photo-sync failure) lands here —
             the reminder screen is the view shown immediately after save. */}
-        <Toast message={notice} onClose={() => setNotice(null)} />
+        {toastView}
       </main>
     )
   }
@@ -1850,7 +1948,7 @@ function App() {
         {!departureSheet && !recordSheetOpen && backupPrompt}
         {/* Background writes (the departure after I've left) can free
             space while this screen is open. */}
-        <Toast message={notice} onClose={() => setNotice(null)} />
+        {toastView}
       </main>
     )
   }
@@ -1979,7 +2077,16 @@ function App() {
         />
         {departureSheetView}
         {workdayEndDialog}
-        <Toast message={notice} onClose={() => setNotice(null)} />
+        {toastView}
+      </main>
+    )
+  }
+
+  if (view.name === 'check') {
+    return (
+      <main className="min-h-screen">
+        {/* Back to Home, or to About when it was opened there (backViewFor). */}
+        <EvidenceFileCheck onBack={goBack} backLabelKey={backLabelFor(backViewFor(view))} />
       </main>
     )
   }
@@ -1990,6 +2097,7 @@ function App() {
         <AboutFeatures
           onBack={goBack}
           onTryIt={openScan}
+          onOpenFileCheck={() => setView({ name: 'check', back: 'about' })}
         />
       </main>
     )
@@ -2022,21 +2130,31 @@ function App() {
           'repeating-linear-gradient(115deg, rgba(123,227,164,0.055) 0 1px, transparent 1px 8px)',
       }}
     >
-      <header className="px-6 pt-6 pb-2 text-center">
+      {/* Home's page title is the app's name alone (audit A11Y-16): every
+          other screen names itself through its ScreenTitle. */}
+      <DocumentTitle />
+      {/* Held to the content's column (max-w-md, as the section below), so
+          on a tablet or desktop the welcome screen's language button sits at
+          the column's right edge, not the far edge of the screen (audit
+          RESP-05: 160 to 420 px from the content at 768 and 1280 px). */}
+      <header className="px-6 pt-6 pb-2 text-center max-w-md mx-auto w-full">
         {/* First-time visitors get LandingFeatures with its own hero block,
             so skip the default "ParkProof + hero illustration + tagline"
             header — otherwise the page reads as two stacked heroes. */}
         {!hasLiveCard && sessionCount === 0 ? (
           <div className="flex justify-end">
-            <LanguageSelector />
+            {/* At the right of the header: its list lines up with the button's right edge, on screen. */}
+            <LanguageSelector align="end" />
           </div>
         ) : hasLiveCard ? (
           // Replace the decorative hero with the live status when there's an
           // active session — it's the most useful information on the screen
           // at that moment, and competes for the same visual real estate.
-          <div className="flex items-center justify-center gap-2.5">
+          // At 200% text the name drops under its mark, a size smaller,
+          // rather than split ("ParkPro / of", review R3-01).
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             <BrandMark variant="glyph" tone="paper" className="w-8 h-8" />
-            <h1 className="font-display text-3xl font-extrabold text-paper-50 tracking-tight">
+            <h1 className="font-display text-3xl max-[18.75em]:text-2xl font-extrabold text-paper-50 tracking-tight">
               ParkProof
             </h1>
           </div>
@@ -2057,9 +2175,9 @@ function App() {
               className="w-full max-w-[360px] mx-auto mb-2 select-none pointer-events-none"
               aria-hidden
             />
-            <div className="flex items-center justify-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <BrandMark variant="glyph" tone="paper" className="w-9 h-9" />
-              <h1 className="font-display text-4xl font-extrabold text-paper-50 tracking-tight">
+              <h1 className="font-display text-4xl max-[18.75em]:text-2xl font-extrabold text-paper-50 tracking-tight">
                 ParkProof
               </h1>
             </div>
@@ -2101,20 +2219,28 @@ function App() {
             </button>
           </div>
         )}
-        {/* Only while signed in: signed out, no sync runs, and Retry would do nothing. */}
-        {syncError && userId && (
-          <div className="w-full mb-4 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-            <span className="text-sm text-amber-900 leading-snug">{t('errors.syncFailed')}</span>
-            {/* The same 44 px box as the account-deleted banner's Close. */}
-            <button
-              onClick={() => {
-                setSyncError(false)
-                runInitialSync()
-              }}
-              className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
-            >
-              {t('common.retry')}
-            </button>
+        {/* Only while signed in: signed out, no sync runs, and Retry would
+            do nothing. The banner comes when a sync in the background fails,
+            so its status region is on Home whenever a sync can run, ready
+            before the banner, and a screen reader says it (audit A11Y-04).
+            Empty, it takes no room. */}
+        {userId && (
+          <div role="status" className="w-full">
+            {syncError && (
+              <div className="w-full mb-4 bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-sm text-amber-900 leading-snug">{t('errors.syncFailed')}</span>
+                {/* The same 44 px box as the account-deleted banner's Close. */}
+                <button
+                  onClick={() => {
+                    setSyncError(false)
+                    runInitialSync()
+                  }}
+                  className="text-sm font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 min-h-[44px] -my-3 px-3 -mx-3"
+                >
+                  {t('common.retry')}
+                </button>
+              </div>
+            )}
           </div>
         )}
         {/* Home layout (T4 item 9), first: the active card, or the workday
@@ -2256,7 +2382,7 @@ function App() {
           onOpenWeeklyReminders={
             !firstVisit || recurringRules.length > 0 ? () => setView({ name: 'recurring' }) : undefined
           }
-          weeklyRemindersNext={recurringHomeNext(recurringRules, now, t)}
+          weeklyRemindersNext={recurringHomeNext(recurringRules, now, t, appLanguage)}
           weeklyRemindersDetail={recurringHomeCount(recurringRules, t)}
           onOpenSettings={() => setView({ name: 'settings' })}
           syncAvailable={auth.configured}
@@ -2333,7 +2459,7 @@ function App() {
         />
       )}
       {!departureSheet && !feedbackOpen && !shareSheet && !workdayEndId && backupPrompt}
-      <Toast message={notice} onClose={() => setNotice(null)} />
+      {toastView}
     </main>
   )
 }

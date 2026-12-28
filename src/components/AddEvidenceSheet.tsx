@@ -9,7 +9,7 @@ import {
   preselectedComplianceType,
   recordProofGates,
 } from '../lib/evidence-photos'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { addCompliancePhoto, addConditionPhotos, discardUnreferencedPhotos } from '../lib/record-photos'
 import { getSession, isStorageFullError } from '../lib/storage'
 import { useModalFocus } from '../lib/use-modal-focus'
@@ -17,6 +17,7 @@ import { usePhotoSlots } from '../lib/use-photo-slots'
 import PhotoAngleGrid from './PhotoAngleGrid'
 import ProofPhotoSection from './ProofPhotoSection'
 import Button from './ui/Button'
+import Textarea from './ui/Textarea'
 
 export type AddEvidenceKind = 'condition' | 'compliance'
 
@@ -26,7 +27,7 @@ interface Props {
   kind: AddEvidenceKind
   /** After the part was queued: App mirrors the record to the cloud when signed in. */
   onAdded: (sessionId: string) => void
-  /** Closes the sheet (after an add, Cancel, Escape or a tap outside). */
+  /** Closes the sheet (after an add, Cancel, Escape, or a tap outside while it holds no photo or note). */
   onClose: () => void
   /**
    * Where focus goes on close when the button that opened the sheet has
@@ -66,6 +67,12 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
     onClose()
   }
   useModalFocus(dialogRef, { initialFocus: titleRef, onEscape: cancel, returnFocus })
+  // A tap outside closes the sheet only while it holds nothing to lose
+  // (audit A11Y-08): not while adding, and not once a photo is taken or a
+  // note typed. Cancel, Escape and back still close it and delete them.
+  const backdrop = useBackdropClose(cancel, {
+    blocked: () => busy || Object.keys(slots.slots).length > 0 || note.trim() !== '',
+  })
 
   const ready =
     !slots.saving && slots.savedCount > 0 && (kind === 'condition' || type !== null)
@@ -124,9 +131,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e) && !busy) cancel()
-      }}
+      {...backdrop}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"
@@ -151,7 +156,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
             <label htmlFor="add-evidence-note" className="block text-xs uppercase tracking-widest font-semibold text-ink-600 mt-4 mb-1">
               {t('logger.condition.noteLabel')}
             </label>
-            <textarea
+            <Textarea
               id="add-evidence-note"
               value={note}
               onChange={(e) => setNote(e.target.value.slice(0, CONDITION_NOTE_MAX))}
@@ -159,7 +164,7 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
               rows={2}
               disabled={busy}
               placeholder={t('logger.condition.notePlaceholder')}
-              className="w-full text-sm text-ink-900 bg-paper-50 border border-paper-300 rounded-xl p-3 leading-relaxed focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-y"
+              className="text-sm bg-paper-50 rounded-xl p-3 leading-relaxed focus:ring-2 focus:ring-brand-500/20 resize-y"
             />
             <p className="text-2xs text-ink-600 font-mono text-right">
               {note.length}/{CONDITION_NOTE_MAX}
@@ -182,7 +187,16 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
           </p>
         )}
         <div className="mt-6 flex flex-col gap-2">
-          <Button type="button" onClick={() => void add()} disabled={!ready || busy} className="w-full min-h-[44px] disabled:cursor-not-allowed">
+          {/* Off until there is something to add. While it adds, aria-disabled
+              instead: it keeps focus, in the sheet, and add() ignores the tap
+              (audit A11Y-05). */}
+          <Button
+            type="button"
+            onClick={() => void add()}
+            disabled={!ready && !busy}
+            aria-disabled={busy}
+            className="w-full min-h-[44px] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed"
+          >
             {busy ? t('evidence.adding') : t('evidence.addToRecord')}
           </Button>
           {!ready && !busy && (

@@ -8,6 +8,7 @@ import { NOTICE_READING_STAGES, readNoticeSnapshot, type NoticeSnapshot } from '
 import { deviceRecordContext, recordTimes } from '../lib/record-times'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import { useLiveRecords } from '../lib/use-records-version'
 import { useNow } from '../lib/use-now'
@@ -18,6 +19,7 @@ import BackButton from './ui/BackButton'
 import Button from './ui/Button'
 import Card from './ui/Card'
 import Input from './ui/Input'
+import ScreenTitle from './ui/ScreenTitle'
 
 export type { NoticeSnapshot } from '../lib/notice-read'
 
@@ -98,7 +100,7 @@ export default function NoticeLookup({ initial = null, onBack, onDraftAppeal }: 
         <div className="w-16 h-16 rounded-full bg-accent-100 border-2 border-accent-500 text-accent-700 flex items-center justify-center mb-4 mx-auto">
           <Icon name="warning" className="w-8 h-8" />
         </div>
-        <h2 className="font-display text-2xl font-extrabold text-paper-50 text-center">{t('notice.errorHeader')}</h2>
+        <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50 text-center">{t('notice.errorHeader')}</ScreenTitle>
         <p role="alert" className="text-sm mt-3 mb-6 break-words text-center" style={{ color: '#A9CFBE' }}>
           {stage.message}
         </p>
@@ -131,7 +133,7 @@ export default function NoticeLookup({ initial = null, onBack, onDraftAppeal }: 
       <BackButton onClick={onBack}>
         {t('common.backToHome')}
       </BackButton>
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('notice.title')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('notice.title')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('notice.captureIntro')}
       </p>
@@ -283,7 +285,7 @@ function NoticeReview({ snapshot, onChange, onRetake, onBack, onDraftAppeal }: R
       <BackButton onClick={onBack}>
         {t('common.backToHome')}
       </BackButton>
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('notice.title')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('notice.title')}</ScreenTitle>
 
       <Card className="mb-6">
         <h3 className={`${FIELD_LABEL} mb-1`}>{t('notice.fields.heading')}</h3>
@@ -299,7 +301,10 @@ function NoticeReview({ snapshot, onChange, onRetake, onBack, onDraftAppeal }: R
             .map(([key, value]) => (
               <div key={key}>
                 <dt className={FIELD_LABEL}>{t(key)}</dt>
-                <dd className="text-sm text-ink-900 mt-0.5 break-words">{value}</dd>
+                {/* Copied from the notice, which is in English (audit A11Y-06). */}
+                <dd lang="en" className="text-sm text-ink-900 mt-0.5 break-words">
+                  {value}
+                </dd>
               </div>
             ))}
         </dl>
@@ -431,9 +436,11 @@ function MatchCard({
   onExportPdf,
 }: MatchCardProps) {
   const { t } = useTranslation()
+  // Dates and times in the app's language (design audit F25).
+  const language = useAppLanguage()
   const context = deviceRecordContext(session.id, now)
   const arrived = recordTimes(session, context).arrived_at
-  const lines = selected ? noticeComparison(session, match, context) : []
+  const lines = selected ? noticeComparison(session, match, context, language) : []
   const headingId = `notice-match-${match.session_id}`
   const comparisonHeading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -446,11 +453,16 @@ function MatchCard({
   return (
     <Card pad="sm" as="div" className={selected ? 'ring-2 ring-[#7BE3A4]' : ''}>
       <p id={headingId} className="font-medium text-ink-900">
-        {formatInZone(arrived, match.zone)}
+        {formatInZone(arrived, match.zone, { language })}
       </p>
       {session.location?.address && <p className="text-xs text-ink-700 mt-0.5 break-words">{session.location.address}</p>}
+      {/* The sign's rules are the reader's English (audit A11Y-06). */}
       <p className="text-xs text-ink-600 mt-0.5 line-clamp-2">
-        {session.no_sign ? t(isNoSignReadRecord(session) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge') : session.rules}
+        {session.no_sign ? (
+          t(isNoSignReadRecord(session) ? 'unclearSign.noSignReadLabel' : 'history.noSignBadge')
+        ) : (
+          <span lang="en">{session.rules}</span>
+        )}
       </p>
       {match.far && match.distance_m !== null && (
         <p className="text-xs text-accent-800 mt-2">
@@ -471,7 +483,7 @@ function MatchCard({
           {match.time_status !== 'normal' && (
             <p className="text-xs text-ink-700 mt-3 leading-relaxed">
               {t(match.time_status === 'repeated' ? 'notice.match.repeatedHour' : 'notice.match.skippedHour', {
-                time: formatInZone(match.notice_at, match.zone),
+                time: formatInZone(match.notice_at, match.zone, { language }),
               })}
             </p>
           )}
@@ -487,7 +499,8 @@ function MatchCard({
           </ul>
           <div className="flex flex-col gap-2 mt-4">
             <Button onClick={onDraftAppeal}>{t('notice.actions.draftAppeal')}</Button>
-            <Button variant="outline" onClick={onExportPdf} disabled={pdfBusy}>
+            {/* aria-disabled, not disabled, while it builds: it keeps focus (audit A11Y-05). */}
+            <Button variant="outline" onClick={pdfBusy ? undefined : onExportPdf} aria-disabled={pdfBusy}>
               {pdfBusy ? t('session.buildingPdf') : t('notice.actions.exportPdf')}
             </Button>
           </div>

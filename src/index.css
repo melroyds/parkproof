@@ -144,9 +144,165 @@ body {
   max-width: calc(100vw - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 }
 
+/* ─── Room for the toast ─────────────────────────────────────────────
+   A toast (Toast.tsx) is fixed over the bottom of the screen, and the
+   storage notice stays there until it is closed. While one shows, Toast
+   puts the height it covers in --toast-space, and the page keeps that much
+   clear: a control that takes keyboard focus scrolls up clear of the toast
+   (the viewport's scroll padding), and the last controls on a screen can
+   scroll above it (room at the end of the page). WCAG 2.4.11, from the UI
+   review of the audit fixes: Tab went on to I've left, Delete record and
+   Settings under it. With no toast, both are 0, as before. */
+html {
+  scroll-padding-bottom: var(--toast-space, 0px);
+}
+body {
+  padding-bottom: var(--toast-space, 0px);
+}
+
+/* ─── Pull to refresh (audit RESP-10) ───────────────────────────────
+   A pull down at the top of a screen made Chrome reload ParkProof, and a
+   reload loses what is on the screen: the photo, the answer, the save
+   form, right at the kerb. Chrome does it in the installed app and in a
+   tab, and ParkProof works without installing, so this holds in a tab
+   too. Only the vertical overscroll: the sideways one is the browser's
+   own back and forward swipe. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+/* ─── Colour scheme (audit THEME-08) ────────────────────────────────
+   The app sits on the dark vault, so the browser draws its own parts for a
+   dark page: scroll bars, and the defaults of a form control. Inside a light
+   surface it draws them for a light one, so a checkbox, a select, a date or
+   time field and their pickers on a white card or sheet stay light, as
+   before. The light surfaces are the focus ring's list (below): a new one
+   goes in both (src/lib/theme-css.test.ts). */
+:root {
+  color-scheme: dark;
+}
+:where(.bg-white, .bg-paper-50, .bg-paper-100, .bg-paper-200, .bg-brand-50, .bg-accent-50, .bg-amber-50, .bg-red-50) {
+  color-scheme: light;
+}
+
+/* ─── An open sheet holds the page still (audit RESP-12) ──────────────
+   With a sheet or dialog open (every one is an aria-modal layer), a swipe
+   on its panel or on the dim behind it scrolled the page underneath: the
+   record moved 235 px behind the Share sheet, so the driver was somewhere
+   else when it closed. Now, while one is open:
+   - the page can't be scrolled by hand. The viewport's overflow is hidden,
+     which keeps the page exactly where it was. A script can still move it,
+     so the one sheet that moves the page on purpose still does: Confirm
+     I've left takes a record to its top (confirmDeparture in App.tsx).
+   - a panel's own scrolling stops at its ends instead of carrying on to
+     the page. The panel is the layer's only child (sheet-scroll-lock.test.ts).
+     Up and down only: the sideways overscroll is the browser's own back
+     swipe (see pull to refresh above), which closes the sheet.
+   - the scrollbar's room stays reserved, so with a desktop scrollbar the
+     page doesn't shift sideways as a sheet opens and closes. Phones draw
+     their scrollbars over the page, so nothing changes there. */
+html {
+  scrollbar-gutter: stable;
+}
+html:has([aria-modal="true"]) {
+  overflow: hidden;
+}
+[aria-modal="true"] > * {
+  overscroll-behavior-y: contain;
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+}
+
+/* ─── Line breaking (audit RESP-06 and RESP-08) ─────────────────────
+   Headings break into lines of even length, so a Chinese title no longer
+   leaves one character and a full stop alone ("就这么简 / 单。"), and
+   paragraphs keep a lone word off their last line. In @layer base, so a
+   component's own utilities still win: the answer card's headline keeps its
+   text-wrap: pretty and break-words (PR #18). A browser without text-wrap
+   wraps as before. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :where(p, li, dd, dt, figcaption, blockquote) {
+    text-wrap: pretty;
+  }
+}
+/* At 200% text a word too long for its line ran off the screen: the Greek
+   "στάθμευση" was cut off. On a narrow screen a heading or a button breaks
+   such a word, with a hyphen where the language has them. 18.75em is 300 px
+   at the browser's usual text size, so this holds when the page is zoomed
+   (a 390 px phone at 200% is 195 px wide) and when the phone's own text
+   size is larger, but not at a phone's own width and text size. There a
+   word that runs a little long kept to one line in every language, into
+   the padding at most, where breaking it would read worse ("Parcheggiar /
+   e" in the welcome title), and a button's text could have been squeezed
+   below its longest word. Automatic hyphens there would also split words
+   that fit on the next line ("probably", in the answer card's review). */
+@media (max-width: 18.75em) {
+  @layer base {
+    h1,
+    h2,
+    h3,
+    h4,
+    button,
+    [role='button'] {
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+  }
+}
+/* Korean writes spaces between its words, so it breaks lines at them, as
+   English does: "여기 주차 가 / 능합니다" read like "possi / ble". A word
+   too long for any line still breaks. On <html>, so a component's own
+   word-break or overflow-wrap (a fingerprint's break-all) still wins. */
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Scripts with no capital letters (audit INT-12) ────────────────
+   Hindi and Punjabi join their letters along a line across the top: any
+   letter-spacing cuts it, and a label read as loose letters ("ਹੁਣ ਪਾਰਕ
+   ਕੀਤਾ ਹੋਇਆ"). Korean and Chinese have no capitals either, and spaced out
+   they read as loose syllables. So in those four languages the spaced,
+   capitalised labels and the headings' tightening go. In Greek the capitals
+   go (all-capital Greek drops its accents), and with them the spacing that
+   was there for capitals: spaced-out small letters read as loose letters
+   too. Keyed on the language of the text itself, so English inside
+   (lang="en") keeps its own look. src/lib/hero-layout.ts does the same for
+   the welcome drawing. */
+:is(:lang(hi), :lang(pa), :lang(ko), :lang(zh)):is(h1, h2, h3, h4, .font-display, .uppercase, [class*='tracking-']) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.uppercase:lang(el) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+/* Small text in Hindi and Punjabi: at 12 px, with marks above and below
+   its letters, it was hard to read in sun, and the marks met the next
+   line's. At least 14 px, and lines at least 1.6 tall (a taller line from
+   the component stays). */
+:is(:lang(hi), :lang(pa)):is(.text-xs, .text-2xs) {
+  font-size: 0.875rem;
+  line-height: max(1.6, var(--tw-leading, 1.6));
+}
+/* Display text keeps lines at least 1.1 tall in every language: the welcome
+   title's 0.95 let Hindi vowel marks touch the line below. A taller line a
+   component sets, in any language, stays: the answer card's headline keeps
+   1.4 in Hindi, 1.3 in Punjabi and 1.2 in Vietnamese (PR #18). Read from
+   --tw-leading, which every leading-* utility sets with its line height
+   (keywords and plain numbers only: a length there would make this rule
+   fall back to the parent's line height, src/lib/typography-css.test.ts). */
+:where(h1, h2, h3, h4, .font-display)[class*='leading-'] {
+  line-height: max(1.1, var(--tw-leading, 1.1));
 }
 
 /* Tabular figures for countdowns / timestamps so numbers feel measured. */
@@ -177,12 +333,18 @@ h1, h2, h3, h4, .font-display {
   filter: drop-shadow(0 6px 14px rgba(11, 26, 20, 0.22));
 }
 .gf-btn:hover { filter: drop-shadow(0 9px 20px rgba(11, 26, 20, 0.28)); }
-/* The clip-path eats the global focus outline's offset (and a brand-on-brand
-   ring would vanish on the pine button). Swap to a high-contrast inset
-   double-ring that renders inside the clip and stays visible. */
-.gf-btn:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--color-brand-800);
+/* Its focus ring is drawn inside the clip: see "Focus ring" below. */
+
+/* ─── Contrast themes (audit THEME-08) ──────────────────────────────
+   A contrast theme on Windows (forced colours) takes away every fill and
+   shadow, and with them the edge of each card and of each glass row on
+   the vault, which are cards too. There they get a border in the theme's
+   own text colour. Nothing changes anywhere else. */
+@media (forced-colors: active) {
+  .gf-card,
+  .gf-card-lg {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* ─── Landing-hero animation ───────────────────────────────────────────
@@ -215,21 +377,62 @@ h1, h2, h3, h4, .font-display {
 .gf-hero-seal { animation: gf-hero-stamp 0.45s ease-out 0.95s both; transform-box: fill-box; transform-origin: center; }
 .gf-hero-pulse { animation: gf-hero-pulse 0.75s ease-out 0.98s both; transform-box: fill-box; transform-origin: center; }
 
-/* ─── Focus ring ──────────────────────────────────────────────────── */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible,
-[role="button"]:focus-visible {
-  outline: 2px solid var(--color-brand-500);
+/* ─── Focus ring ──────────────────────────────────────────────────────
+   Keyboard focus shows on whatever the control sits on (WCAG 2.4.7, and
+   3:1 for the ring, 1.4.11). Pine (brand-500) was 1.57:1 on the vault, and
+   a chamfer's clip-path cut the ring off its own box (audit A11Y-01, -02).
+   - On the vault: mint. 8.05:1 on brand-800, 7.21:1 on its guilloché stripe,
+     6.85:1 on a glass row (6.19:1 where a stripe shows through the glass),
+     3.20:1 on the live card's amber-700 and 4.09:1 on its red-700.
+   - Inside a light surface (a white card or sheet, paper-50 to -200,
+     brand-50, accent-50, amber-50, red-50): brand-800, 10.58:1 or more.
+     A new light surface class goes in both lists below.
+   - A chamfered box (.gf-card, .gf-card-lg) draws its own ring inside, 2 to
+     4 px in from its edge, because its clip-path removes anything outside
+     the cut shape. Brand-800 when the box itself is light. .gf-btn keeps
+     its inset double ring.
+   No border-radius: a ring follows its control's own shape. Unlayered, so
+   it beats Tailwind's utilities, and between these rules the later one wins
+   at equal specificity, so the order matters: the overrides set only
+   outline-color or outline-offset, and the tabindex -1 rule stays last
+   (src/lib/focus-ring-static.test.ts, focus-ring-contrast.test.ts). */
+:is(a, button, input, textarea, select, summary, [tabindex], [role="button"]):focus-visible {
+  outline: 2px solid var(--color-mint);
   outline-offset: 2px;
-  border-radius: 4px;
+}
+:where(.bg-white, .bg-paper-50, .bg-paper-100, .bg-paper-200, .bg-brand-50, .bg-accent-50, .bg-amber-50, .bg-red-50)
+  :is(a, button, input, textarea, select, summary, [tabindex], [role="button"]):focus-visible {
+  outline-color: var(--color-brand-800);
+}
+:is(.gf-card, .gf-card-lg):focus-visible {
+  outline-offset: -4px;
+}
+:is(.gf-card, .gf-card-lg):is(.bg-white, .bg-paper-50, .bg-paper-100, .bg-paper-200, .bg-brand-50, .bg-accent-50, .bg-amber-50, .bg-red-50):focus-visible {
+  outline-color: var(--color-brand-800);
+}
+/* A summary fills its details, so a details that clips its overflow (the
+   result's "View the photo") would cut a ring drawn outside it. */
+details.overflow-hidden > summary:focus-visible {
+  outline-offset: -4px;
+}
+/* The same for a button that fills a list which clips its overflow: the
+   language list on Home, whose clip rounds the row of the language in use,
+   cut the ring's sides off. It scrolls inside itself where all its rows
+   don't fit (overflow-y-auto), which clips as much. */
+ul.overflow-y-auto > li > button:focus-visible {
+  outline-offset: -4px;
+}
+/* The primary button's chamfer (.gf-btn) clips any outline, and a pine ring
+   would vanish on the pine button: a white and brand-800 inset double ring
+   instead, drawn inside the clip. */
+.gf-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--color-brand-800);
 }
 /* tabindex -1 is where the app itself puts focus (a title, a photo, a status
    line). None of them is a control, so none shows the ring. Here and not only
-   as outline-none, because the rule above is unlayered and beats utilities. */
+   as outline-none, because the rules above are unlayered and beat utilities.
+   Last, so it wins over each of them. */
 [tabindex='-1']:focus-visible {
   outline: none;
 }
@@ -243,5 +446,59 @@ select:focus-visible,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Text fields on a touch screen (audit RESP-07) ─────────────────
+   An iPhone zooms the page in when a field whose text is under 16 px takes
+   focus, in Safari and in the installed app, and it stays zoomed: the
+   driver pinches back out one-handed. Nine fields were 14 px, the address
+   correction on the save form among them. On a touch screen every text
+   field, text area and select is at least 16 px, a field added later too,
+   while one a component makes 16 px or more keeps its own size. Never
+   maximum-scale=1 in the viewport tag instead: it stops pinch zoom on
+   Android. */
+@media (pointer: coarse) {
+  :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
+      textarea,
+      select
+    ):not(.text-base, .text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ─── Printing (audit THEME-08) ─────────────────────────────────────
+   A browser prints no backgrounds unless asked, so a printed record lost
+   the vault and kept its light text on white paper: 12 of its 34 runs of
+   text fell under 3:1. On paper every text is dark on white, with no
+   shadow or glow, and what only takes the driver somewhere else is left
+   out: each screen's Back (BackButton prints nothing), the walking
+   directions to the car (the two kinds src/lib/walk-back.ts makes, not the
+   address's own link to the map, which is the address) and what floats
+   over the page, the toasts and the sheets. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  body {
+    padding-bottom: 0 !important;
+  }
+  *,
+  *::before,
+  *::after {
+    color: var(--color-ink-900) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    /* So a control's colour fade can't leave its old light colour on paper. */
+    transition: none !important;
+  }
+  .fixed,
+  a[href^='https://maps.apple.com/?daddr='],
+  a[href^='https://www.google.com/maps/dir/'] {
+    display: none !important;
   }
 }

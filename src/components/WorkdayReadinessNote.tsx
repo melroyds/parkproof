@@ -72,11 +72,12 @@ export default function WorkdayReadinessNote({ readiness, onAllow, calendarLeg =
           </p>
           {detailKey && <p className={`text-xs leading-relaxed ${muted}`}>{t(detailKey)}</p>}
           {readiness === 'ask' && onAllow && (
+            // aria-disabled, not disabled, while it asks: it keeps focus, and allow() ignores the tap.
             <button
               type="button"
               onClick={() => void allow()}
-              disabled={asking}
-              className="self-start min-h-[44px] inline-flex items-center gap-2 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:bg-brand-300 text-white text-sm font-semibold transition-colors"
+              aria-disabled={asking}
+              className="self-start min-h-[44px] inline-flex items-center gap-2 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 aria-disabled:bg-brand-300 text-white text-sm font-semibold transition-colors"
             >
               <Icon name="bell" className="w-4 h-4" strokeWidth={2.25} />
               {t('workday.ready.allow')}

@@ -7,10 +7,21 @@
  *   2. Auto-confirm the user via AdminConfirmSignUp         (Cognito admin)
  *   3. Sign in to obtain an idToken                         (Cognito SRP)
  *   4. POST /sessions/upload — write one fake session       (DynamoDB)
+ *  4b. POST /sessions/upload again, changed: rev 2           (DynamoDB, conditional write)
  *   5. GET  /sessions/list  — verify the session is there   (DynamoDB)
  *   6. POST /photos/presign — request a presigned upload    (S3)
  *   7. POST /sessions/delete — remove the session           (DynamoDB + S3)
+ *  7b. POST /sessions/upload after the delete: 409           (DynamoDB, the tombstone)
+ *  7c. GET  /sessions/list: the id in deleted only           (DynamoDB)
+ *  7d. POST /photos/presign after the delete: 409            (DynamoDB + S3)
+ *  7e. POST /photos/materialize after the delete: null       (DynamoDB)
  *   8. POST /me/delete — nuke the test account              (Cognito + DDB + S3)
+ *
+ * Steps 4 to 8 are in scripts/smoke-test-auth-steps.mjs, which
+ * lambda/smoke-test-steps.test.js runs against the Lambda's own handler, so
+ * what they expect is what the server code answers. Run this script itself
+ * only by hand, after a deploy, with the owner's go-ahead: it signs up a
+ * user on production.
  *
  * Pass = every step returns the expected shape and the final delete cleans
  * everything up. Failures throw with a step number for quick diagnosis.
@@ -25,6 +36,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { deleteTestAccount, makeCallApi, runRecordSteps } from './smoke-test-auth-steps.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 
@@ -93,27 +105,8 @@ async function awsCli(args) {
   return res.stdout
 }
 
-async function callApi(method, path, options = {}) {
-  const headers = { ...(options.headers || {}) }
-  if (options.token) headers['Authorization'] = `Bearer ${options.token}`
-  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
-  const res = await fetch(apiUrl + path, {
-    method,
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  })
-  const text = await res.text()
-  let parsed = null
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    /* not JSON */
-  }
-  if (!res.ok) {
-    throw new Error(`${method} ${path} → ${res.status}: ${text}`)
-  }
-  return parsed
-}
+// Any 2xx, or with { expect: <status> } exactly that status (smoke-test-auth-steps.mjs).
+const callApi = makeCallApi(apiUrl)
 
 // ─── Test flow ───────────────────────────────────────────────────────────
 let idToken = null
@@ -156,69 +149,14 @@ async function run() {
   idToken = JSON.parse(authRes).AuthenticationResult.IdToken
   ok(`got idToken (${idToken.length} chars)`)
 
-  step(4, 'POST /sessions/upload')
-  const session = {
-    id: createdSessionId,
-    arrived_at: new Date().toISOString(),
-    expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-    location: {
-      lat: -37.798,
-      lng: 144.9675,
-      address: 'Smoke Test St, Carlton VIC 3053',
-      source: 'gps',
-      accuracy_meters: 8,
-    },
-    sign_photo: null, // skip — would go to S3 via presigned URL
-    car_photo: null,
-    rules: '2P Mon-Fri 8am-6pm (smoke test)',
-    observations: [{ scope: 'Whole sign', items: ['2P', '8am-6pm Mon-Fri'] }],
-    confidence: 'high',
-  }
-  const upload = await callApi('POST', '/sessions/upload', {
-    token: idToken,
-    body: { session },
-  })
-  if (upload?.ok !== true) throw new Error(`upload response missing ok=true: ${JSON.stringify(upload)}`)
-  ok('session written to DynamoDB')
-
-  step(5, 'GET /sessions/list')
-  const listed = await callApi('GET', '/sessions/list', { token: idToken })
-  const found = (listed?.sessions || []).find((s) => s.id === createdSessionId)
-  if (!found) throw new Error(`list did not return our session. Got: ${JSON.stringify(listed)}`)
-  ok(`list returned ${listed.sessions.length} session(s) including ours`)
-
-  step(6, 'POST /photos/presign')
-  const presign = await callApi('POST', '/photos/presign', {
-    token: idToken,
-    body: { session_id: createdSessionId, role: 'sign', content_type: 'image/jpeg' },
-  })
-  if (!presign?.url || !presign.url.startsWith('https://')) {
-    throw new Error(`presign returned unexpected shape: ${JSON.stringify(presign)}`)
-  }
-  ok(`presigned URL issued for s3://${presign.bucket}/${presign.key}`)
-
-  step(7, 'POST /sessions/delete')
-  const del = await callApi('POST', '/sessions/delete', {
-    token: idToken,
-    body: { session_id: createdSessionId },
-  })
-  if (del?.ok !== true) throw new Error(`delete response missing ok=true: ${JSON.stringify(del)}`)
-  ok('session removed')
-
-  step(8, 'POST /me/delete (cleanup the test account)')
-  const accountDel = await callApi('POST', '/me/delete', { token: idToken })
-  if (accountDel?.ok !== true) {
-    throw new Error(`account delete response missing ok=true: ${JSON.stringify(accountDel)}`)
-  }
-  ok(
-    `deleted: ${accountDel.deleted_rows} DDB rows + ${accountDel.deleted_objects} S3 objects + Cognito user`,
-  )
+  await runRecordSteps({ callApi, token: idToken, sessionId: createdSessionId, step, ok })
+  await deleteTestAccount({ callApi, token: idToken, step, ok })
 }
 
 run()
   .then(() => {
     console.log('')
-    console.log('✓ All 8 steps passed — auth + cloud sync end-to-end is healthy.')
+    console.log('✓ All 13 steps passed: auth + cloud sync end-to-end is healthy.')
   })
   .catch(async (err) => {
     console.error('')

@@ -2,6 +2,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { verifyUrlForLocale } from '../lib/verify-url'
 import { privacyLastUpdatedLabel } from '../lib/privacy-version'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -17,8 +18,9 @@ interface Props {
 export default function PrivacyPolicy({ onBack }: Props) {
   const { t, i18n } = useTranslation()
   const verifyHref = verifyUrlForLocale(i18n.language)
-  // The day the policy's text last changed, never today's date.
-  const formattedDate = privacyLastUpdatedLabel()
+  // The day the policy's text last changed, never today's date, in the
+  // app's language (design audit F25).
+  const formattedDate = privacyLastUpdatedLabel(i18n.resolvedLanguage ?? i18n.language)
 
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-2xl mx-auto w-full">
@@ -26,7 +28,7 @@ export default function PrivacyPolicy({ onBack }: Props) {
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('privacy.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('privacy.header')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('privacy.lastUpdated', { date: formattedDate })}
       </p>
@@ -39,8 +41,17 @@ export default function PrivacyPolicy({ onBack }: Props) {
             {/* What the AI is sent (T4 item 8): with each scan, the photo,
                 its location and the saved permit types; and fine notice
                 photos (the appeal draft now, the notice lookup in T8). */}
+            {/* With each scan and re-check, the app's language goes too
+                (design audit F4), so the reading's questions and notes can
+                come back in it. On its own line in the same item, so no
+                language needs a space it doesn't use between sentences.
+                Each sentence is an element of its own, so either can be
+                found whole (the e2e suite's E10 finds the first). */}
             <li>
-              <Trans i18nKey="privacy.anonymousAnthropic" components={{ strong: <strong /> }} />
+              <span>
+                <Trans i18nKey="privacy.anonymousAnthropic" components={{ strong: <strong /> }} />
+              </span>
+              <span className="block mt-1">{t('privacy.anonymousScanLanguage')}</span>
             </li>
             <li>
               <Trans i18nKey="privacy.anonymousFineNotice" components={{ strong: <strong /> }} />
@@ -144,6 +155,10 @@ export default function PrivacyPolicy({ onBack }: Props) {
               <Trans i18nKey="privacy.rightsDelete" components={{ strong: <strong /> }} />
             </li>
             <li>{t('privacy.rightsDeleteOtherDevices')}</li>
+            {/* What a record's delete keeps: its tombstone on the server
+                ("Deleted records" in lambda/cloud-sync.js), so the driver's
+                other devices remove it too. */}
+            <li>{t('privacy.rightsDeletedRecords')}</li>
             <li>
               <Trans i18nKey="privacy.rightsCorrect" components={{ strong: <strong /> }} />
             </li>

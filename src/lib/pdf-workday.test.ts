@@ -453,6 +453,18 @@ describe('downloadWorkdayPdf', () => {
     expect(all).toContain('That hex value must equal previous_departure_payload_sha256 in leg 2, link 1.')
   })
 
+  // The guidance row says what the result screen told the driver (guidanceCell
+  // in pdf.ts): a leg saved after "Don't park here" has none, the others keep
+  // theirs (saved before the field, with an expiry).
+  it('a leg saved after "Don\'t park here" has no guidance row; the other legs keep theirs', () => {
+    run(legs())
+    const guidance = () => drawn.filter((d) => d.text === en.pdf.evidence.field.guidance)
+    expect(guidance()).toHaveLength(3)
+    drawn.length = 0
+    run([{ ...leg0(), saved_answer: 'dont_park' }, leg1(), { ...leg2(), saved_answer: 'can_park' }])
+    expect(guidance()).toHaveLength(2)
+  })
+
   it('never prints permit details or the permit salt', () => {
     run(legs())
     const all = drawn.map((d) => d.text).join('')

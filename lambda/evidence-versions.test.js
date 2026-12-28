@@ -76,6 +76,12 @@ const fake = vi.hoisted(() => {
       }
     }
     if (table === 'parkproof-sessions') {
+      // A record's delete reads its row, then writes its tombstone in place.
+      if (cmd.op === 'get') return { Item: rows.get(`${input.Key.pk}|${input.Key.sk}`) }
+      if (cmd.op === 'put') {
+        rows.set(`${input.Item.pk}|${input.Item.sk}`, structuredClone(input.Item))
+        return {}
+      }
       if (cmd.op === 'query') {
         const items = [...rows.values()].filter((r) => r.pk === input.ExpressionAttributeValues[':pk'])
         return { Items: items.map((r) => ({ pk: r.pk, sk: r.sk })) }

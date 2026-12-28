@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import BrandMark from './BrandMark'
+import ScreenTitle from './ui/ScreenTitle'
 
 /** One step of the progress screen, shown from `ms` after it opens. */
 export interface LoadingStage {
@@ -66,12 +67,15 @@ export default function LoadingProgress({ stages: stagesProp, hintKey = 'loading
   const visibleStages = Math.max(1, stages.filter((s) => !s.overflow).length)
   const progressPct = Math.min(92, ((stageIndex + 1) / visibleStages) * 92)
   const stage = stages[stageIndex]
+  const label = stage.translated ? t(stage.labelKey) : stage.labelKey
+  // The step counter names the progress bar ("Step 2 of 5, 37%").
+  const counterId = useId()
 
   return (
     <Root className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
       <BrandMark className="w-24 h-24 mb-6 animate-pulse" />
 
-      <p className="text-2xs uppercase tracking-[0.18em] mb-2 font-semibold inline-flex items-center gap-1.5" style={{ color: '#A9CFBE' }}>
+      <p id={counterId} className="text-2xs uppercase tracking-[0.18em] mb-2 font-semibold inline-flex items-center gap-1.5" style={{ color: '#A9CFBE' }}>
         {/* Pulsing dot inline with the step counter — subtle liveness signal
             for a screen that otherwise updates only every ~3 seconds when
             the stage advances. The dot's "ping" expansion echoes outwards
@@ -85,29 +89,33 @@ export default function LoadingProgress({ stages: stagesProp, hintKey = 'loading
       </p>
 
       {/* The title stays on the page as its words change, because it has
-          focus while the driver waits. Only the words fade in. */}
-      <h2
-        role="status"
-        aria-live="polite"
-        className="font-display text-2xl font-extrabold text-paper-50 max-w-xs"
-      >
-        <span key={stageIndex} className="block animate-[fade-in_300ms_ease-out]">
-          {stage.translated ? t(stage.labelKey) : stage.labelKey}
-        </span>
-      </h2>
+          focus while the driver waits. Only the words fade in. It is the
+          screen's h1, and the status region that reads each new step out is
+          around it: a status role on the heading itself took its heading
+          role away (audit A11Y-16). */}
+      <div role="status" aria-live="polite" className="max-w-xs">
+        <ScreenTitle documentTitle={label} className="font-display text-2xl font-extrabold text-paper-50">
+          <span key={stageIndex} className="block animate-[fade-in_300ms_ease-out]">
+            {label}
+          </span>
+        </ScreenTitle>
+      </div>
 
       {/* Progress bar — base fill grows toward 92% over the stage timeline.
           The shimmer overlay (the moving lighter band) sweeps continuously
           left-to-right INSIDE the filled portion, so the bar reads as
           actively progressing rather than a static line that occasionally
           jumps. Psychological "slow feels faster" win, courtesy of every
-          loading skeleton library written since 2018. */}
+          loading skeleton library written since 2018. 256 px at most, and
+          never wider than the screen: at 200% zoom a phone is 195 px wide
+          (audit RESP-08). */}
       <div
         role="progressbar"
+        aria-labelledby={counterId}
         aria-valuenow={Math.round(progressPct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="w-64 mt-8 h-1.5 bg-white/10 rounded-full overflow-hidden relative"
+        className="w-full max-w-64 mt-8 h-1.5 bg-white/10 rounded-full overflow-hidden relative"
       >
         <div
           className="h-full bg-brand-500 transition-[width] duration-700 ease-out relative overflow-hidden"

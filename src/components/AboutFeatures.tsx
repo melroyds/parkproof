@@ -1,20 +1,24 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Icon from './Icon'
 import PushReconnect from './PushReconnect'
 import { ReminderHelp } from './ReminderStatus'
 import BackButton from './ui/BackButton'
 import { HIT_AREA_44 } from './ui/hit-area'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import {
   getPushPermissionState,
   subscribeToPush,
   getDeviceId,
   hasActiveSubscription,
 } from '../lib/push'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
   onTryIt: () => void
+  /** "Check an evidence file" under the evidence section (design audit F31). */
+  onOpenFileCheck?: () => void
 }
 
 /**
@@ -35,7 +39,7 @@ interface Props {
  * language requires translating the keys in src/locales/<lang>.json;
  * no component edits.
  */
-export default function AboutFeatures({ onBack, onTryIt }: Props) {
+export default function AboutFeatures({ onBack, onTryIt, onOpenFileCheck }: Props) {
   const { t } = useTranslation()
   const [pushStatus, setPushStatus] = useState<
     'idle' | 'requesting' | 'subscribed' | 'denied' | 'unsupported' | 'error'
@@ -111,9 +115,9 @@ export default function AboutFeatures({ onBack, onTryIt }: Props) {
       <BackButton onClick={onBack}>{t('common.back')}</BackButton>
 
       <header className="mb-10">
-        <h1 className="font-display text-4xl font-extrabold text-paper-50 leading-tight mb-3">
+        <ScreenTitle className="font-display text-4xl font-extrabold text-paper-50 leading-tight mb-3">
           {t('about.title')}
-        </h1>
+        </ScreenTitle>
         <p className="text-base leading-relaxed max-w-prose" style={{ color: '#A9CFBE' }}>
           {t('about.lead')}
         </p>
@@ -150,10 +154,23 @@ export default function AboutFeatures({ onBack, onTryIt }: Props) {
               council to accept the appeal. Muted, indented to align with the
               section text column so it informs without undercutting the
               feature it sits beneath. */}
+          {/* Then the way to check an evidence file someone else gave you
+              (design audit F31), in this browser. */}
           {id === 'evidence' && (
-            <p className="-mt-6 mb-10 ml-14 text-xs leading-relaxed" style={{ color: '#A9CFBE' }}>
-              {t('about.sealCaveat')}
-            </p>
+            <div className="-mt-6 mb-10 ml-14">
+              <p className="text-xs leading-relaxed" style={{ color: '#A9CFBE' }}>
+                {t('about.sealCaveat')}
+              </p>
+              {onOpenFileCheck && (
+                <button
+                  type="button"
+                  onClick={onOpenFileCheck}
+                  className="mt-1 text-sm text-[#7BE3A4] hover:text-paper-50 font-medium underline min-h-[44px] inline-flex items-center text-left"
+                >
+                  {t('fileCheck.title')}
+                </button>
+              )}
+            </div>
           )}
         </Fragment>
       ))}
@@ -234,6 +251,27 @@ interface PushSubscribeBlockProps {
 
 function PushSubscribeBlock({ pushStatus, onEnable, onReconnectFailed }: PushSubscribeBlockProps) {
   const { t } = useTranslation()
+  // A tap here can take its own button away: Enable gives way to the
+  // subscribed line, a refusal to the blocked line, a failure to Try again,
+  // and a failed Reconnect to Try again or the blocked line. Focus goes to
+  // what takes its place (audit A11Y-05), only after a tap here.
+  const tapped = useRef(false)
+  const subscribedRef = useRef<HTMLParagraphElement>(null)
+  const deniedRef = useRef<HTMLParagraphElement>(null)
+  const retryRef = useRef<HTMLButtonElement>(null)
+  const enableRef = useRef<HTMLButtonElement>(null)
+  const part = pushStatus === 'requesting' ? 'idle' : pushStatus
+  useFocusAfterChange(part, () => {
+    if (!tapped.current) return null
+    tapped.current = false
+    return (part === 'subscribed' ? subscribedRef : part === 'denied' ? deniedRef : part === 'error' ? retryRef : enableRef)
+      .current
+  })
+  const enable = () => {
+    if (pushStatus === 'requesting') return
+    tapped.current = true
+    onEnable()
+  }
   return (
     <div className="gf-card -mt-4 mb-10 ml-14 p-4 bg-brand-50">
       <p className="text-sm font-semibold text-ink-900 mb-1">
@@ -244,29 +282,37 @@ function PushSubscribeBlock({ pushStatus, onEnable, onReconnectFailed }: PushSub
       </p>
       {pushStatus === 'subscribed' ? (
         <>
-          <p className="text-xs text-brand-700 font-medium">
+          <p ref={subscribedRef} tabIndex={-1} className="text-xs text-brand-700 font-medium outline-none">
             {t('about.push.subscribed')}
           </p>
-          <PushReconnect onFailed={onReconnectFailed} />
+          <PushReconnect
+            onFailed={() => {
+              tapped.current = true
+              onReconnectFailed()
+            }}
+          />
         </>
       ) : pushStatus === 'denied' ? (
-        <p className="text-xs text-ink-600 leading-relaxed">
+        <p ref={deniedRef} tabIndex={-1} className="text-xs text-ink-600 leading-relaxed outline-none">
           {t('about.push.denied')}
         </p>
       ) : pushStatus === 'error' ? (
         // This retry is 30 px tall and Enable below 28 px: HIT_AREA_44
         // makes each tap area 44 px without changing the button.
         <button
-          onClick={onEnable}
+          ref={retryRef}
+          onClick={enable}
           className={`${HIT_AREA_44} text-xs bg-white hover:bg-paper-50 text-ink-800 px-3 py-1.5 rounded-lg border border-paper-300`}
         >
           {t('about.push.errorRetry')}
         </button>
       ) : (
+        // aria-disabled, not disabled, while it asks: it keeps focus.
         <button
-          onClick={onEnable}
-          disabled={pushStatus === 'requesting'}
-          className={`${HIT_AREA_44} text-xs bg-brand-500 hover:bg-brand-600 text-white px-3 py-1.5 rounded-lg disabled:opacity-50 font-medium`}
+          ref={enableRef}
+          onClick={enable}
+          aria-disabled={pushStatus === 'requesting'}
+          className={`${HIT_AREA_44} text-xs bg-brand-500 hover:bg-brand-600 text-white px-3 py-1.5 rounded-lg aria-disabled:opacity-50 font-medium`}
         >
           {pushStatus === 'requesting' ? t('about.push.requesting') : t('about.push.enable')}
         </button>

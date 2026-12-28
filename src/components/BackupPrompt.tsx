@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { takeBackdropPress } from '../lib/backdrop-press'
+import { useBackdropClose } from '../lib/backdrop-press'
 import { backupPromptShown, markBackupPromptShown, shouldOfferBackup } from '../lib/backup-prompt'
+import { installOfferAvailable, promptInstall, subscribeInstallOffer } from '../lib/install-offer'
 import { isAndroid, isAndroidWebView, isIos, isSamsungInternet, isStandalone } from '../lib/platform'
 import { useOpenWhenBackCanClose } from '../lib/use-back-nav'
 import { useFocusAfterChange } from '../lib/use-focus-after-change'
@@ -36,9 +37,11 @@ const BACKDROP_GRACE_MS = 1000
  * The one-time backup prompt (build spec T2, item 12). Shown once, after
  * the first photo of one of the driver's records is signed, while the
  * driver is neither signed in nor using ParkProof from the Home Screen: it
- * suggests either, because Safari can clear a site's data after 7 days
- * without a visit. Modal (FeedbackModal pattern): focus inside, Escape and
- * a tap outside close it.
+ * says the records are kept only in this browser and offers both ways to
+ * keep them, adding ParkProof to the Home Screen and signing in to back up.
+ * Its words follow the browser (design audit F37: it warned about Safari on
+ * Android too, under a warning sign, for a routine tip). Modal
+ * (FeedbackModal pattern): focus inside, Escape and a tap outside close it.
  *
  * It opens by itself, so it opens only where back can close it
  * (lib/back-nav.ts, useOpenWhenBackCanClose): with its own back step, at
@@ -101,6 +104,28 @@ function homeScreenKey(): 'backupPrompt.homeScreenIos' | 'installPrompt.androidB
   return 'backupPrompt.homeScreenOther'
 }
 
+/**
+ * Safari on an iPhone or iPad: the one browser this prompt names. Other
+ * browsers on iOS say so in their user agent (Chrome's CriOS, Firefox's
+ * FxiOS, Edge's EdgiOS, Opera's OPiOS, the Google app's GSA, DuckDuckGo),
+ * and an app's own browser has no "Safari/" in it.
+ */
+function isIosSafari(): boolean {
+  if (!isIos()) return false
+  const ua = navigator.userAgent || ''
+  return /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/.test(ua)
+}
+
+/**
+ * Why the prompt shows, for this browser. Safari on iOS can clear a site's
+ * saved data when it isn't opened for a while, which is the reason to add
+ * ParkProof to the Home Screen there. Anywhere else, no Safari: the records
+ * are in this browser only, and clearing its data deletes them.
+ */
+function bodyKey(): 'backupPrompt.bodySafari' | 'backupPrompt.bodyOther' {
+  return isIosSafari() ? 'backupPrompt.bodySafari' : 'backupPrompt.bodyOther'
+}
+
 function BackupDialog({
   canSignIn,
   onClose,
@@ -122,13 +147,38 @@ function BackupDialog({
   useEffect(() => {
     openedAt.current = Date.now()
   }, [])
+  // A completed click outside closes it (audit A11Y-08), counted as seen
+  // once the grace time has passed.
+  const backdrop = useBackdropClose(() => onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS))
   const [homeScreen] = useState(homeScreenKey)
+  const [body] = useState(bodyKey)
+  // Where the browser has offered the install (Chrome on Android, never
+  // Samsung Internet: lib/install-offer.ts), adding to the Home Screen is a
+  // button that opens the browser's own dialog, in place of the menu
+  // instruction. Installed: the prompt has done its job and closes, counted
+  // as seen. Declined: it stays, with Sign in and Not now, and the browser's
+  // menu instruction comes back (the offer is spent for this visit).
+  const canInstall = useSyncExternalStore(subscribeInstallOffer, installOfferAvailable, () => false)
+  const [installing, setInstalling] = useState(false)
+  // A declined install takes its button away: focus goes to the first
+  // choice left (Sign in, else Not now), not to the page behind the sheet.
+  const actionsRef = useRef<HTMLDivElement>(null)
+  useFocusAfterChange(canInstall, (wasOffered) => (wasOffered ? actionsRef.current?.querySelector('button') : null))
+  const install = async () => {
+    if (installing) return
+    setInstalling(true)
+    let outcome: Awaited<ReturnType<typeof promptInstall>>
+    try {
+      outcome = await promptInstall()
+    } finally {
+      setInstalling(false)
+    }
+    if (outcome === 'accepted') onClose(true)
+  }
   return (
     <div
       ref={dialogRef}
-      onMouseDown={(e) => {
-        if (takeBackdropPress(e)) onClose(Date.now() - openedAt.current >= BACKDROP_GRACE_MS)
-      }}
+      {...backdrop}
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-ink-900/60 backdrop-blur-sm safe-p-4"
       role="dialog"
       aria-modal="true"
@@ -137,8 +187,9 @@ function BackupDialog({
     >
       <div className="bg-white gf-card max-w-md w-full p-6 max-h-[min(90vh,100%)] overflow-y-auto">
         <div className="flex items-start gap-3">
+          {/* A photo, not a warning sign: this is a tip, and nothing is wrong. */}
           <div className="w-9 h-9 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
-            <Icon name="warning" className="w-5 h-5" />
+            <Icon name="gallery" className="w-5 h-5" />
           </div>
           <h2
             id="backup-title"
@@ -150,10 +201,23 @@ function BackupDialog({
           </h2>
         </div>
         <p id="backup-body" className="text-sm text-ink-700 leading-relaxed mt-3">
-          {t('backupPrompt.body')}
+          {t(body)}
         </p>
-        {homeScreen && <p className="text-sm text-ink-700 leading-relaxed mt-3">{t(homeScreen)}</p>}
-        <div className="mt-6 flex flex-col gap-2">
+        {homeScreen && !canInstall && <p className="text-sm text-ink-700 leading-relaxed mt-3">{t(homeScreen)}</p>}
+        <div ref={actionsRef} className="mt-6 flex flex-col gap-2">
+          {/* aria-disabled while the browser's dialog is open, not disabled:
+              Chrome takes focus off a disabled button. */}
+          {canInstall && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={install}
+              aria-disabled={installing || undefined}
+              className="w-full min-h-[44px]"
+            >
+              {t('backupPrompt.addToHomeScreen')}
+            </Button>
+          )}
           {canSignIn && (
             <Button type="button" onClick={onSignIn} className="w-full min-h-[44px]">
               {t('backupPrompt.signIn')}

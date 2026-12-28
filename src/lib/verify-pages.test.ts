@@ -9,9 +9,33 @@
 // When Python is on the PATH, the generator's --check confirms the pages
 // on disk are exactly what it renders (CI's ubuntu runner has python3).
 // scripts/verify-pages-commands.test.mjs runs the commands for real.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { ParkingSession, SignatureBundle } from '../types'
+import en from '../locales/en.json'
+import zhCN from '../locales/zh-CN.json'
+import vi from '../locales/vi.json'
+import id from '../locales/id.json'
+import ko from '../locales/ko.json'
+import it_ from '../locales/it.json'
+import el from '../locales/el.json'
+import hi from '../locales/hi.json'
+import pa from '../locales/pa.json'
 import { buildEvidenceFile } from './evidence-bundle'
+import { fileCheckLink, parseDeepLink } from './deep-link'
+import {
+  contrast,
+  cssRules,
+  declared,
+  inertBody,
+  inertDocument,
+  inlineScripts,
+  pageCss,
+  paint,
+  parseColour,
+  resolveVars,
+  rootVars,
+  type Rgba,
+} from './test-support/static-page'
 
 const LOCALES = ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa'] as const
 const VERIFY_DIR = 'migrations/two-app-architecture/landing-from-claude-design/verify'
@@ -43,6 +67,19 @@ const commandsIn = (block: string): string[] => block.split('\n').filter((line) 
 
 /** Step 4 is this one line in every shell: PowerShell doesn't join a line that ends in "\" to the next. */
 const CHECK_SIGNATURE = 'openssl dgst -sha256 -verify parkproof-public-key.pem -signature link0-sig.bin link0-payload.txt'
+
+/** The language chip's close button says what the app's own Close says (common.close), in the page's language. */
+const CLOSE_LABEL: Record<(typeof LOCALES)[number], string> = {
+  en: en.common.close,
+  'zh-CN': zhCN.common.close,
+  vi: vi.common.close,
+  id: id.common.close,
+  ko: ko.common.close,
+  it: it_.common.close,
+  el: el.common.close,
+  hi: hi.common.close,
+  pa: pa.common.close,
+}
 
 describe('the generated /verify pages', () => {
   for (const locale of LOCALES) {
@@ -205,6 +242,101 @@ describe('the generated /verify pages', () => {
     expect(await page('en')).toContain('<code>not_on_this_device</code>')
   })
 
+  // WCAG AA, 4.5:1, for the text a reader follows. The page is sage, and the
+  // command blocks are dark: the comments in them carry the numbered steps and
+  // what to expect ('# 4. Check the signature. Expect "Verified OK".').
+  const READ_ON_THE_PAGE = ['nav.top a.back', '.eyebrow', 'nav.locale-switcher', 'nav.locale-switcher a', 'nav.locale-switcher .active', 'footer', 'footer a', 'p.small']
+
+  /** A page's colours: what a selector declares, var(--x) resolved from its own :root. */
+  function pageColours(html: string) {
+    const rules = cssRules(pageCss(html))
+    const vars = rootVars(rules)
+    return (selector: string, property = 'color'): Rgba => {
+      const value = declared(rules, selector, property)
+      if (value === undefined) throw new Error(`${selector} declares no ${property}`)
+      return parseColour(resolveVars(value, vars))
+    }
+  }
+
+  for (const locale of LOCALES) {
+    it(`${locale}: the step comments, back link, eyebrow, language list, footer and small print clear 4.5:1`, async () => {
+      const colour = pageColours(await page(locale))
+      const sage = colour('body', 'background')
+      const block = colour('pre', 'background')
+      expect([sage.alpha, block.alpha]).toEqual([1, 1])
+      const ratio = (text: Rgba, bg: Rgba) => contrast(paint(text, bg.rgb), bg.rgb)
+      expect(ratio(colour('pre .comment'), block), 'pre .comment').toBeGreaterThanOrEqual(4.5)
+      for (const selector of READ_ON_THE_PAGE) expect(ratio(colour(selector), sage), selector).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+
+  it('the colours they had really failed (the bug this fixes)', async () => {
+    const colour = pageColours(await page('en'))
+    const sage = colour('body', 'background').rgb
+    // The old comment colour on the block, and brand-500 and ink-500 on the page.
+    expect(contrast(parseColour('#5C6680').rgb, colour('pre', 'background').rgb)).toBeLessThan(3)
+    expect(contrast(colour(':root', '--brand-500').rgb, sage)).toBeLessThan(4.5)
+    expect(contrast(colour(':root', '--ink-500').rgb, sage)).toBeLessThan(4.5)
+  })
+
+  for (const locale of LOCALES) {
+    it(`${locale}: each language name carries its own lang, and the globe is hidden from screen readers`, async () => {
+      const doc = inertDocument(await page(locale))
+      const list = doc.querySelector('nav.locale-switcher')
+      expect(list?.querySelector('.marker')?.getAttribute('aria-hidden')).toBe('true')
+      const names = [...(list?.querySelectorAll('a, .active') ?? [])]
+      expect(names.map((el) => el.getAttribute('lang'))).toEqual([...LOCALES])
+      for (const link of list?.querySelectorAll('a') ?? []) expect(link.getAttribute('hreflang')).toBe(link.getAttribute('lang'))
+      expect(list?.querySelector('.active')?.getAttribute('lang')).toBe(locale)
+    })
+  }
+
+  // The language chip (offered when the browser's language is another of the
+  // 9) used to be fixed at the top right, where it covered the back link on a
+  // phone, and its only way out was an 18px mark inside its own link, which a
+  // keyboard couldn't reach.
+  for (const locale of LOCALES) {
+    it(`${locale}: the language chip sits in the page under the header, with a real close button labelled in the page's language`, async () => {
+      const doc = inertDocument(await page(locale))
+      const chip = doc.getElementById('pp-verify-chip')
+      expect(chip).not.toBeNull()
+      expect(doc.querySelector('.wrap > nav.top')?.nextElementSibling).toBe(chip)
+      // Shown only by the script, when it has a language to offer.
+      expect(chip!.hasAttribute('hidden')).toBe(true)
+      const link = chip!.querySelector('a')
+      const close = chip!.querySelector('button')
+      expect(link?.id).toBe('pp-verify-chip-link')
+      expect(close?.getAttribute('type')).toBe('button')
+      // Side by side: the close button isn't inside the link, so a near miss
+      // doesn't switch the language.
+      expect(close?.parentElement).toBe(chip)
+      expect(link?.contains(close!)).toBe(false)
+      expect(close?.getAttribute('aria-label')).toBe(CLOSE_LABEL[locale])
+      expect(chip!.querySelector('[role="button"]')).toBeNull()
+    })
+  }
+
+  it('the chip is never fixed over the page, and its link and close button are at least 44px tall', async () => {
+    for (const locale of LOCALES) {
+      const html = await page(locale)
+      const rules = cssRules(pageCss(html))
+      const chipRules = rules.filter((r) => r.selectors.some((s) => s.includes('pp-verify-chip')))
+      expect(chipRules.length).toBeGreaterThan(3)
+      for (const r of chipRules) expect(r.decls.position ?? 'static', r.selectors.join(', ')).toMatch(/^(static|relative)$/)
+      // display: flex on the class beats the browser's own [hidden] rule.
+      expect(declared(rules, '.pp-verify-chip[hidden]', 'display')).toBe('none')
+      const px = (selector: string, ...properties: string[]) =>
+        Math.max(...properties.map((p) => parseFloat(declared(rules, selector, p) ?? '0')))
+      expect(px('.pp-verify-chip .close', 'width', 'min-width')).toBeGreaterThanOrEqual(44)
+      expect(px('.pp-verify-chip .close', 'height', 'min-height')).toBeGreaterThanOrEqual(44)
+      expect(px('.pp-verify-chip a', 'height', 'min-height')).toBeGreaterThanOrEqual(44)
+      // Its text: white on the chip.
+      const colour = pageColours(html)
+      const chip = colour('.pp-verify-chip', 'background')
+      expect(contrast(paint(colour('.pp-verify-chip'), chip.rgb), chip.rgb)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
   it('the pages on disk are what the generator renders (python --check)', async () => {
     const cp = (await import('node:child_process' as string)) as ChildProcess
     const python = ['python3', 'python'].find((cmd) => {
@@ -219,4 +351,177 @@ describe('the generated /verify pages', () => {
     expect(run.stdout + run.stderr).toContain('all 9 verify pages match')
     expect(run.status).toBe(0)
   }, 60_000) // spawns python; slow CI runners need more than the 5 s default
+})
+
+// Design audit F31: the page names a council officer, an insurer and a court
+// clerk among its readers, and gave them only a terminal. Its first section
+// now opens the app's evidence file check, which runs the same checks in the
+// reader's browser and uploads nothing; the commands stay below it as the
+// independent route.
+describe('the in-browser check comes first (design audit F31)', () => {
+  const APP_TITLE: Record<(typeof LOCALES)[number], string> = {
+    en: en.fileCheck.title,
+    'zh-CN': zhCN.fileCheck.title,
+    vi: vi.fileCheck.title,
+    id: id.fileCheck.title,
+    ko: ko.fileCheck.title,
+    it: it_.fileCheck.title,
+    el: el.fileCheck.title,
+    hi: hi.fileCheck.title,
+    pa: pa.fileCheck.title,
+  }
+
+  for (const locale of LOCALES) {
+    it(`${locale}: right after the lede, a link styled as a button opens the app's check, before the honest framing and every command`, async () => {
+      const html = await page(locale)
+      const doc = inertDocument(html)
+      const section = doc.querySelector('main > section.quick-check')
+      expect(section).not.toBeNull()
+      expect(section!.previousElementSibling?.classList.contains('lede')).toBe(true)
+      expect(section!.nextElementSibling?.classList.contains('callout')).toBe(true)
+      // Named by its own heading, and the first h2 on the page.
+      const heading = doc.getElementById(section!.getAttribute('aria-labelledby') ?? '')
+      expect(heading?.tagName).toBe('H2')
+      expect(section!.contains(heading)).toBe(true)
+      expect(doc.querySelector('h2')).toBe(heading)
+      // Nothing here that the command checks above take for the first of its kind.
+      expect(section!.querySelector('pre, h3, ul, ol, .callout')).toBeNull()
+      expect(html.indexOf('class="quick-check"')).toBeLessThan(html.indexOf('<pre>'))
+      // The link: the app's own deep link, at the app's path, and it says what the screen it opens is called.
+      const links = section!.querySelectorAll('a')
+      expect(links).toHaveLength(1)
+      const link = links[0]
+      expect(link.classList.contains('quick-check-button')).toBe(true)
+      const url = new URL(link.getAttribute('href')!, 'https://www.parkproof.com.au')
+      expect(url.pathname).toBe('/app/') // vite.config.ts's base
+      expect(parseDeepLink(url.search, url.hash)).toEqual({ kind: 'check' })
+      // The app's own link, and, from another language's page, that language
+      // (i18next reads ?lng= first, as from the landing's language chip). The
+      // English page adds none, so it never switches a driver's app to English.
+      const search = new URLSearchParams(url.search)
+      expect(`?check=${search.get('check')}`).toBe(fileCheckLink().slice(import.meta.env.BASE_URL.length))
+      expect(search.get('lng')).toBe(locale === 'en' ? null : locale)
+      expect([...search.keys()]).toEqual(locale === 'en' ? ['check'] : ['check', 'lng'])
+      expect(link.textContent).toBe(APP_TITLE[locale])
+      // It opens in the same tab: the reader comes back with the browser's Back.
+      expect(link.hasAttribute('target')).toBe(false)
+      // It says a PDF can't be checked this way.
+      expect(section!.textContent).toContain('PDF')
+    })
+  }
+
+  it('the button and the words around it clear 4.5:1 on the card, in every locale', async () => {
+    for (const locale of LOCALES) {
+      const html = await page(locale)
+      const rules = cssRules(pageCss(html))
+      const vars = rootVars(rules)
+      const colour = (selector: string, property = 'color') => parseColour(resolveVars(declared(rules, selector, property)!, vars))
+      const card = colour('.quick-check', 'background')
+      const button = colour('a.quick-check-button', 'background')
+      expect([card.alpha, button.alpha]).toEqual([1, 1])
+      expect(contrast(colour('a.quick-check-button').rgb, button.rgb), `${locale} button`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(colour('p').rgb, card.rgb), `${locale} p`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(colour('p.small').rgb, card.rgb), `${locale} p.small`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(colour('h2').rgb, card.rgb), `${locale} h2`).toBeGreaterThanOrEqual(4.5)
+      // At least 48px tall, as a button.
+      expect(parseFloat(declared(rules, 'a.quick-check-button', 'min-height') ?? '0')).toBeGreaterThanOrEqual(48)
+    }
+  })
+})
+
+describe("the language chip, run in this test's document as a browser runs it", () => {
+  // What each page's chip offers, in the language it offers.
+  const OFFER: Record<(typeof LOCALES)[number], { text: string; url: string }> = {
+    en: { text: 'View in English →', url: '/verify/' },
+    'zh-CN': { text: '查看简体中文版 →', url: '/verify/zh-CN/' },
+    vi: { text: 'Xem bằng tiếng Việt →', url: '/verify/vi/' },
+    id: { text: 'Lihat dalam Bahasa Indonesia →', url: '/verify/id/' },
+    ko: { text: '한국어로 보기 →', url: '/verify/ko/' },
+    it: { text: 'Visualizza in italiano →', url: '/verify/it/' },
+    el: { text: 'Δες στα ελληνικά →', url: '/verify/el/' },
+    hi: { text: 'हिन्दी में देखें →', url: '/verify/hi/' },
+    pa: { text: 'ਪੰਜਾਬੀ ਵਿੱਚ ਵੇਖੋ →', url: '/verify/pa/' },
+  }
+
+  /** Puts a page's body in this test's document and runs its script, for a browser set to `languages`. */
+  async function open(locale: (typeof LOCALES)[number], languages: string[]) {
+    const html = await page(locale)
+    document.documentElement.lang = locale
+    document.body.innerHTML = inertBody(html)
+    Object.defineProperty(navigator, 'languages', { value: languages, configurable: true })
+    const scripts = inlineScripts(html)
+    expect(scripts).toHaveLength(1)
+    new Function(scripts[0])()
+    const chip = document.getElementById('pp-verify-chip') as HTMLDivElement
+    return { chip, link: chip.querySelector('a') as HTMLAnchorElement, close: chip.querySelector('button') as HTMLButtonElement }
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'languages')
+    sessionStorage.clear()
+    document.body.innerHTML = ''
+  })
+
+  it('on the Greek page in an English browser, it offers the English page, and Close stays Greek', async () => {
+    const { chip, link, close } = await open('el', ['en-AU', 'en'])
+    expect(chip.hidden).toBe(false)
+    expect(link.textContent).toBe('View in English →')
+    expect(link.getAttribute('href')).toBe('/verify/')
+    expect(link.getAttribute('lang')).toBe('en')
+    expect(link.getAttribute('hreflang')).toBe('en')
+    expect(close.getAttribute('aria-label')).toBe(el.common.close)
+    expect(close.hasAttribute('lang')).toBe(false)
+  })
+
+  it('Close hides it, and it stays hidden for the rest of the visit', async () => {
+    const first = await open('el', ['en-AU'])
+    first.close.click()
+    expect(first.chip.hidden).toBe(true)
+    expect(sessionStorage.getItem('pp-verify-chip-dismissed')).toBe('1')
+    // The next page in the same visit.
+    const next = await open('ko', ['en-AU'])
+    expect(next.chip.hidden).toBe(true)
+  })
+
+  // The code review and the UI review of the audit fixes: Close hid the chip it sits in, focus fell to the
+  // page, and the next Tab started from the top.
+  it('Close from the keyboard hands focus on to the language list, not to the page', async () => {
+    const { close } = await open('el', ['en-AU'])
+    close.focus()
+    close.click()
+    const first = document.querySelector('nav.locale-switcher a')
+    expect(first).not.toBeNull()
+    expect(document.activeElement).toBe(first)
+  })
+
+  it('a click that left focus elsewhere moves nothing (Safari focuses no button on a click)', async () => {
+    const { close } = await open('el', ['en-AU'])
+    const back = document.querySelector<HTMLAnchorElement>('nav.top a.back')!
+    back.focus()
+    close.click()
+    expect(document.activeElement).toBe(back)
+  })
+
+  it("stays hidden when the browser speaks the page's language, or none of the 9", async () => {
+    expect((await open('el', ['el-GR', 'en'])).chip.hidden).toBe(true)
+    expect((await open('en', ['en-US'])).chip.hidden).toBe(true)
+    expect((await open('en', ['fr-FR', 'de'])).chip.hidden).toBe(true)
+    // The first of the browser's languages that has a page wins.
+    const { chip, link } = await open('en', ['fr-FR', 'zh-CN', 'ko'])
+    expect(chip.hidden).toBe(false)
+    expect(link.getAttribute('lang')).toBe('zh-CN')
+  })
+
+  for (const locale of LOCALES) {
+    it(`${locale}: offers each other language's page, in that language, with its lang`, async () => {
+      for (const target of LOCALES) {
+        if (target === locale) continue
+        const { chip, link, close } = await open(locale, [target])
+        expect(chip.hidden, `${locale} page, ${target} browser`).toBe(false)
+        expect([link.textContent, link.getAttribute('href'), link.getAttribute('lang')]).toEqual([OFFER[target].text, OFFER[target].url, target])
+        expect(close.getAttribute('aria-label')).toBe(CLOSE_LABEL[locale])
+        sessionStorage.clear()
+      }
+    })
+  }
 })

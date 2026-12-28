@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import type { ParkProofApp } from './app'
-import { REPO_ROOT } from './env'
 import { containing, escapeRegExp, exactly, startsWith, t } from './labels'
 import { photos } from './photos'
 
@@ -25,13 +24,11 @@ export const NEXT_DRIVER = 'Jordan Tester'
 /** The zone of the landmark every device stands at, so of every record and share here. */
 export const ZONE = 'Australia/Melbourne'
 
-/** The tab title from the app's own index.html (I3: the tab shows it, not the address). */
-export const APP_TITLE = (() => {
-  const html = readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8')
-  const match = /<title>([^<]+)<\/title>/.exec(html)
-  if (!match) throw new Error('index.html has no <title>')
-  return match[1].trim()
-})()
+/**
+ * The tab title on the shared link's screen (I3: the tab shows a title, not
+ * the address): the screen's own title, then ParkProof (audit A11Y-16).
+ */
+export const SHARED_SCREEN_TITLE = `${t('share.receivedTitle')} · ParkProof`
 
 // ─── Settings and the record ─────────────────────────────────────────────
 

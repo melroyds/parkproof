@@ -54,6 +54,8 @@ import {
 } from '../support/area-ef'
 import { tapOnce } from '../support/area-fixes'
 import { emulateNotifications } from '../support/area-gh'
+// The app shows the reader's sentences with its own punctuation (audit F24): an em-dash pause reads as a comma.
+import { plainDashes } from '../../src/lib/model-text'
 
 const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR'] as const
 const WEEKEND = ['SA', 'SU'] as const
@@ -228,6 +230,11 @@ test('[E10] the privacy policy says what leaves the phone without an account', a
   await expect(noAccount.getByText(exactly('privacy.anonymousIntro'))).toBeVisible()
   // What goes to the AI with each scan: the photo, its location, the saved permit types.
   await expect(noAccount.getByText(exactly('privacy.anonymousAnthropic'))).toBeVisible()
+  // And the app's language, in the same item (audit F4).
+  await expect(noAccount.getByText(exactly('privacy.anonymousScanLanguage'))).toBeVisible()
+  await expect(
+    noAccount.getByRole('listitem').filter({ has: page.getByText(exactly('privacy.anonymousScanLanguage')) }),
+  ).toContainText(t('privacy.anonymousAnthropic').replace(/<\/?strong>/g, ''))
   // Notice photos.
   await expect(noAccount.getByText(exactly('privacy.anonymousFineNotice'))).toBeVisible()
   // Weekly push reminders, kept only while they're on.
@@ -248,22 +255,49 @@ test('[F1][F2] a partly covered sign keeps the strictest answer under an unclear
 
   // The answer card still answers.
   await expect(app.verdict()).toBeVisible()
-
-  // The banner: its title, the strictest-reading line, the AI's notes as bullets with no heading, then the record line.
   const titleKey = read.sign_status === 'contradictory' ? 'unclearSign.contradictoryTitle' : 'unclearSign.obscuredTitle'
-  const banner = page.getByRole('region', { name: exactly(titleKey) })
+  // Where the strictest reading still lets the car park, with nothing else to say (no permit, no paying), the
+  // card says the reading is unsure (audit F6): "You can probably park here", the time as "Probably until ...",
+  // why, and a line to check the sign. The recorded read is that; a live read may say "Don't park here".
+  if (read.can_park_now && !read.requires_ticket && !read.requires_disabled_permit && !read.is_permit_zone) {
+    expect((await app.answer()).state).toBe('unsure')
+    await expect(app.verdict()).toHaveText(exactly('result.answer.probably'))
+    const card = app.answerCard()
+    await expect(card.getByText(exactly(titleKey))).toBeVisible()
+    if (read.until) {
+      await expect(card.getByText(exactly('result.answer.probablyUntil'))).toBeVisible()
+      await expect(card.getByText(exactly('result.answer.checkEndTime'))).toBeVisible()
+    } else {
+      await expect(card.getByText(exactly('result.answer.checkSign'))).toBeVisible()
+    }
+  }
+
+  // The banner: the strictest-reading line, the AI's notes as bullets, then the record line. The notes read as the AI
+  // wrote them, with an em-dash pause as a comma (the recorded note has one). Where the reading lets the car park,
+  // the card has just said why it is unsure, so the banner doesn't say it again: its one heading is "What the AI
+  // noticed", hidden on screen, for a screen reader to reach the notes by. Over "Don't park here" (the card gives no
+  // reason) the banner keeps its title.
+  const reasonInCard = read.can_park_now === true
+  const banner = page.getByRole('region', { name: exactly(reasonInCard ? 'unclearSign.notesLabel' : titleKey) })
   const notes = banner.getByRole('listitem')
-  await expect(notes).toHaveText(issues)
+  await expect(notes).toHaveText(issues.map(plainDashes))
+  const heading = banner.getByRole('heading')
+  await expect(heading).toHaveCount(1)
+  if (reasonInCard) {
+    await expect(page.getByText(exactly(titleKey)), 'the reason is said once, in the answer card').toHaveCount(1)
+    await expect(app.answerCard().getByText(exactly(titleKey))).toBeVisible()
+    await expect(heading).toHaveClass(/(?:^|\s)sr-only(?:\s|$)/)
+  }
+  const title: Array<readonly [string, typeof heading]> = reasonInCard ? [] : [['the banner title', heading]]
   const lastNote: Array<readonly [string, typeof notes]> = issues.length > 1 ? [['the last note', notes.last()]] : []
   await expectTopToBottom([
     ['the answer card', app.verdict()],
-    ['the banner title', banner.getByRole('heading')],
+    ...title,
     ['"The answer above uses the most restrictive reading..."', banner.getByText(exactly('unclearSign.strictest'))],
     ['the first note', notes.first()],
     ...lastNote,
     ['"A sign that can\'t be read clearly is worth keeping a record of."', banner.getByText(exactly('unclearSign.worthRecording'))],
   ])
-  await expect(banner.getByRole('heading')).toHaveCount(1)
 
   // ON THE SIGN describes the sign only, never the AI's notes.
   const onTheSign = onTheSignCard(app)
@@ -295,7 +329,7 @@ test('[F3][F4][F5][F6] no readable sign: its screen, Retake photo, and Log witho
   const aiNotes = read.sign_issues ?? []
   const notesCard = page.locator('section').filter({ has: page.getByText(exactly('unclearSign.notesLabel')) })
   if (aiNotes.length > 0) {
-    await expect(notesCard.getByRole('listitem')).toHaveText(aiNotes)
+    await expect(notesCard.getByRole('listitem')).toHaveText(aiNotes.map(plainDashes))
     await expectTopToBottom([
       ['"What the AI noticed"', notesCard],
       ['the photo', photo],
@@ -359,55 +393,76 @@ test('[F7][F8][F9][F10][F11] a permit zone with a saved Area 25 permit: the stan
   // Photo 4 is a permit zone at all times, so its hours are always in force (P4).
   expect(read.is_permit_zone === true && read.can_park_now === true, 'the AI read a permit zone in force').toBe(true)
 
-  // F7: the main answer card is the standard answer.
-  expect((await app.answer()).canPark).toBe(true)
-  const standard = page.getByText(exactly('result.permit.standardKicker'))
+  // F7: the permit zone is the answer (audit F1): "Permit Area 25 holders only", and the answer card labels
+  // its two answers with whom each is for (audit F2), where it used to say STANDARD ANSWER: "Without a permit:
+  // Don't park here", "With your permit, Resident parking permit, Area 25: You can park here".
+  const { canPark, state, verdict } = await app.answer()
+  expect(canPark).toBe(true)
+  expect(state).toBe('condition')
+  expect(verdict).toMatch(
+    read.permit_area ? exactly('result.answer.permitAreaOnly', { area: read.permit_area }) : exactly('result.answer.permitHoldersOnly'),
+  )
+  const card = app.answerCard()
+  await expectTopToBottom([
+    ['the headline', app.verdict()],
+    ['"Without a permit"', card.getByText(exactly('result.answer.withoutPermit'))],
+    ['"Don\'t park here"', card.getByText(exactly('result.cantPark'))],
+    ['"With your permit"', card.getByText(exactly('result.permit.kicker'))],
+    ['the saved permit and its area', card.getByText(`${t('prefs.permitType.resident')} · ${PERMIT_AREA}`, { exact: true })],
+    ['"You can park here"', card.getByText(exactly('result.canPark'))],
+  ])
+  await expect(page.getByText(exactly('result.permit.standardKicker'))).toHaveCount(0)
+  // A permit zone at all times gives no leave-by time, so none shows.
+  if (!read.until) await expect(card.getByText(containing('result.until'))).toHaveCount(0)
+
+  // The With your permit block: the sign's own words for the permit, under the answer card.
   const exception = printedException(read, 'resident')
   const withPermit = page.getByRole('region', { name: exactly('prefs.permitType.resident') })
   if (exception) {
-    // It carries STANDARD ANSWER when the With your permit block shows.
     await expectTopToBottom([
-      ['STANDARD ANSWER', standard],
-      ['the verdict', app.verdict()],
+      ['the answer card', card],
       ['the With your permit block', withPermit],
     ])
     await expect(withPermit.getByText(exactly('result.permit.kicker'))).toBeVisible()
     await expect(withPermit.getByText(exactly('result.permit.signPrints'))).toBeVisible()
     if (exception.text) await expect(withPermit).toContainText(exception.text)
     await expect(withPermit.getByText(exactly('result.permit.checkConditions'))).toBeVisible()
-    // While the PERMIT ZONE card shows, the question is in that card, not in this block.
+    // The permit zone's question is in the answer card, not in this block.
     await expect(withPermit.getByRole('radio')).toHaveCount(0)
   } else {
-    await expect(standard).toHaveCount(0)
     await expect(withPermit).toHaveCount(0)
   }
 
-  // The amber PERMIT ZONE card: the area, the match line, and a question nobody has answered.
-  const zoneHeading = page.getByRole('heading', { name: exactly('result.permitZone.headerWithArea', { area: '25' }) })
-  const zoneCard = page.locator('section').filter({ has: zoneHeading })
-  await expect(zoneCard.getByText(exactly('result.permitZone.kicker'))).toBeVisible()
-  await expect(zoneCard.getByText(exactly('result.permit.areaMatch', { area: PERMIT_AREA }))).toBeVisible()
-  const question = zoneCard.getByRole('group', { name: exactly('result.permit.forThisCarQuestion') })
+  // In the answer card, under the two answers: the zone's copy (its PERMIT ZONE kicker is the headline now),
+  // the area match line, and a question nobody has answered.
+  await expect(card.getByText(exactly('result.permitZone.kicker'))).toHaveCount(0)
+  await expect(card.getByText(exactly('result.permit.areaMatch', { area: PERMIT_AREA }))).toBeVisible()
+  const question = card.getByRole('group', { name: exactly('result.permit.forThisCarQuestion') })
   const yes = question.getByRole('radio', { name: exactly('common.yes') })
   const no = question.getByRole('radio', { name: exactly('common.no') })
   await expect(yes).not.toBeChecked()
   await expect(no).not.toBeChecked()
   // With the areas matching, the zone's own tick box isn't asked for.
-  const zoneTick = zoneCard.getByRole('checkbox', { name: exactly('result.permitZone.ackWithArea', { area: '25' }) })
+  const zoneTick = card.getByRole('checkbox', { name: exactly('result.permitZone.ackWithArea', { area: '25' }) })
   await expect(zoneTick).toHaveCount(0)
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermitZone')).toBeDisabled()
 
-  // F8: No. A fresh unticked box for another valid permit, left alone; Save stays blocked.
+  // F8: No. A fresh unticked box for another valid permit, left alone; Save stays blocked. The answer card
+  // stops saying "With your permit: You can park here" and says not to park without a permit.
   await question.getByText(exactly('common.no')).click()
   await expect(no).toBeChecked()
   await expect(question.getByRole('alert')).toHaveText(exactly('result.permit.forThisCarNo'))
+  await expect(card.getByText(exactly('result.answer.noPermitDontPark'))).toBeVisible()
+  await expect(card.getByText(exactly('result.canPark'))).toHaveCount(0)
   await expect(zoneTick).toBeVisible()
   await expect(zoneTick).not.toBeChecked()
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermitZone')).toBeDisabled()
 
-  // F9: Yes alone unlocks Save & remind me (the area match line is showing, so no tick box).
+  // F9: Yes alone unlocks Save & remind me (the area match line is showing, so no tick box), and the card
+  // says "You can park here" with the permit again.
   await question.getByText(exactly('common.yes')).click()
   await expect(yes).toBeChecked()
+  await expect(card.getByText(exactly('result.canPark'))).toBeVisible()
   await expect(zoneTick).toHaveCount(0)
   await expect(resultSaveButton(page, 'result.logCta')).toBeEnabled()
   await resultSaveButton(page, 'result.logCta').click()
@@ -462,7 +517,7 @@ test('[F7][F8][F9][F10][F11] a permit zone with a saved Area 25 permit: the stan
 test('[F12][F13][F14][F15][F17][F18] a weekly restriction: the hint, Record W, its weekly reminder from the sign, and Home with records', async ({ app, page, context }) => {
   const pushRequests = watchPushRequests(context)
   await app.open()
-  // E7's permit: F12 expects its "may allow more time" line.
+  // E7's permit: F12 checks the "may allow more time" line against it.
   await setUpSettings(app, { residentArea: PERMIT_AREA })
 
   const answer = nextSignAnswer(page)
@@ -471,14 +526,23 @@ test('[F12][F13][F14][F15][F17][F18] a weekly restriction: the hint, Record W, i
   const weekly = read.recurring_restrictions ?? []
   expect(weekly.length, 'the AI read a weekly restriction').toBeGreaterThan(0)
 
-  // F12: the hint, and with "You can park here" and an "Until ..." time, the permit's "may allow more time" line.
+  // F12: the hint. With "You can park here" and an "Until ..." time, the permit's "may allow more time" line,
+  // but not on a sign with a restriction no permit lets a car stay into, as this one is: the time is the
+  // clearway's start, and no permit gives more time there (the UI review and the delta review, Dec 2026). The
+  // same kinds and words as showsMayAllowMore in src/lib/permit-answer.ts.
   await expect(page.getByText(exactly('result.weeklyRestrictionHint'))).toBeVisible()
   const { canPark } = await app.answer()
   const untilShown = await page.getByText(exactly('result.until')).isVisible()
+  const noPermitWords =
+    /\b(?:clearway|no (?:stopping|standing|parking)|tow[ -]?away|(?:loading|bus|taxi|truck|mail|works?) zone|(?:bus|transit) lane|street (?:sweeping|cleaning))\b/i
+  const noPermitTime =
+    weekly.some(
+      (r) => r.kind === 'clearway' || r.kind === 'no_stopping' || r.kind === 'street_cleaning' || noPermitWords.test(r.label ?? ''),
+    ) || noPermitWords.test(read.rules ?? '')
   const mayAllowMore = page.getByText(
     anyOf(exactly('result.permit.mayAllowMore', { state: t('prefs.state.VIC') }), exactly('result.permit.mayAllowMoreNoState')),
   )
-  if (canPark && untilShown) await expect(mayAllowMore).toBeVisible()
+  if (canPark && untilShown && !noPermitTime) await expect(mayAllowMore).toBeVisible()
   else await expect(mayAllowMore).toHaveCount(0)
 
   // F13: Save & remind me (or Log it anyway), no photos, Save record. This is Record W.
@@ -577,17 +641,34 @@ test('[F16][E8] an accessible bay with a saved accessible permit: the holder que
   const read = await answer
   expect(read.requires_disabled_permit === true && read.can_park_now === true, 'the AI read an accessible bay').toBe(true)
 
-  // The standard answer, and the holder question in the accessible permit gate, unanswered.
-  expect((await app.answer()).canPark).toBe(true)
-  const question = page.getByRole('group', { name: exactly('result.permit.accessibleQuestion') })
+  // The accessible bay is the answer (audit F1), labelled answers in place of the standard answer (audit F2),
+  // and no leave-by time for a bay that is accessible only at all times.
+  const { canPark, state, verdict } = await app.answer()
+  expect(canPark).toBe(true)
+  expect(state).toBe('condition')
+  expect(verdict).toMatch(exactly('result.answer.accessibleOnly'))
+  const card = app.answerCard()
+  await expectTopToBottom([
+    ['the headline', app.verdict()],
+    ['"Without a permit"', card.getByText(exactly('result.answer.withoutPermit'))],
+    ['"Don\'t park here"', card.getByText(exactly('result.cantPark'))],
+    ['"With your permit"', card.getByText(exactly('result.permit.kicker'))],
+    ['the saved permit', card.getByText(exactly('prefs.permitType.accessible'))],
+    ['"You can park here"', card.getByText(exactly('result.canPark'))],
+  ])
+  if (!read.until) await expect(card.getByText(containing('result.until'))).toHaveCount(0)
+  // The holder question in the answer card, unanswered.
+  const question = card.getByRole('group', { name: exactly('result.permit.accessibleHolderQuestion') })
   await expect(question).toBeVisible()
   await expect(question.getByRole('radio', { name: exactly('common.yes') })).not.toBeChecked()
   await expect(question.getByRole('radio', { name: exactly('common.no') })).not.toBeChecked()
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermit')).toBeDisabled()
 
-  // No: the permit can't be used here, and Save stays blocked.
+  // No: the permit can't be used here, the card says not to park without a permit, and Save stays blocked.
   await question.getByText(exactly('common.no')).click()
   await expect(question.getByRole('alert')).toHaveText(exactly('result.permit.accessibleNo'))
+  await expect(card.getByText(exactly('result.answer.noPermitDontPark'))).toBeVisible()
+  await expect(card.getByText(exactly('result.canPark'))).toHaveCount(0)
   await expect(resultSaveButton(page, 'result.logCtaBlockedPermit')).toBeDisabled()
 
   // Then E8's delete, in Settings: the accessible permit goes, the resident one stays.

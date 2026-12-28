@@ -51,11 +51,13 @@ export default function PushReconnect({
 
   return (
     <div className="mt-2">
+      {/* aria-disabled, not disabled, while it reconnects: it keeps focus, so
+          what it says below is read out from where the driver is (audit A11Y-05). */}
       <button
         type="button"
         onClick={() => void handleReconnect()}
-        disabled={state === 'busy'}
-        className={`text-xs font-semibold underline underline-offset-2 disabled:opacity-50 min-h-[44px] inline-flex items-center text-left ${
+        aria-disabled={state === 'busy'}
+        className={`text-xs font-semibold underline underline-offset-2 aria-disabled:opacity-50 min-h-[44px] inline-flex items-center text-left ${
           tone === 'vault' ? 'text-paper-50 hover:text-white' : 'text-brand-700 hover:text-brand-800'
         }`}
       >

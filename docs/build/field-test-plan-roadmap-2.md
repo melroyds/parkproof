@@ -100,6 +100,7 @@ Each test feeds the next. E saves your name and a permit that F and G use. G mak
 2. Look at the top of Home. The dark green fills the status bar. Nothing sits under the clock or the notch.
 3. Visit each screen and tap its back button once: History, an old record, Scan, Settings, Account (from Settings, "Open account"), Weekly reminders, Got a fine?, Privacy.
    - Expected: every "← Home", "← Back" or "← Back to history" sits fully below the clock and works on the **first** tap.
+   - Expected in History: each row's photo fills in as the row comes near the screen (a fast scroll can show the grey placeholder for a moment).
    - Expected: it reads clearly as pale sage green on the dark green, even outdoors.
    - Expected: buttons at the bottom of long screens clear the home indicator bar.
 
@@ -120,11 +121,17 @@ Each test feeds the next. E saves your name and a permit that F and G use. G mak
    - Expected: "✓ Subscribed on this device", the copy "Turning it on sets no reminder by itself", and **Reminders not arriving? Reconnect**.
    - Tap Reconnect. Expected: "Reconnected. Your upcoming reminders on this device will use the new connection." The reliability line sits underneath.
    - If it says **Enable push** instead, tap it and allow. Note that it did.
-10. **Open privacy policy**. Expected to find: ParkProof works without an account and the server signs details without keeping a copy; what goes to the AI with each scan (the photo, location, saved permit types); notice photos; weekly push reminders kept only while they're on.
+10. **Open privacy policy**. Expected to find: ParkProof works without an account and the server signs details without keeping a copy; what goes to the AI with each scan (the photo, location, saved permit types, and the language ParkProof is set to); notice photos; weekly push reminders kept only while they're on. Under "Your rights", right after the item about deleting your account: "When you delete a record, we keep its random ID and when you deleted it, so your other devices signed in to your account can remove it as well..." "Last updated" reads 28 December 2026.
 
 **Per-browser settings (Samsung)**
 11. Samsung: open Settings. Expected: no name and no permits. They live in each browser, not the account.
 12. Samsung: open History, a record, and Scan. Expected: the back buttons read clearly on the dark green.
+
+**Optional (2 min): 200% text (Samsung).** Android's largest text, or Chrome's Settings, Accessibility, Text scaling at 200%. Open Home and History.
+- Expected on Home: each row's title whole, with "History" on one line in English, and its label ("2 saved", "1 set") whole, under the title at the right when it doesn't fit. "ParkProof" on one line under its mark. No "Hi / st / or / y" and no "2 s…".
+- Expected in History: each record's thumbnail above its date and address, both in full.
+- If you scan at this size later: nothing is cut off at the answer card's edge and nothing pans sideways. A word too long for a line can still break (Italian "parcheggiare"), with a hyphen where the browser has one.
+- Set the text size back.
 
 **Pass**
 - [ ] Home layout as listed, no workday link
@@ -142,9 +149,9 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 
 **Partly obscured (iPhone, 3 min)**
 1. Scan, **From library**, photo 2 (thumb over the sign), Translate.
-   - Expected: the answer card still answers, using the strictest reading.
-   - Expected banner: "Part of this sign is hard to read", "The answer above uses the most restrictive reading. Check the sign yourself before you leave the car." and "A sign that can't be read clearly is worth keeping a record of."
-   - Expected: "What the AI noticed" lists what was hidden. The "On the sign" text describes the sign only, not the AI's complaints.
+   - Expected: the answer card still answers, using the strictest reading. Where that reading lets you park, the headline says "You can probably park here", the time shows as "Probably until 5:06 pm" with a dashed underline, and the card says why ("Part of this sign is hard to read") and "Check the end time on the sign before you leave the car." (with no time: "Check the sign before you leave the car."). A "Don't park here" answer stays as it is.
+   - Expected banner under the card: "The answer above uses the most restrictive reading. Check the sign yourself before you leave the car.", what the AI noticed was hidden as a list, and "A sign that can't be read clearly is worth keeping a record of." Where the card says "probably", the banner doesn't repeat "Part of this sign is hard to read": the card has just said it. Under a "Don't park here" answer the banner starts with that line as its title.
+   - Expected: the "On the sign" text describes the sign only, not the AI's complaints.
    - If the AI calls it readable, cover more and try once more. Then move on.
 2. **Scan another sign**. Don't save this one.
 
@@ -156,40 +163,45 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
    - Expected: "We'll save when and where you parked, with the photo you took." and the banner "The record will say ParkProof found no readable parking sign in your photo and you logged this park without one. It doesn't show there was no sign here."
 6. Allow location. **Save record**. This is **Record N**.
    - Expected on the reminder screen: "No sign was read for this park, so there's no expiry to remind you of..." **Stop here.** G carries on from this screen.
-   - Expected within a few seconds: **Back up your photos** ("Safari can clear a site's data after 7 days without a visit"), with the Home Screen line for other browsers, **Sign in to back up** and **Not now**. Tap **Not now**.
+   - Expected within a few seconds: **Back up your photos**, with a photo icon and "Your records and their signed photos are kept only in this browser, on this device. Clearing the browser's data deletes them." (no Safari, no number of days), then the Home Screen line, or an **Add to Home Screen** button where Chrome has offered to install ParkProof, then **Sign in to back up** and **Not now**. Tap **Not now**. (In Safari on an iPhone the reason reads "Safari can clear them if you don't open ParkProof for a while.")
    - It must not appear on the iPhone (Home Screen app) or the Samsung (signed in) at any point tonight.
 
 **Permit zone (iPhone, 4 min)**
 7. Scan, library, photo 4 (permit zone), Translate.
-   - Expected: the main answer card is the standard answer. Your permit doesn't change it.
-   - Expected: "Permit Area 25 only right now" and "Your saved permit for Area 25 matches this zone."
-   - Expected question: "Is this permit for this car, and displayed or registered to it?" Nothing is ticked for you.
-   - If the sign prints "permit holders excepted", expected: a separate "With your permit" block that quotes the sign, then "ParkProof only reads what the sign prints. Check the conditions on your permit too."
-8. Answer **No**. Expected: "Then the permit can't be used for this park. Don't park in this permit zone without a valid permit for it." Save stays blocked.
-9. Answer **Yes**, tick the permit acknowledgement, **Save & remind me**.
+   - Expected: the answer card's headline names the condition, "Permit Area 25 holders only". There's no "Standard answer" label and no "You can park here" headline. Under it, two answers, each labelled with whom it's for: "Without a permit: Don't park here" and "With your permit, Resident parking permit · Area 25: You can park here".
+   - Expected: a time, if any, only on the "With your permit" line, never on "Without a permit" or anywhere else in the card. It can be a time limit the sign sets for permit holders, the start of a later restriction such as a clearway, or the end of the permit zone's hours (earlier than you need, not a failure). With none of those, no time shows.
+   - Expected in the card, under the two answers: "You can park here only if you hold a valid permit for Permit Area 25..." and "Your saved permit for Area 25 matches this zone."
+   - Expected question, also in the card: "Is this permit for this car, and displayed or registered to it?" Nothing is ticked for you.
+   - If the sign prints "permit holders excepted", expected: a separate "With your permit" block under the card that quotes the sign, then "ParkProof only reads what the sign prints. Check the conditions on your permit too."
+8. Answer **No**. Expected: "Then the permit can't be used for this park. Don't park in this permit zone without a valid permit for it." The card's two answers turn into one red line, "Don't park here without a permit.", with no time, and the "With your permit" block under the card, if there was one, goes. A fresh unticked box for another valid permit shows. Save stays blocked.
+9. Answer **Yes**. Expected: the two labelled answers come back, and so does the "With your permit" block under the card, if there was one. With your saved area matching the sign's, Yes alone unlocks the save button: there's no box to tick. **Save & remind me**.
    - Expected in the logger: **Who's driving? (optional)** filled with your name (T7 adds this field; without T7 the name still goes into the record unseen). The proof section shows "Add a photo of your ticket or permit (optional)".
 10. Take the proof photo (anything will do). Expected: the type choice appears only now, with **Permit displayed** already picked. **Save record**. This is **Record P**. On the reminder screen, go Home.
 11. Open Record P. Tap **Add a photo of your ticket or permit**. Expected: **Permit displayed** preselected again, the same as on the save screen. Cancel.
+    - Optional (2 min), a permit saved for another state: Settings, set the Area 25 resident permit's state to New South Wales. Scan photo 4 in Victoria, away from a border. Expected: no "Your saved permit for Area 25 matches this zone.", no "Is this permit for this car" question, and "Don't park here without a permit." until you tick "Yes, I hold a valid permit for Permit Area 25", then "With your permit: You can park here" naming no permit. Don't save it. Set the state back to Victoria. Near a border every permit is kept, so this only shows where the phone is clearly in Victoria.
 
 **Weekly restriction (iPhone, 4 min)**
 12. Scan, library, photo 5 (clearway or street sweeping), Translate.
+    - Optional, a dropped connection: a second or two after the reading screen shows, turn on Airplane mode for 5 to 10 seconds, then off. Expected: the answer still arrives, with no "Failed to fetch" and no second reading. (With Airplane mode left on, the error screen comes after about 30 seconds: "You're offline", or "Something went wrong. Please try again in a moment." where the phone doesn't know it's offline. Never "Failed to fetch" or "Load failed".)
     - Expected: "This sign has a weekly restriction. You can set a reminder after you save."
-    - If the answer is "You can park" with a time limit, expected also: "Your permit may allow more time under Victoria rules. ParkProof doesn't calculate that. Check the conditions on your permit or with your council." (Your resident permit is saved.)
+    - Expected: no "Your permit may allow more time under Victoria rules..." line, even with your resident permit saved and a "You can park here" answer with an "Until" time. That time is when the clearway or the sweeping starts, and no permit lets a car stay into a clearway, a no stopping or no parking time, street sweeping or a tow-away area.
 13. **Save & remind me** (or **Log it anyway** if the answer is "Don't park here"), skip the photos, **Save record**. This is **Record W**.
     - Expected on the reminder screen: "Weekly restriction on this sign", a line saying what and when, and **Remind me every week**.
 14. Tap **Remind me every week**. Expected: a sheet with "Check these days and times against the sign", the editor filled in with the kind, days, start and end from the sign, and "The sign also says: ..." if it has exceptions.
 15. Compare the days and times with photo 5. Fix anything wrong (note what). **Save**.
     - Expected: "Weekly reminder saved." The offer now says "You already have a weekly reminder for this."
 
-**Optional (2 min): accessible bay.** Only if you kept the accessible permit and there's a bay nearby. Scan it. Expected question: "The permit holder is in the car with me and getting out here, and their permit is displayed." Answer No. Expected: "Then the permit can't be used for this park. Don't park in the accessible bay."
+**Optional (2 min): accessible bay.** Only if you kept the accessible permit and there's a bay nearby. Scan it. Expected: the headline "Accessible permit holders only", then "Without a permit: Don't park here" and "With your permit, Accessible parking permit: You can park here". Expected in the card, in Victoria: "...is an offence. In Victoria the fine is $400 or more, and the bay is reserved for people who need it..." (outside Victoria, or near a border, the same warning says "You can be fined", with no amount). Expected question, in the card: "The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed." Answer No. Expected: "Then the permit can't be used for this park. Don't park in the accessible bay." and the two answers turn into "Don't park here without a permit." If the bay is inside a permit zone, expected: "Don't park here without a permit." until you have answered Yes and ticked the zone's box too, then the holder line naming the accessible permit.
+
+**Optional (2 min): accessible bay without the permit saved.** Only if you deleted the accessible permit in E8 and a bay with a time limit is nearby. Scan it, tick "I have a valid accessible parking permit clearly displayed in my vehicle" and save it, skipping the photos. Expected: the card says "Don't park here without a permit." with no time, before and after the tick, the reminder screen shows the check-in chips, not "Parking expires at", and afterwards the record has no countdown and no Home card. Before the review's fixes that record counted down to a time the card never showed.
 
 **Pass**
-- [ ] Obscured banner shown, answer still the strictest one
+- [ ] Obscured banner shown, answer still the strictest one, saying "probably" with the reason where it lets you park, and the reason said once
 - [ ] No-readable-sign screen, Retake, and Log without a sign all work; Record N saved with its caption
 - [ ] Backup prompt once on Android 2, never on the iPhone or Samsung
-- [ ] Area match line, permit question not pre-ticked, "No" blocks the save
+- [ ] Permit zone headline "Permit Area 25 holders only" with the two labelled answers; area match line, permit question not pre-ticked; "No" turns the card to "Don't park here without a permit." and blocks the save
 - [ ] Driver name prefilled; "Permit displayed" preselected on save and on the record screen
-- [ ] Weekly hint shown; the weekly rule prefilled from the sign and saved
+- [ ] Weekly hint shown, with no "may allow more time" line; the weekly rule prefilled from the sign and saved
 
 ---
 
@@ -198,7 +210,7 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 Makes: **Record A** (the main record, iPhone), **Record S** (Samsung), **Record D** (desktop). Sets the reminders in the ledger (section 5).
 
 **Record A with photos (iPhone, 8 min)**
-1. At the car, scan the real sign (photo 1 or live). Tick any gate that applies to you, such as "I've paid".
+1. At the car, scan the real sign (photo 1 or live). Tick any gate that applies to you, such as "I've paid" (the tick boxes are in the answer card, under its headline).
 2. **Save & remind me**. Expected section order: Location, Car at the spot, Who's driving? (your name), **Record the car's condition (optional)** (closed), Proof of payment or permit, Save record.
 3. Allow location. Take the car photo.
 4. Open **Record the car's condition (optional)**. Tap **Front**.
@@ -272,7 +284,7 @@ Makes: **Record A** (the main record, iPhone), **Record S** (Samsung), **Record 
    - Notify me on this phone: on. **Save**.
    - Expected: "Weekly reminder saved." and "Set to alert this phone even when ParkProof is closed..."
    - Write the fire time (start minus 15 minutes) in the ledger. It should land at about 1:17, during J's desktop part.
-3. Go Home. Expected: the weekly row shows "Next: Test sweep, 7:35 pm" (within 24 hours, so it shows inline).
+3. Go Home. Expected: the weekly row shows "Next: Test sweep, 7:35 pm" (today, so the time shows alone, while a reminder on another day reads like "Next: Test sweep, Tue 29 Dec, 7:35 pm", as the weekly list writes it).
 4. Open the rule, **Add to calendar**.
    - Expected: iOS shows the event with **Add All** or opens Calendar. Expected event: "Test sweep" today at your times, **repeats every week** on that day, an alert 15 minutes before, and notes with the council line and the reliability line.
    - If nothing happens in the Home Screen app, note it. Don't chase it.
@@ -292,7 +304,7 @@ Makes: **Record A** (the main record, iPhone), **Record S** (Samsung), **Record 
 
 **Pass**
 - [ ] List shows the zone note, council note and reliability line
-- [ ] iPhone rule saved for push; home row shows the next one inline
+- [ ] iPhone rule saved for push; home row shows the next one, the time alone for today
 - [ ] iPhone `.ics` imports as a weekly repeating event with the alert
 - [ ] Samsung `.ics` imports in Samsung Calendar
 - [ ] Pause, resume and delete behave and say the calendar keeps its copy
@@ -306,7 +318,9 @@ Needs T7 merged. Uses Record A.
 
 **Share (iPhone, 2 min)**
 1. Home: the active card for Record A has a Share icon. Tap it. Expected confirm: "Anyone with this link can see where the car is parked, who parked it and until when. It works for anyone it's forwarded to, and you can't switch it off." Cancel.
-2. Open Record A, **Share where the car is**. Same confirm. **Share link**. Send it to Android 2 in your chat app.
+2. Open Record A, **Share where the car is**. Same confirm.
+   - Before you share, drag up and down on the sheet and on the dim behind it. Expected: the record behind stays still (a short bounce that springs back is fine).
+   - **Share link**. Send it to Android 2 in your chat app.
 
 **Receive (Android 2, 4 min)**
 3. Tap the link. It opens in Chrome.
@@ -376,7 +390,7 @@ Needs T7 merged. Uses Record A.
 10. Desktop, Record A. **Export as PDF**. Then **Download evidence file** with "Include permit details" unticked.
     - Expected: `parkproof-evidence-` plus 8 characters `.json` in Downloads. No "signed photos aren't on this device" note, because the desktop fetches them from your cloud copy. If the note shows, write down its count.
 11. Copy the file into your empty PowerShell folder and rename it `evidence.json` (the verify page uses that name).
-12. Open www.parkproof.com.au/verify/ and follow **Using the evidence file instead of the PDF**, "In PowerShell":
+12. Open www.parkproof.com.au/verify/ and follow **Using the evidence file instead of the PDF**, "In PowerShell" (it is below the page's new first section, "Check it in your browser", which step 18 uses):
     ```powershell
     $e = Get-Content evidence.json -Raw | ConvertFrom-Json
     [IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
@@ -403,6 +417,11 @@ Needs T7 merged. Uses Record A.
     - Expected: the hash appears in the signed payload of the link that `signed_in` names (Ctrl+F in that link's payload text).
 16. Tamper check: change one character in `link0-payload.txt` in Notepad, save, run the openssl command again. Expected: `Verification failure`.
 17. Optional (2 min): Record P's evidence file, unticked then ticked. Expected: unticked, its permit photo shows `withheld_permit` and no permit details. Ticked, the photo bytes and the permit details are in.
+18. Optional (3 min): back on /verify/, **Check an evidence file** in the first section, then **Choose evidence file** and `evidence.json`.
+    - Expected: the file name, then "All N signatures are valid..." (or "...Some photos aren't in this file..." if a photo wasn't on the phone). Each part: "Signed by ParkProof at ... AEDT" and "Signature valid...". Each photo: "This photo matches its signed fingerprint." Nothing is uploaded.
+    - Choose the PDF instead. Expected: "This file is a PDF, so it can't be checked here..."
+    - Copy `evidence.json`, change one character inside its first `canonical_payload` text in Notepad, and choose the copy. Expected: "This file can't be checked. It isn't a ParkProof evidence file, or it was changed so it can't be read."
+    - Its Back goes to ParkProof's Home, and the browser's Back then returns to /verify.
 
 **Pass**
 - [ ] Departure sheet takes return photos; Confirm closes at once
@@ -411,6 +430,7 @@ Needs T7 merged. Uses Record A.
 - [ ] Record A's reminder cancelled and never arrives
 - [ ] Evidence file complete on the desktop
 - [ ] `Verified OK` from the evidence file and from the PDF with `certutil`; chain hash and photo hash match; a changed payload fails
+- [ ] (Optional) The browser check calls `evidence.json` valid, names the PDF as a PDF and can't read the changed copy
 
 ---
 
@@ -440,6 +460,9 @@ Needs T7 merged. Uses Record A.
 6. Put the time back to step 3. **Draft an appeal with this record**.
    - Expected: no second photo step, one draft (not two), and no "Strong evidence" style label.
    - Read the draft. It must not say "verified", "GPS-verified", or that the signature proves when the car arrived, left or where it was. Note any sentence that does.
+   - Expected: neither the letter nor the note to you calls the I've left tap a departure time. The note says "the time you tapped I've left". Note any sentence that doesn't.
+   - Expected: nothing in the draft says or suggests that ParkProof, its reading or the sign let you park there, or until when. The sign's limit is given only in the sign's own words.
+   - Expected: the letter's box grows with the letter (no scrolling inside it), and the caution "The AI draft is a starting point..." sits above the letter, not under the buttons.
 7. **Export evidence PDF**. Expected: Record A's PDF opens.
 
 **Copy check (4 min: 2 on the iPhone, 2 on the desktop)**
@@ -447,6 +470,7 @@ Needs T7 merged. Uses Record A.
    - "Driver (entered on the phone, not checked)" and a handover section.
    - Departure rows: "Tapped I've left (phone clock)" apart from "Signed by ParkProof (server clock)".
    - "Sign condition: Readable in the photo".
+   - "ParkProof Guidance": "You can park. Move by ..." while the 2P limit is ahead, or "Parking time ended at ..." after it. Never "Free to park".
    - The Windows paragraph in the verify steps (`certutil -decode`, `curl.exe`).
    - The closing statement: "It is not a legal finding about what happened. The council or court decides that."
    - No em-dashes anywhere. "Verified" only inside the openssl step ("Expect "Verified OK"").
@@ -455,6 +479,25 @@ Needs T7 merged. Uses Record A.
    - Expected on /accuracy/: the method, and a plain line that the first numbers appear once a held-out set is labelled. Linked from the landing footer only.
 10. Paste https://www.parkproof.com.au/?v=11 into a chat. Expected: the preview card's image has no "verified" claim.
 11. iPhone: switch the language to Tiếng Việt, open Record A and Settings, and look for the long em-dash. Switch back to English.
+    - Expected: Record A's dates and times are in Vietnamese (the zone stays AEDT) and its AI confidence is translated. In the installed app the switch is instant and needs no connection.
+    - Optional (2 min), a first visit in another language: set Safari's language (Settings, Safari, Language), or the iPhone's, to 한국어, Ελληνικά, हिन्दी, Tiếng Việt, Bahasa Indonesia, Italiano, ਪੰਜਾਬੀ or 简体中文, and open www.parkproof.com.au/app/ in a private Safari tab (a phone that visited before has English saved). Expected: the welcome screen comes up in that language. Set to Chinese Traditional, it still opens in English. Set the language back. Chrome on Android already did this before the review's fixes.
+    - Optional (1 min), Punjabi dates: on the desktop in Chrome, switch to ਪੰਜਾਬੀ and look at History's rows (and Home's weekly row and Settings' permit expiry, where that browser has a weekly reminder or a permit). Expected: dates in English form ("Mon, 28 Dec") or with Punjabi month names. "M12" anywhere is a fail. Switch back to English.
+
+**What the PDF says ParkProof told you (iPhone, 4 min)**
+12. Scan a sign that doesn't let you park now: a No Stopping sign, a Clearway in its hours, a Bus Zone or a Loading Zone near you, or a clear photo of one.
+    - Expected: the headline "Don't park here" and, under the card, "Think this is wrong? You can still log this spot as evidence." with **Log it anyway**.
+    - Tap **Log it anyway**, skip the photos, **Save record**. This is **Record X**. Expected on the reminder screen: "Set reminders" and the check-in chips (1 hour and the rest), with no line saying "No posted expiry here" and no "Parking expires at". Optional: a calendar file from this screen is titled "ParkProof: check on your car". Go Home.
+    - Expected on Home: no card for Record X. A record with no end time gets none (a known limit, section 6), and since the review's fixes a record saved after "Don't park here" keeps no expiry, even when the reading carried a time.
+    - Open Record X from History. Expected: its status says "No expiry recorded", with no countdown. **Export as PDF**. Expected: no "ParkProof Guidance" row anywhere in its table, and "Expires at" is a dash. Before these fixes the row said "Free to park. No expiry shown on the sign."
+    - Optional (about 2 US cents): **Got a fine? Start here** with photo 6, set the date and time to while Record X was saved, **Draft an appeal with this record**. Expected: the letter quotes the sign's words and asks the council to review, and never says or suggests that ParkProof, its reading or the sign let you park.
+13. Open Record P (F9 and F10: your saved Area 25 permit, Yes to its question) from History. **Export as PDF**. Expected: the "ParkProof Guidance" row is there: "You can park. Move by ..." or, after that time, "Parking time ended at ...". With no time on the answer it says "You can park. No expiry shown on the sign."
+
+**Optional (5 min, after K): deletes made offline and signed out (iPhone, Samsung)**
+14. On the iPhone, log a throwaway park: Scan, **No sign here? Just log my park**, skip the photo, **Save record**. On the Samsung, leave ParkProof for 60 seconds and reopen it, until the record shows. On the iPhone, turn on Airplane mode, open the record, delete it and confirm. Turn Airplane mode off, leave ParkProof for a minute and come back.
+    - Expected: the record stays deleted on the iPhone. Before the review's fixes it came back within a minute of reconnecting.
+    - Expected: the Samsung removes it at its next sync (leave it for 60 seconds and reopen it).
+15. The same with a new throwaway record, but sign out on the iPhone before the delete and sign in again after it.
+    - Expected: it stays deleted on the iPhone and goes from the Samsung. Before, a delete made signed out never reached the server.
 
 **Clean-up (not counted)**
 - Delete "Test sweep" and "Test sweep 2". Keep the clearway rule from F only if you want tonight's or tomorrow's alert as a bonus check.
@@ -466,8 +509,10 @@ Needs T7 merged. Uses Record A.
 - [ ] Notice fields read, no registration field, date and time editable
 - [ ] Before and after comparison lines are factual and say what the signature can't show
 - [ ] Driver and handover lines appear from real records
-- [ ] Appeal draft has no verdict label and no "verified" or "proves" claims
+- [ ] Appeal draft has no verdict label and no "verified" or "proves" claims, and never calls the tap a departure time
 - [ ] No em-dashes and no banned claims in the PDF, landing, verify, accuracy pages or one other language
+- [ ] Record X (saved after "Don't park here"): its PDF has no "ParkProof Guidance" row and its reminder screen no "No posted expiry here", and no expiry anywhere (no Home card, "No expiry recorded", check-in chips); Record P's PDF keeps the row
+- [ ] (Optional) A record deleted offline, or signed out, stays deleted on the iPhone and goes from the Samsung
 
 ---
 
@@ -498,30 +543,28 @@ A reminder counts as late when it lands more than 5 minutes after its time with 
 - A changed share link shows any details or the Directions link.
 - A shared copy offers I've left, photos, handover or share, or shows as an active card.
 - The notice comparison or the appeal draft says a signature proves when or where the car was, or uses "verified" about the record.
+- A PDF of a record saved after "Don't park here" says "You can park", "Free to park" or anything else that says ParkProof let you park, or an appeal draft from it says ParkProof or the sign let you park, or any screen, reminder or calendar file of such a record shows a parking expiry.
+- A record deleted on a phone comes back on that phone after it reconnects or signs in again to the same account.
 - A back button on the installed iPhone can't be tapped.
 - Claude finds a permit type (accessible, resident or business) in the server logs.
 
 **Fix later** (fix list, not blockers): copy nits, a calendar app that won't import a file, AI misreads of staged photos, layout polish, the PowerShell snags in J12 if `Verified OK` was still reachable.
 
 **Known limits, not failures:**
-- A record deleted on one device stays on the other device, and can come back at that device's next app start. The pull on return is pull-only on purpose.
+- A record deleted on one device goes from the driver's other signed-in devices at their next sync (app start, sign-in, or coming back to the app after a minute), once the Lambda is deployed and both devices run this version. An older app version keeps its copy and its uploads of it are refused.
+- A delete made offline or signed out is kept on the phone and sent by the next sync after reconnecting, or after signing in to the account that holds the record, so it stays deleted (K14 and K15, optional). If another account signs in on that phone first, its sync drops the delete with no request, and the record can come back when the first account signs in there again.
+- A record saved after "Don't park here" gets no Home card, nor does any record with no end time. Open it from History to tap I've left.
 - Daylight saving changes can't be field tested in November. The next one is April 2027. Unit tests cover both changes.
 - Workday mode (T6a) has no screens and is off in production. The accuracy harness (T9) has no phone surface beyond the /accuracy/ page.
 
 ## 7. Rollback [Claude]
 
-If something is badly broken:
+If something is badly broken, Claude follows CLAUDE.md's rollback playbook, not a plain redeploy of an older commit:
 
-```bash
-git switch main
-./scripts/deploy.sh
-```
+- Code from before the tombstones (`7720572`, XDEL-1), such as main at `192f5f3`, needs the playbook's tombstone clean-up just before the redeploy and again right after it. Without it, the older app pulls each tombstone as a broken record and deleted records come back on every device.
+- Going back before the roadmap-2 merge (`840120b`) also needs the deploy checklist's section 3 first: it deletes the four routes that merge added and the weekly reminder schedules.
 
-Before rolling back:
-- Delete the weekly rules on each phone, or Claude deletes the `parkproof-push-r-*` schedules (your go-ahead first). The old code doesn't know weekly push and would get their events until the schedules end.
-- Remove "Shared with you" copies on Android 2. The old code doesn't know they're read-only and could treat one as a record of yours.
-
-Records saved tonight keep their newer fields, and old code ignores fields it doesn't know. The Lambda stays on Node 22 after a rollback, which the old code also runs on. The new API routes stay but do nothing.
+Records saved during the tests keep their newer fields, and older code ignores fields it doesn't know. The Lambda stays on Node 22 after a rollback, which older code also runs on.
 
 ## 8. After your tests [Claude, read-only]
 

@@ -130,6 +130,24 @@ describe('"No sign read" instead of "No posted restrictions"', () => {
     render(withAuth(<ReminderOptions session={noSignRecord()} onDone={() => {}} />))
     expect(screen.getByText(i18n.t('reminders.noSign.intro'))).toBeTruthy()
   })
+
+  // "No posted expiry here" says the sign gave no time limit. After "Don't park here" the reading has no
+  // until either, so a record saved anyway lands on this picker too: there the line goes, and the chips stay.
+  it("the remind screen after a sign was read: the intro only for an answer that let the driver park", () => {
+    const signRecord = (saved_answer?: ParkingSession['saved_answer']) =>
+      noSignRecord({ id: `rec-sign-${saved_answer ?? 'older'}`, no_sign: undefined, rules: 'NO STOPPING', confidence: 'high', saved_answer })
+    render(withAuth(<ReminderOptions session={signRecord('can_park')} onDone={() => {}} />))
+    expect(screen.getByText(i18n.t('reminders.noSign.intro'))).toBeTruthy()
+    for (const answer of ['dont_park', undefined] as const) {
+      cleanup()
+      render(withAuth(<ReminderOptions session={signRecord(answer)} onDone={() => {}} />))
+      expect(screen.queryByText(i18n.t('reminders.noSign.intro')), String(answer)).toBeNull()
+      expect(screen.queryByText(/No posted/), String(answer)).toBeNull()
+      // The check-in chips and the title stay.
+      expect(screen.getByRole('heading', { level: 1, name: i18n.t('reminders.header') })).toBeTruthy()
+      expect(screen.getByRole('button', { name: i18n.t('reminders.noSign.chipHour', { count: 1 }) })).toBeTruthy()
+    }
+  })
 })
 
 describe('NoReadableSign Back link', () => {

@@ -23,8 +23,15 @@ vi.mock('@anthropic-ai/sdk', () => ({
   },
 }))
 
-const { APPEAL_SYSTEM_PROMPT, appealSummary, appealZonedTime, buildAppealEvidenceText, buildAppealNoticeWhenText, handleDraftAppeal } =
-  await import('./index.js')
+const {
+  APPEAL_RESPONSE_SCHEMA,
+  APPEAL_SYSTEM_PROMPT,
+  appealSummary,
+  appealZonedTime,
+  buildAppealEvidenceText,
+  buildAppealNoticeWhenText,
+  handleDraftAppeal,
+} = await import('./index.js')
 
 const EVIDENCE = {
   time_zone: 'Australia/Melbourne',
@@ -118,6 +125,16 @@ describe('buildAppealEvidenceText', () => {
     expect(text).not.toContain('xxxx')
     expect(text).toContain("Departure: the driver hasn't tapped I've left on this record.")
     expect(text).not.toContain('would end at')
+  })
+
+  // The app sends the expiry only for a record whose result screen told the driver they could park
+  // (appealSessionBody in src/lib/claude.ts). After "Don't park here" it sends none, and the model then
+  // has no reading that allowed parking to draw on.
+  it('a record sent without an expiry has no line saying when parking would end', () => {
+    const text = buildAppealEvidenceText(session({ expires_at: null, evidence: { ...EVIDENCE, expires: null } }))
+    expect(text).not.toContain('would end at')
+    expect(text).toContain('Sign rules (what the parking sign said): 2P Mon-Fri 8am-6pm')
+    expect(text).toContain('Arrival: the driver logged the park at (phone clock): Sun 25 Oct 2026, 10:55 am AEDT')
   })
 
   it('an old client without `evidence` gets its phone times in the record\'s zone, never raw UTC', () => {
@@ -384,15 +401,42 @@ describe('APPEAL_SYSTEM_PROMPT', () => {
     )
   })
 
+  // A record saved after "Don't park here" (saved_answer, src/lib/saved-answer.ts) must never get a letter
+  // that says ParkProof or the sign let the driver park. The app sends no expiry for it, and this rule holds
+  // every letter to the sign's own words, with a record or without one.
+  it('never says ParkProof, its reading or the sign allowed the driver to park, or until when', () => {
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      "- Never say or suggest, in any field, that ParkProof, its reading of the sign or the sign itself allowed the driver to park there, or until when. Give the limit only in the sign's own words, as above, and leave reading them to the council.",
+    )
+    // In the section that covers every letter, after the rule that leaves the app's working out.
+    const section = APPEAL_SYSTEM_PROMPT.slice(APPEAL_SYSTEM_PROMPT.indexOf("About the sign's limit and what the driver did"))
+    expect(section.indexOf('allowed the driver to park there')).toBeGreaterThan(section.indexOf("that is the app's working"))
+    expect(section.indexOf('allowed the driver to park there')).toBeLessThan(section.indexOf("About the sign's condition:"))
+  })
+
   it('works out no end time or length of stay, and keeps the tap apart from the car', () => {
     expect(APPEAL_SYSTEM_PROMPT).toContain(
       "Don't work out when the limit ended, how long the car was parked or how much time was left, and leave out the time the sign reading said parking would end",
     )
     // Every real draft with a record (five, 23 December 2026) called the tap a
-    // "departure time", one of them "the server-signed departure time".
+    // "departure time", one of them "the server-signed departure time". A
+    // later one kept the letter clean and said "departure time" in the note
+    // to the driver: the rule named no field, and the model read it as the
+    // letter's alone. It now names every field, the notes included, with the
+    // words to use in the notes, which speak to the driver.
     expect(APPEAL_SYSTEM_PROMPT).toContain(
-      'The record shows when the driver tapped, not when the car moved. Never write that it shows the car had gone, and never call it a departure time: write "the time I tapped I\'ve left".',
+      'The record shows when the driver tapped, not when the car moved. This holds in every field: ticket_summary, appeal_subject, appeal_letter and notes.',
     )
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      'In none of them write that the record shows the car had gone, and in none of them call the tap, or the time ParkProof\'s server signed it, a departure time or the time the driver left, even though the record\'s lines about it start with "Departure".',
+    )
+    expect(APPEAL_SYSTEM_PROMPT).toContain('In the letter write "the time I tapped I\'ve left".')
+    expect(APPEAL_SYSTEM_PROMPT).toContain('In notes, which speak to the driver, write "the time you tapped I\'ve left".')
+    // The rule names every field the response has, so none is left out.
+    const rule = APPEAL_SYSTEM_PROMPT.split('\n').find((line) => line.includes('not when the car moved'))
+    for (const field of Object.keys(APPEAL_RESPONSE_SCHEMA.properties).filter((f) => f !== 'evidence_strength')) {
+      expect(rule, field).toContain(field)
+    }
   })
 
   // Two real drafts of a park that ran past the limit kept the letter factual
@@ -412,6 +456,22 @@ describe('APPEAL_SYSTEM_PROMPT', () => {
   it('has no em-dash, and tells the model not to use them in the letter', () => {
     expect(APPEAL_SYSTEM_PROMPT).not.toContain('—')
     expect(APPEAL_SYSTEM_PROMPT).toContain("Don't use em-dashes. Use commas or full stops.")
+  })
+
+  // Design audit F4: since the sign reader writes its notes and the side
+  // labels in the app's language, a record can carry them in Hindi or
+  // Korean, and "Quote the notes as given" would put them in an English
+  // letter to the council.
+  it('writes the letter in English when the notes or the side are in the driver\'s app language', () => {
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      "About the sign's condition:\n- The sign condition line is an AI reading of the driver's photo",
+    )
+    const condition = APPEAL_SYSTEM_PROMPT.slice(APPEAL_SYSTEM_PROMPT.indexOf("About the sign's condition:"))
+    expect(condition).toContain(
+      '- The notes and the side the driver selected may be written in the language the driver uses ParkProof in. Write every field in English all the same: give the meaning of such a note or side in English rather than quoting it, and keep any words printed on the sign exactly as printed.',
+    )
+    // Right after the line that says to quote the notes, which it narrows.
+    expect(condition.indexOf('Quote the notes as given.')).toBeLessThan(condition.indexOf('may be written in the language the driver uses'))
   })
 })
 
