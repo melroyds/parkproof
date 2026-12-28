@@ -347,6 +347,10 @@ test('[K6][K7][K8] the appeal drafted with Record A claims nothing is verified o
   const sign = await ai.lastResult<{ sign_status?: string }>('sign-translate')
   const condition = sign.sign_status === 'partially_obscured' ? 'partiallyObscured' : 'readable'
   expect(pdf.flat).toContain(`${t('pdf.evidence.field.signCondition')} ${t(`pdf.evidence.signCondition.${condition}`)}`)
+  // The guidance row says parking was allowed, in the answer screen's words ("You can park"), never "Free to
+  // park", which also reads as "parking costs nothing". Record A's limit (2P at all times) is still ahead.
+  expect(pdf.flat).toMatch(containing('pdf.evidence.guidanceFree'))
+  expect(pdf.flat).not.toMatch(/free to park/i)
   // The Windows paragraph in the verify steps.
   expect(pdf.flat).toContain(squash(t('pdf.signature.verifyWindows')))
   expect(pdf.flat).toContain('certutil -f -decode')
@@ -453,6 +457,11 @@ for (const lang of ['zh-CN', 'ko', 'hi', 'pa', 'vi'] as const) {
     for (const key of ['pdf.evidence.title', 'pdf.evidence.field.driver', 'pdf.evidence.field.handover', 'pdf.signature.title', 'pdf.evidence.statement']) {
       expect.soft(text, `the PDF has ${key} in ${LANGUAGE_NAMES[lang]}`).toContain(compact(lt(lang, key)))
     }
+    // The guidance row in the language's own words (Record A's limit is still ahead), with the date and time between.
+    const [beforeWhen, afterWhen] = compact(lt(lang, 'pdf.evidence.guidanceFree')).split('{{when}}')
+    expect.soft(text, `the PDF has pdf.evidence.guidanceFree in ${LANGUAGE_NAMES[lang]}`).toMatch(
+      new RegExp(`${escapeRegExp(beforeWhen)}.+?${escapeRegExp(afterWhen)}`),
+    )
     expectNoOwnEmDashes(pdf, signRead, (note) => testInfo.annotations.push({ type: 'note', description: note }))
 
     // K12: Settings, in the language.
