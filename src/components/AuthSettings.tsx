@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/use-auth'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { deleteAccount, exportCloudData } from '../lib/sync'
 import { clearLocalRecords } from '../lib/local-wipe'
 import Icon from './Icon'
@@ -23,6 +24,13 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
   const [deleteStage, setDeleteStage] = useState<'idle' | 'confirm' | 'busy' | 'error'>('idle')
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  // "I want to delete my account" gives way to the confirm step, and its
+  // Cancel gives it back: focus goes to what takes the place of the button
+  // tapped, the field to type DELETE in, or the button that opened the step
+  // (audit A11Y-05).
+  const deleteStartRef = useRef<HTMLButtonElement>(null)
+  const deleteFieldRef = useRef<HTMLInputElement>(null)
+  useFocusAfterChange(deleteStage === 'idle', (wasIdle) => (wasIdle ? deleteFieldRef : deleteStartRef).current)
 
   if (!user) {
     // Signed out while this screen is open: Sign out in another tab, or the
@@ -154,12 +162,13 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         <p className="text-xs text-ink-600 mb-3 leading-relaxed">
           {t('settings.exportCopy')}
         </p>
-        {/* 40 px tall (Button's sm size): HIT_AREA_44 makes the tap area 44 px without changing the button. */}
+        {/* 40 px tall (Button's sm size): HIT_AREA_44 makes the tap area 44 px without changing the button.
+            aria-disabled, not disabled, while it builds: it keeps focus (audit A11Y-05). */}
         <Button
           variant="secondary"
           size="sm"
-          onClick={handleExport}
-          disabled={exportStatus === 'busy'}
+          onClick={exportStatus === 'busy' ? undefined : handleExport}
+          aria-disabled={exportStatus === 'busy'}
           className={`${HIT_AREA_44} w-full`}
         >
           {exportStatus === 'busy' ? t('settings.exportBuilding') : t('settings.exportCta')}
@@ -214,6 +223,7 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         </p>
         {deleteStage === 'idle' && (
           <button
+            ref={deleteStartRef}
             onClick={() => {
               setDeleteStage('confirm')
               setDeleteConfirmText('')
@@ -229,6 +239,7 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
             <label className="text-xs font-semibold text-ink-700 block">
               {t('settings.deleteConfirmLabel')}
               <input
+                ref={deleteFieldRef}
                 type="text"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
@@ -244,10 +255,14 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
               >
                 {t('common.cancel')}
               </button>
+              {/* Off until DELETE is typed. While it deletes, aria-disabled
+                  instead: it keeps focus, so a failure is read out from
+                  where the driver is (audit A11Y-05). */}
               <button
-                onClick={handleDelete}
-                disabled={deleteStage === 'busy' || deleteConfirmText !== 'DELETE'}
-                className="flex-1 bg-accent-600 hover:bg-accent-700 disabled:opacity-60 text-white font-semibold py-3 min-h-[44px] rounded-lg text-sm"
+                onClick={deleteStage === 'busy' ? undefined : handleDelete}
+                disabled={deleteStage !== 'busy' && deleteConfirmText !== 'DELETE'}
+                aria-disabled={deleteStage === 'busy'}
+                className="flex-1 bg-accent-600 hover:bg-accent-700 disabled:opacity-60 aria-disabled:opacity-60 text-white font-semibold py-3 min-h-[44px] rounded-lg text-sm"
               >
                 {deleteStage === 'busy' ? t('settings.deleting') : t('settings.deleteForever')}
               </button>

@@ -78,9 +78,11 @@ describe('pull to refresh (audit RESP-10)', () => {
     const rule = blockAt(CSS, 'html, body')
     expect(rule, 'an html, body rule at the top level, inside no media query').toBeDefined()
     expect(rule!.decls.get('overscroll-behavior-y')).toBe('none')
-    // The sideways overscroll is the browser's own back and forward swipe: never touched.
+    // The sideways overscroll is the browser's own back and forward swipe: never touched, here or
+    // in any other rule. An open sheet's panel keeps only its up and down scrolling (RESP-12).
     const anyOverscroll = allBlocks(CSS).flatMap(({ block }) => [...block.decls.keys()].filter((k) => k.startsWith('overscroll-behavior')))
-    expect(anyOverscroll).toEqual(['overscroll-behavior-y'])
+    expect(anyOverscroll.length).toBeGreaterThan(0)
+    expect(new Set(anyOverscroll)).toEqual(new Set(['overscroll-behavior-y']))
   })
 })
 

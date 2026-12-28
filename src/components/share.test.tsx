@@ -367,6 +367,20 @@ describe("the copy's record screen", () => {
     expect(buttons).toEqual([en.common.backToHistory, en.share.check, en.share.remove])
   })
 
+  it('Check the signature keeps focus while it checks (audit A11Y-05)', async () => {
+    const copy = await storedCopy()
+    render(<SharedRecordScreen session={copy} onBack={vi.fn()} onRemove={vi.fn()} publicKeys={[signer.publicKey]} acceptDevKey={false} />)
+    const button = screen.getByRole('button', { name: en.share.check }) as HTMLButtonElement
+    button.focus()
+    fireEvent.click(button)
+    expect(button.textContent).toBe(en.chain.checking)
+    // aria-disabled, not disabled: a disabled button loses focus.
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.disabled).toBe(false)
+    expect(document.activeElement).toBe(button)
+    expect(await screen.findByText(en.share.checkValid)).toBeTruthy()
+  })
+
   it('checks the sender bundle, and a copy that fails loses its map link', async () => {
     const copy = await storedCopy()
     render(<SharedRecordScreen session={copy} onBack={vi.fn()} onRemove={vi.fn()} publicKeys={[signer.publicKey]} acceptDevKey={false} />)

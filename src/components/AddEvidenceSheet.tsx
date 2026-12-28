@@ -187,7 +187,16 @@ export default function AddEvidenceSheet({ session, kind, onAdded, onClose, retu
           </p>
         )}
         <div className="mt-6 flex flex-col gap-2">
-          <Button type="button" onClick={() => void add()} disabled={!ready || busy} className="w-full min-h-[44px] disabled:cursor-not-allowed">
+          {/* Off until there is something to add. While it adds, aria-disabled
+              instead: it keeps focus, in the sheet, and add() ignores the tap
+              (audit A11Y-05). */}
+          <Button
+            type="button"
+            onClick={() => void add()}
+            disabled={!ready && !busy}
+            aria-disabled={busy}
+            className="w-full min-h-[44px] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed"
+          >
             {busy ? t('evidence.adding') : t('evidence.addToRecord')}
           </Button>
           {!ready && !busy && (

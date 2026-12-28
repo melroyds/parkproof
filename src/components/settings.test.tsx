@@ -68,7 +68,8 @@ describe('driver name', () => {
     renderSettings()
     const input = screen.getByLabelText(/Your name on records you share/)
     expect(input.getAttribute('maxlength')).toBe('60')
-    expect(button('Save name')).toHaveProperty('disabled', true)
+    // Nothing to save yet: off, as aria-disabled (it keeps focus once it has saved).
+    expect(button('Save name').getAttribute('aria-disabled')).toBe('true')
 
     fireEvent.change(input, { target: { value: '  Sam Lee ' } })
     fireEvent.click(button('Save name'))
@@ -77,7 +78,7 @@ describe('driver name', () => {
     expect(screen.getByRole('status').textContent).toBe('Saved')
     expect((input as HTMLInputElement).value).toBe('Sam Lee')
     // Nothing left to save.
-    expect(button('Save name')).toHaveProperty('disabled', true)
+    expect(button('Save name').getAttribute('aria-disabled')).toBe('true')
   })
 
   it('clears the saved name when emptied', () => {

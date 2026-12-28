@@ -56,11 +56,12 @@ export default function InstallPromptBanner() {
     >
       <Icon name="bell" className="w-5 h-5 shrink-0 text-[#A9CFBE]" />
       <span className="font-medium flex-1 min-w-0 leading-snug">{t('installPrompt.available')}</span>
+      {/* aria-disabled, not disabled, while the browser asks: it keeps focus, and install() ignores the tap. */}
       <button
         type="button"
         onClick={install}
-        disabled={installing}
-        className="bg-paper-50 hover:bg-white active:bg-paper-100 disabled:opacity-50 text-brand-800 font-semibold rounded-full px-4 min-h-[44px] text-sm shrink-0 transition-colors"
+        aria-disabled={installing}
+        className="bg-paper-50 hover:bg-white active:bg-paper-100 aria-disabled:opacity-50 text-brand-800 font-semibold rounded-full px-4 min-h-[44px] text-sm shrink-0 transition-colors"
       >
         {installing ? t('installPrompt.installing') : t('installPrompt.install')}
       </button>

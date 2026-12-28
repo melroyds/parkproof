@@ -99,7 +99,13 @@ export default function SharedRecordScreen({ session: initial, onBack, onRemove,
 
       <div className="mt-6 flex flex-col gap-2">
         {facts && (
-          <Button variant="outline" type="button" onClick={() => void runCheck()} disabled={result === 'checking'}>
+          // aria-disabled, not disabled, while it checks: it keeps focus (audit A11Y-05).
+          <Button
+            variant="outline"
+            type="button"
+            onClick={result === 'checking' ? undefined : () => void runCheck()}
+            aria-disabled={result === 'checking'}
+          >
             {result === 'checking' ? t('chain.checking') : t('share.check')}
           </Button>
         )}

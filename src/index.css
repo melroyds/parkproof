@@ -186,6 +186,32 @@ body {
   color-scheme: light;
 }
 
+/* ─── An open sheet holds the page still (audit RESP-12) ──────────────
+   With a sheet or dialog open (every one is an aria-modal layer), a swipe
+   on its panel or on the dim behind it scrolled the page underneath: the
+   record moved 235 px behind the Share sheet, so the driver was somewhere
+   else when it closed. Now, while one is open:
+   - the page can't be scrolled by hand. The viewport's overflow is hidden,
+     which keeps the page exactly where it was. A script can still move it,
+     so the one sheet that moves the page on purpose still does: Confirm
+     I've left takes a record to its top (confirmDeparture in App.tsx).
+   - a panel's own scrolling stops at its ends instead of carrying on to
+     the page. The panel is the layer's only child (sheet-scroll-lock.test.ts).
+     Up and down only: the sideways overscroll is the browser's own back
+     swipe (see pull to refresh above), which closes the sheet.
+   - the scrollbar's room stays reserved, so with a desktop scrollbar the
+     page doesn't shift sideways as a sheet opens and closes. Phones draw
+     their scrollbars over the page, so nothing changes there. */
+html {
+  scrollbar-gutter: stable;
+}
+html:has([aria-modal="true"]) {
+  overflow: hidden;
+}
+[aria-modal="true"] > * {
+  overscroll-behavior-y: contain;
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;

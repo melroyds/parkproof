@@ -283,6 +283,26 @@ describe('NoticeLookup: matches and actions', () => {
     expect(mocks.downloadPdf.mock.calls[0][2]).toBe('en')
   })
 
+  it('"Export evidence PDF" keeps focus while it builds, and ignores another tap (audit A11Y-05)', async () => {
+    saveSession(record())
+    mocks.materializeRemotePhotos.mockImplementationOnce(() => new Promise<ParkingSession>(() => {}))
+    render(<NoticeLookup initial={snapshot()} onBack={() => {}} onDraftAppeal={() => {}} />)
+    // The PDF code loads as the screen opens: let that land first (CLAUDE.md, Gotchas).
+    await vi.dynamicImportSettled()
+    const button = screen.getByRole('button', { name: i18n.t('notice.actions.exportPdf') }) as HTMLButtonElement
+    button.focus()
+    fireEvent.click(button)
+    await waitFor(() => expect(mocks.materializeRemotePhotos).toHaveBeenCalledTimes(1))
+    expect(button.textContent).toBe(i18n.t('session.buildingPdf'))
+    // aria-disabled, not disabled: a disabled button loses focus.
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.disabled).toBe(false)
+    expect(document.activeElement).toBe(button)
+    fireEvent.click(button)
+    await act(async () => {})
+    expect(mocks.materializeRemotePhotos).toHaveBeenCalledTimes(1)
+  })
+
   it('a failed export says so', async () => {
     saveSession(record())
     mocks.downloadPdf.mockImplementationOnce(() => {

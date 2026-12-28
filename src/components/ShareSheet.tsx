@@ -134,11 +134,15 @@ export default function ShareSheet({ session: initial, onClose, returnFocus, sha
               {t('common.done')}
             </Button>
           ) : (
+            // Off until the arrival is signed. While the link is with the
+            // phone's share sheet, aria-disabled instead: it keeps focus, in
+            // the sheet, and share() ignores the tap (audit A11Y-05).
             <Button
               type="button"
               onClick={share}
-              disabled={!signed || step.kind === 'busy'}
-              className="w-full min-h-[44px] disabled:cursor-not-allowed"
+              disabled={!signed && step.kind !== 'busy'}
+              aria-disabled={step.kind === 'busy'}
+              className="w-full min-h-[44px] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed"
             >
               {t('share.shareButton')}
             </Button>

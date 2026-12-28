@@ -55,6 +55,13 @@ function FeedbackModalBody({
   const [success, setSuccess] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
+  // Send keeps focus while it sends (aria-disabled, below). Once sent, the
+  // thank-you takes the form's place, and its title takes focus, so it is
+  // read out and focus stays in the dialog (audit A11Y-05).
+  const successTitleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (success) successTitleRef.current?.focus({ preventScroll: true })
+  }, [success])
 
   // Focus the textarea after the modal mounts. setTimeout lets layout settle.
   useEffect(() => {
@@ -192,7 +199,9 @@ function FeedbackModalBody({
             </div>
             <h2
               id="feedback-title"
-              className="font-display text-2xl font-extrabold text-ink-900 mb-2"
+              ref={successTitleRef}
+              tabIndex={-1}
+              className="font-display text-2xl font-extrabold text-ink-900 mb-2 outline-none"
             >
               {t('feedback.successTitle')}
             </h2>
@@ -292,10 +301,14 @@ function FeedbackModalBody({
               >
                 {t('common.cancel')}
               </button>
+              {/* Off until there is something to send. While it sends,
+                  aria-disabled instead: it keeps focus, in the dialog, and
+                  handleSubmit ignores the tap. */}
               <button
                 type="submit"
-                disabled={!canSubmit}
-                className="min-h-[44px] px-5 py-2 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-paper-300 disabled:text-ink-600 text-white text-sm font-semibold rounded-xl transition-colors"
+                disabled={!canSubmit && !submitting}
+                aria-disabled={submitting}
+                className="min-h-[44px] px-5 py-2 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-paper-300 disabled:text-ink-600 aria-disabled:bg-paper-300 aria-disabled:text-ink-600 text-white text-sm font-semibold rounded-xl transition-colors"
               >
                 {submitting ? t('feedback.sending') : t('feedback.send')}
               </button>

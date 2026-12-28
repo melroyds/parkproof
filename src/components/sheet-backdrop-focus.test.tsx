@@ -227,7 +227,8 @@ describe('A tap outside a busy sheet closes nothing', () => {
     fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'Hello' } })
     const send = screen.getByRole<HTMLButtonElement>('button', { name: en.feedback.send })
     fireEvent.click(send)
-    expect(send.disabled).toBe(true)
+    // Busy: aria-disabled, so it keeps focus (audit A11Y-05).
+    expect(send.getAttribute('aria-disabled')).toBe('true')
     expect(clickOn(screen.getByRole('dialog'))).toBe(false)
     expect(onClose).not.toHaveBeenCalled()
   })

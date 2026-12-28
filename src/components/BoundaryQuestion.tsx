@@ -159,7 +159,9 @@ export default function BoundaryQuestion({
               </span>
             </p>
             <div className="mt-3 flex flex-col gap-2">
-              <Button variant="outline" onClick={onSaveAnyway} disabled={disabled} className="w-full min-h-[44px]">
+              {/* aria-disabled, not disabled, while it saves: it keeps focus
+                  until the next screen takes over (audit A11Y-05). */}
+              <Button variant="outline" onClick={onSaveAnyway} aria-disabled={disabled} className="w-full min-h-[44px]">
                 {t('workday.boundary.saveAnyway')}
               </Button>
               <Button variant="outline" onClick={onDontSave} disabled={disabled} className="w-full min-h-[44px]">

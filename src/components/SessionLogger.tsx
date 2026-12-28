@@ -1175,10 +1175,13 @@ export default function SessionLogger({
 
       {!boundaryDeadlinePassed && (
         <div className="mt-auto pt-3 flex flex-col gap-2">
+          {/* aria-disabled, not disabled, while it saves: it keeps focus
+              until the reminder screen takes over, and saveSession ignores
+              another tap (audit A11Y-05). */}
           <Button
             onClick={() => void saveSession()}
-            disabled={busy}
-            className="disabled:cursor-not-allowed"
+            aria-disabled={busy}
+            className="aria-disabled:cursor-not-allowed"
           >
             {busy ? t('logger.saving') : t('logger.saveSession')}
           </Button>

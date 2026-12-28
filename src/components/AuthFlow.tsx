@@ -76,8 +76,11 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
     return t('auth.errGeneric')
   }
 
+  // While one is under way, its button keeps focus (aria-disabled, audit
+  // A11Y-05) and Enter in a field can still submit: each handler ignores it.
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (busy) return
     setBusy(true)
     setError(null)
     try {
@@ -101,6 +104,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (busy) return
     setBusy(true)
     setError(null)
     try {
@@ -116,7 +120,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (stage.name !== 'verify') return
+    if (stage.name !== 'verify' || busy) return
     setBusy(true)
     setError(null)
     try {
@@ -139,7 +143,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
   }
 
   const handleResend = async () => {
-    if (stage.name !== 'verify') return
+    if (stage.name !== 'verify' || busy) return
     setBusy(true)
     setError(null)
     try {
@@ -154,6 +158,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (busy) return
     setBusy(true)
     setError(null)
     try {
@@ -169,7 +174,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (stage.name !== 'reset') return
+    if (stage.name !== 'reset' || busy) return
     setBusy(true)
     setError(null)
     try {
@@ -282,7 +287,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
           </label>
           <Button
             type="submit"
-            disabled={busy}
+            aria-disabled={busy}
             variant="primary"
             size="sm"
             className="mt-2"
@@ -321,7 +326,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
               can't take it: its chamfer clips anything past its edge. */}
           <Button
             type="submit"
-            disabled={busy}
+            aria-disabled={busy}
             variant="secondary"
             size="sm"
             className={HIT_AREA_44}
@@ -334,8 +339,8 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
           <button
             type="button"
             onClick={handleResend}
-            disabled={busy}
-            className="text-sm text-[#7BE3A4] hover:text-paper-50 underline self-center min-h-[44px] inline-flex items-center p-3 -mt-2 -mb-3"
+            aria-disabled={busy}
+            className="text-sm text-[#7BE3A4] hover:text-paper-50 aria-disabled:opacity-50 underline self-center min-h-[44px] inline-flex items-center p-3 -mt-2 -mb-3"
           >
             {t('auth.resendCode')}
           </button>
@@ -359,7 +364,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
           </label>
           <Button
             type="submit"
-            disabled={busy}
+            aria-disabled={busy}
             variant="secondary"
             size="sm"
             className={HIT_AREA_44}
@@ -401,7 +406,7 @@ export default function AuthFlow({ onDone, onCancel }: Props) {
           </label>
           <Button
             type="submit"
-            disabled={busy}
+            aria-disabled={busy}
             variant="secondary"
             size="sm"
             className={HIT_AREA_44}

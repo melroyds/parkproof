@@ -160,6 +160,23 @@ describe('the leg picker, workday mode on', () => {
     error.mockRestore()
   })
 
+  it('Export keeps focus, inside the picker, while it builds, and ignores another tap (audit A11Y-05)', async () => {
+    pdf.materializeRemotePhotosBatch.mockImplementationOnce(() => new Promise(() => {}))
+    render(<WorkdayPdfExport legs={LEGS} workday={null} />)
+    openPicker()
+    const button = exportButton()
+    button.focus()
+    fireEvent.click(button)
+    await waitFor(() => expect(pdf.materializeRemotePhotosBatch).toHaveBeenCalledTimes(1))
+    expect(button.textContent).toBe(t('session.buildingPdf'))
+    // aria-disabled, not disabled: a disabled button loses focus.
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.disabled).toBe(false)
+    expect(document.activeElement).toBe(button)
+    fireEvent.click(button)
+    expect(pdf.materializeRemotePhotosBatch).toHaveBeenCalledTimes(1)
+  })
+
   it('sits on the workday view, above the stops', () => {
     for (const l of LEGS) saveSession(l)
     startWorkday({ jurisdiction: 'VIC', id: WD })

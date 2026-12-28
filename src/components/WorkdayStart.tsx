@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Jurisdiction, ParkingSession } from '../types'
 import { requestDepartureFix, type DepartureFixRequest } from '../lib/departure'
@@ -6,6 +6,7 @@ import { reverseGeocodeDetails, type ReverseGeocodeDetails } from '../lib/geocod
 import { subscribeToPush } from '../lib/push'
 import { readinessEnvNow, useWorkdayReadiness } from '../lib/use-workday-readiness'
 import { firstStopOffer, startGateFor, type ReadinessEnv, type StartGate } from '../lib/workday-flow'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import WorkdayReadinessNote from './WorkdayReadinessNote'
 import Icon from './Icon'
 import Button from './ui/Button'
@@ -65,6 +66,29 @@ export default function WorkdayStart({
   const [readiness, refreshReadiness] = useWorkdayReadiness(readinessEnv)
   const offer = useMemo(() => firstStopOffer(activeRecord), [activeRecord])
   const [starting, setStarting] = useState(false)
+  // Retry gives way to "Finding where you are…", and that gives way to what
+  // the new fix found: focus goes to each in turn (audit A11Y-05). Only
+  // after Retry: the first check moves nothing, as the screen's title has
+  // focus then.
+  const retried = useRef(false)
+  const locatingRef = useRef<HTMLParagraphElement>(null)
+  const retryRef = useRef<HTMLButtonElement>(null)
+  const unavailableRef = useRef<HTMLParagraphElement>(null)
+  const explainerRef = useRef<HTMLHeadingElement>(null)
+  const phase = check.status === 'locating' ? 'locating' : check.gate
+  useFocusAfterChange(phase, () => {
+    if (!retried.current) return null
+    if (phase !== 'locating') retried.current = false
+    return (
+      phase === 'locating'
+        ? locatingRef
+        : phase === 'unknown'
+          ? retryRef
+          : phase === 'unavailable'
+            ? unavailableRef
+            : explainerRef
+    ).current
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -94,6 +118,7 @@ export default function WorkdayStart({
   }, [attempt])
 
   const retry = () => {
+    retried.current = true
     setCheck({ status: 'locating' })
     setAttempt((a) => a + 1)
   }
@@ -124,7 +149,13 @@ export default function WorkdayStart({
       </p>
 
       {check.status === 'locating' && (
-        <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm font-semibold text-paper-50">
+        <p
+          ref={locatingRef}
+          tabIndex={-1}
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 text-sm font-semibold text-paper-50 outline-none"
+        >
           <span aria-hidden className="relative flex w-4 h-4 items-center justify-center shrink-0">
             <span className="absolute inline-flex h-3 w-3 rounded-full bg-[#7BE3A4] opacity-60 animate-ping" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[#7BE3A4]" />
@@ -135,7 +166,7 @@ export default function WorkdayStart({
 
       {check.status === 'done' && check.gate === 'unavailable' && (
         <Card pad="sm">
-          <p role="alert" className="text-sm text-ink-900 leading-relaxed">
+          <p ref={unavailableRef} tabIndex={-1} role="alert" className="text-sm text-ink-900 leading-relaxed outline-none">
             {t('workday.start.unavailable')}
           </p>
         </Card>
@@ -150,6 +181,7 @@ export default function WorkdayStart({
             </p>
           </div>
           <button
+            ref={retryRef}
             type="button"
             onClick={retry}
             className="mt-3 min-h-[44px] inline-flex items-center px-4 rounded-xl bg-white border border-paper-300 hover:border-brand-500 text-ink-900 text-sm font-semibold transition-colors"
@@ -162,7 +194,7 @@ export default function WorkdayStart({
       {available && (
         <>
           <Card pad="sm" className="mb-3">
-            <h3 className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-1.5">
+            <h3 ref={explainerRef} tabIndex={-1} className="text-xs uppercase tracking-widest font-semibold text-ink-600 mb-1.5 outline-none">
               {t('workday.explainer.heading')}
             </h3>
             <p className="text-sm text-ink-900 leading-relaxed">
@@ -184,7 +216,9 @@ export default function WorkdayStart({
           <div className="mt-auto pt-3 flex flex-col gap-2">
             {offer.kind === 'offer' ? (
               <>
-                <Button onClick={() => start(offer.session.id)} disabled={starting}>
+                {/* aria-disabled, not disabled, once tapped: it keeps focus
+                    until Home takes over, and start() ignores another tap. */}
+                <Button onClick={() => start(offer.session.id)} aria-disabled={starting}>
                   {t('workday.start.useCurrent')}
                 </Button>
                 <p className="text-xs leading-relaxed" style={{ color: '#A9CFBE' }}>
@@ -198,7 +232,7 @@ export default function WorkdayStart({
                 </p>
               </Card>
             ) : (
-              <Button onClick={() => start(null)} disabled={starting}>
+              <Button onClick={() => start(null)} aria-disabled={starting}>
                 {t('workday.start.button')}
               </Button>
             )}
