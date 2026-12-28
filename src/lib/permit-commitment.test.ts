@@ -95,10 +95,12 @@ describe('the commitment link 1 signs', () => {
 
   it('is all link 1 carries about the permit details, on the draft the result screen really hands on', async () => {
     // What the result screen hands the logger when the driver answers "Yes"
-    // to the accessible-permit safeguard: the gate answer and the permit.
+    // to the accessible-permit safeguard: the gate answer, the permit and the
+    // card's answer ("With your permit: You can park here").
     const draft = withResultAnswers(emptyLogDraft(), {
       gate_acks: { meter_ticket: null, permit_zone: null, accessible_permit: true },
       permit_context: CONTEXT,
+      saved_answer: 'can_park',
     } satisfies ResultAnswers)
     const logged = applyLogDraftDefaults(record({ rule_flags: ACCESSIBLE_BAY }), draft)
     const prepared = await prepareNewRecord(logged)
@@ -117,6 +119,9 @@ describe('the commitment link 1 signs', () => {
       'sign_exception_applies',
       prepared.permit_salt as string,
       '07:00:00',
+      // The card's answer is never signed.
+      'saved_answer',
+      'can_park',
     ]) {
       expect(text).not.toContain(leak)
     }

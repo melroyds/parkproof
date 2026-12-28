@@ -11,6 +11,7 @@ import type {
 import { postJsonAndPoll, type ErrorCopy } from './api'
 import i18n, { supportedLanguageFor } from './i18n'
 import { appealEvidence, deviceRecordContext } from './record-times'
+import { savedAnswerOf } from './saved-answer'
 import { signIssuesOf, signStatusOf } from './sign-result'
 
 /**
@@ -174,11 +175,22 @@ export async function refreshInterpretation(
  * each part (server clock), each pre-formatted in the record's zone with the
  * zone name, plus `location_source` (gps or manual). The Lambda turns them
  * into labelled lines and never presents a phone time as signed.
+ *
+ * The expiry goes only with a record whose result screen told the driver
+ * they could park (`saved_answer` 'can_park'). The Lambda puts it to the
+ * model as "The sign reading said parking would end at", which is true only
+ * then: after "Don't park here", after a permit condition's red line (its
+ * until is the permit holders' time, which the card never showed), and on a
+ * record that doesn't say what it was told (saved before the field, a
+ * shared copy, a no-sign record), it is null, so the letter has no reading
+ * that allowed parking to draw on. The saved answer itself never goes.
  */
 export function appealSessionBody(session: ParkingSession, now: number = Date.now()) {
+  const toldCanPark = savedAnswerOf(session) === 'can_park'
+  const evidence = appealEvidence(session, deviceRecordContext(session.id, now))
   return {
     arrived_at: session.arrived_at,
-    expires_at: session.expires_at,
+    expires_at: toldCanPark ? session.expires_at : null,
     location: session.location,
     rules: session.rules,
     observations: session.observations,
@@ -190,7 +202,7 @@ export function appealSessionBody(session: ParkingSession, now: number = Date.no
     no_sign: session.no_sign === true,
     sign_status: signStatusOf(session),
     sign_issues: signIssuesOf(session),
-    evidence: appealEvidence(session, deviceRecordContext(session.id, now)),
+    evidence: toldCanPark ? evidence : { ...evidence, expires: null },
   }
 }
 

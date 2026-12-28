@@ -72,9 +72,11 @@
 // accessible permit holder ("DISABLED PERMIT HOLDERS 2P", say) is only in
 // the sign's own words, which the "With your permit" card below quotes.
 //
-// Nothing here changes what is saved or signed: the gates, gate_acks,
-// permit_context, expires_at (until) and the reminders stay as they were.
-import type { ParkingRules, SavedPermit } from '../types'
+// Nothing here changes what is signed: the gates, gate_acks, permit_context,
+// expires_at (until) and the reminders stay as they were. The record keeps
+// one thing more, unsigned: the answer the card gave when the driver saved
+// (savedAnswerFor, the record's saved_answer), which the PDFs read.
+import type { ParkingRules, SavedAnswer, SavedPermit } from '../types'
 import {
   matchPermitArea,
   permitAnswerFor,
@@ -339,6 +341,23 @@ export function answerHeadlineFor(state: AnswerState, result: Pick<ParkingRules,
 export function permitConditionWithoutHolder(state: Pick<AnswerState, 'conditions' | 'holder'>): boolean {
   const first = state.conditions[0]
   return (first === 'accessible' || first === 'permitZone') && state.holder === null
+}
+
+/**
+ * The answer the card gives this driver, for the record they save
+ * (`saved_answer`, src/lib/saved-answer.ts): 'dont_park' for "Don't park
+ * here" and for a permit condition with no holder ("Don't park here without
+ * a permit."), 'can_park' for every other card: go, unsure ("You can
+ * probably park here"), paying, and a permit condition with a holder ("With
+ * your permit: You can park here"). Read from the state the card is drawn
+ * from, the driver's answers so far included, so the record can't say what
+ * the card didn't. A driver at an accessible bay who ticks its box without a
+ * saved accessible permit, or who meets a zone's condition with the
+ * accessible permit's Yes, still reads the red line, so theirs is
+ * 'dont_park': the card never told them "You can park here".
+ */
+export function savedAnswerFor(state: Pick<AnswerState, 'kind' | 'conditions' | 'holder'>): SavedAnswer {
+  return state.kind === 'stop' || permitConditionWithoutHolder(state) ? 'dont_park' : 'can_park'
 }
 
 /** The line that says why an unsure answer is unsure. */

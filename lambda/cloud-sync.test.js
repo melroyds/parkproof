@@ -199,7 +199,9 @@ import {
   mergeAddendaRows,
   mergePhotoRefs,
   mergeSessionRows,
+  readIncomingSession,
   refPhotoKey,
+  SAVED_ANSWERS,
 } from './cloud-sync.js'
 import { handler } from './index.js'
 
@@ -356,6 +358,29 @@ describe('mergeSessionRows', () => {
     expect(mergeSessionRows(record(), record({ signature: link0('new') })).signature.signature_base64).toBe('sig-new')
   })
 
+  // The answer the result screen gave when the record was saved: set once, never changed, and never
+  // dropped by an upload without it (an older app's).
+  it('saved_answer is first-write-wins, and an upload without it never clears it', () => {
+    const stored = record({ saved_answer: 'dont_park' })
+    expect(mergeSessionRows(stored, record()).saved_answer).toBe('dont_park')
+    expect(mergeSessionRows(stored, record({ saved_answer: 'can_park' })).saved_answer).toBe('dont_park')
+    expect(mergeSessionRows(record(), record({ saved_answer: 'dont_park' })).saved_answer).toBe('dont_park')
+    expect(mergeSessionRows(null, record({ saved_answer: 'can_park' })).saved_answer).toBe('can_park')
+    expect('saved_answer' in mergeSessionRows(record(), record())).toBe(false)
+  })
+
+  it('an upload keeps saved_answer only as one of the two values the app writes', () => {
+    expect(SAVED_ANSWERS).toEqual(['can_park', 'dont_park'])
+    for (const value of ['can_park', 'dont_park']) {
+      expect(readIncomingSession(record({ saved_answer: value })).saved_answer).toBe(value)
+    }
+    for (const value of ['maybe', '', null, true, 1, { a: 1 }]) {
+      expect('saved_answer' in readIncomingSession(record({ saved_answer: value })), String(value)).toBe(false)
+    }
+    // A stored answer stays when the upload's isn't one.
+    expect(mergeSessionRows(record({ saved_answer: 'can_park' }), readIncomingSession(record({ saved_answer: 'maybe' }))).saved_answer).toBe('can_park')
+  })
+
   it('ended_at and departure: kept when the upload has none, otherwise the upload wins', () => {
     const departure = { ended_at: '2026-10-20T02:00:00.000Z', location: null, distance_from_arrival_m: null }
     const stored = record({ ended_at: '2026-10-20T02:00:00.000Z', departure })
@@ -401,6 +426,15 @@ describe('POST /sessions/upload', () => {
     expect(row.addenda.map((a) => a.id)).toEqual(['a1', 'a2'])
     expect(row.note).toBe('hi')
     expect(puts()[1].input.ExpressionAttributeValues[':rev']).toBe(1)
+  })
+
+  it('keeps the saved answer through a later upload without it (an older app), and lists it back', async () => {
+    await handleSessionsUpload(event({ session: record({ saved_answer: 'dont_park' }) }))
+    await handleSessionsUpload(event({ session: record({ note: 'from an older app' }) }))
+    expect(storedRow().saved_answer).toBe('dont_park')
+    expect(storedRow().note).toBe('from an older app')
+    const listed = await handleSessionsList(event({}))
+    expect(listed.sessions.find((s) => s.id === SID).saved_answer).toBe('dont_park')
   })
 
   it('never stores a device-local field (photo_sync_failed), and an older stored value is cleared', async () => {

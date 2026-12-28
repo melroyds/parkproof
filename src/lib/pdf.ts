@@ -9,6 +9,7 @@ import { isWinAnsiText } from './pdf-text'
 import { ACTIVE_AFTER_EXPIRY_MS, loadSessions } from './storage'
 import { DEV_KEY_ALIAS } from './evidence-chain'
 import { mergeEvidence } from './evidence-merge'
+import { savedAnswerOf } from './saved-answer'
 import {
   arrivalContextView,
   departureSummary,
@@ -320,6 +321,38 @@ function noSignRulesText(session: ParkingSession, t: TFunction): string {
   return isNoSignReadRecord(session) ? t('pdf.evidence.noSignRead') : t('pdf.evidence.noSignRules')
 }
 
+/**
+ * The "ParkProof Guidance" cell, or null when the row is left out. It says
+ * what the result screen told the driver, so it prints only what the record
+ * shows they were told:
+ * - a no-sign record: "Not applicable (no sign was read)" with no expiry,
+ *   else the lines below, as before;
+ * - a record saved after "Don't park here", or after a permit condition's
+ *   "Don't park here without a permit." (`saved_answer` 'dont_park'): no
+ *   row. Its until is null, so the row used to say "You can park. No expiry
+ *   shown on the sign." in the driver's own dispute document, and a line
+ *   saying ParkProof told them not to park would work against them;
+ * - 'can_park': "You can park. Move by ...", "Parking time ended at ..."
+ *   once the PDF is made after it, or "You can park. No expiry shown on the
+ *   sign.";
+ * - a record saved before the field: those lines when it has an expiry
+ *   (only an answer that let the driver park had an until), and no row
+ *   when it has none, since it can't tell.
+ * No new words: leaving the row out needs none.
+ */
+export function guidanceCell(
+  session: Pick<ParkingSession, 'no_sign' | 'saved_answer'>,
+  expiresAt: string | null,
+  timezone: string,
+  t: TFunction,
+): string | null {
+  if (session.no_sign) return expiresAt ? buildGuidance(expiresAt, timezone, t) : t('pdf.evidence.noSignConfidence')
+  const answer = savedAnswerOf(session)
+  if (answer === 'dont_park') return null
+  if (answer === null && !expiresAt) return null
+  return buildGuidance(expiresAt, timezone, t)
+}
+
 function buildGuidance(expiresAt: string | null, timezone: string, t: TFunction): string {
   if (!expiresAt) {
     return t('pdf.evidence.guidanceFreeNoExpiry')
@@ -365,6 +398,7 @@ export function sessionRows(
   const times = recordTimes(session, context)
   const dash = t('pdf.common.dash')
   const location = session.location
+  const guidance = guidanceCell(session, times.expires_at, timezone, t)
   return [
     // A read-only copy from a share link (T7 item 4) says so first: its
     // details and signature are the sender's.
@@ -377,15 +411,12 @@ export function sessionRows(
     // left", so the shape matches records saved before the feature shipped.
     ...endedRows(session, timezone, t),
     ...departureRows(times, timezone, t),
-    // A no-sign record without an expiry has no reading to give guidance
-    // from: "You can park. No expiry shown on the sign." would be a verdict
-    // about a sign nobody read (T3).
-    [
-      t('pdf.evidence.field.guidance'),
-      session.no_sign && !times.expires_at
-        ? t('pdf.evidence.noSignConfidence')
-        : buildGuidance(times.expires_at, timezone, t),
-    ],
+    // What the result screen told the driver (guidanceCell). A no-sign
+    // record without an expiry has no reading to give guidance from: "You
+    // can park. No expiry shown on the sign." would be a verdict about a
+    // sign nobody read (T3). A record saved after "Don't park here" has no
+    // row at all, and nor does an older record without an expiry.
+    ...(guidance === null ? [] : [[t('pdf.evidence.field.guidance'), guidance] as [string, string]]),
     [t('pdf.evidence.field.address'), location?.address ?? dash],
     [
       // Only a phone GPS fix is labelled GPS; a typed address's map point isn't.

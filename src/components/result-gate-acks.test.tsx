@@ -6,10 +6,11 @@
 // them as gate_acks instead of "not asked". Since T4 they travel in the
 // result screen's answers (ResultAnswers, with the permit the driver
 // confirmed, null here: no saved permit), the one path into the draft.
+// With them goes the answer the card gave at the tap (saved_answer).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
-import type { GateAcks, ParkingRules } from '../types'
+import type { GateAcks, ParkingRules, SavedAnswer } from '../types'
 import type { ResultAnswers } from '../lib/permit-answer'
 import ParkingResult from './ParkingResult'
 
@@ -25,8 +26,12 @@ const RESULT: ParkingRules = {
 
 const NOT_ASKED: GateAcks = { meter_ticket: null, permit_zone: null, accessible_permit: null }
 
-/** What Save hands App: these gate answers, and no permit (none is saved). */
-const answers = (gate_acks: GateAcks): ResultAnswers => ({ gate_acks, permit_context: null })
+/** What Save hands App: these gate answers, no permit (none is saved), and the card's answer. */
+const answers = (gate_acks: GateAcks, saved_answer: SavedAnswer = 'can_park'): ResultAnswers => ({
+  gate_acks,
+  permit_context: null,
+  saved_answer,
+})
 
 beforeAll(async () => {
   await i18n.changeLanguage('en')
@@ -69,7 +74,7 @@ describe('ParkingResult gate acknowledgements', () => {
     expect(onLogSession).toHaveBeenCalledWith(answers({ meter_ticket: true, permit_zone: null, accessible_permit: null }))
   })
 
-  it('every gate asked and ticked reaches the logger as true', () => {
+  it('every gate asked and ticked reaches the logger as true, with the red line the card still shows', () => {
     const onLogSession = show({
       ...RESULT,
       requires_ticket: true,
@@ -80,8 +85,13 @@ describe('ParkingResult gate acknowledgements', () => {
     tick(i18n.t('result.permitRequired.ack'))
     tick(i18n.t('result.permitZone.ack'))
     tick(i18n.t('result.payRequired.ack'))
+    // The tick at the accessible bay isn't a saved accessible permit, so the
+    // card keeps "Don't park here without a permit." (answer-state.ts).
+    expect(screen.getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
     save()
-    expect(onLogSession).toHaveBeenCalledWith(answers({ meter_ticket: true, permit_zone: true, accessible_permit: true }))
+    expect(onLogSession).toHaveBeenCalledWith(
+      answers({ meter_ticket: true, permit_zone: true, accessible_permit: true }, 'dont_park'),
+    )
   })
 
   it('a sign with no gate logs every gate as not asked', () => {
@@ -101,6 +111,6 @@ describe('ParkingResult gate acknowledgements', () => {
     })
     expect(screen.queryByLabelText(i18n.t('result.payRequired.ack'))).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: i18n.t('result.cantParkOverrideCta') }))
-    expect(onLogSession).toHaveBeenCalledWith(answers(NOT_ASKED))
+    expect(onLogSession).toHaveBeenCalledWith(answers(NOT_ASKED, 'dont_park'))
   })
 })

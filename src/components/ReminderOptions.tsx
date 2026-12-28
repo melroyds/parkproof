@@ -19,6 +19,7 @@ import { MAX_PUSH_REMINDERS, permitAdjustedUntil, reminderFireTimes } from '../l
 import { sessionLink } from '../lib/deep-link'
 import { sessionTimezone } from '../lib/timezone'
 import { isNoSignReadRecord } from '../lib/sign-result'
+import { savedAnswerOf } from '../lib/saved-answer'
 import Icon from './Icon'
 import RecurringOffer from './RecurringOffer'
 import Button from './ui/Button'
@@ -362,7 +363,8 @@ export default function ReminderOptions({ session, onDone }: Props) {
 
   // === Empty states ===
   if (!session.expires_at) {
-    // No expiry = no-sign / free-park record. Different picker shape:
+    // No expiry: a no-sign park, an answer with no time limit, or a stop
+    // answer saved anyway. Different picker shape:
     // "remind me in N hours from now" instead of "X min before expiry".
     return <NoSignReminderPicker session={session} onDone={onDone} />
   }
@@ -478,8 +480,9 @@ export default function ReminderOptions({ session, onDone }: Props) {
 }
 
 /**
- * Picker for OPEN-ENDED records: the no-sign / free-park case where
- * there's no posted expiry. Different chips: instead of "X min before
+ * Picker for OPEN-ENDED records: a no-sign park, an answer with no time
+ * limit, or a record saved after "Don't park here" (a stop answer has no
+ * until either). Different chips: instead of "X min before
  * expiry", offer durations from now ("remind me in 1h / 2h / 4h / 8h").
  * "Remind me" books push and in-tab reminders just like the expiry path,
  * with absolute fire times; the calendar option stays.
@@ -584,14 +587,28 @@ function NoSignReminderPicker({ session, onDone }: Props) {
     return t('reminders.noSign.chipHour', { count: duration / 60 })
   }
 
+  // "No posted expiry here" says the sign gave no time limit: true after a
+  // no-sign park, and after an answer that let the driver park with none.
+  // A record saved after "Don't park here" lands here too (a stop answer has
+  // no until), and so does one saved after a permit condition's red line
+  // with none: for them the line goes, and only the chips and their summary
+  // stay. A sign record that doesn't say what it was told gets none either.
+  const intro = isNoSignReadRecord(session)
+    ? t('unclearSign.remindIntro')
+    : session.no_sign || savedAnswerOf(session) === 'can_park'
+      ? t('reminders.noSign.intro')
+      : null
+
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
-      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <ScreenTitle className={`font-display text-3xl font-extrabold text-paper-50 ${intro ? 'mb-1' : 'mb-6'}`}>
         {t('reminders.header')}
       </ScreenTitle>
-      <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
-        {isNoSignReadRecord(session) ? t('unclearSign.remindIntro') : t('reminders.noSign.intro')}
-      </p>
+      {intro && (
+        <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
+          {intro}
+        </p>
+      )}
 
       {/* Chip selector */}
       <div className="flex flex-wrap gap-2 mb-3">

@@ -421,6 +421,22 @@ describe('the draft the result screen hands to the logger', () => {
     // A malformed permit is never taken.
     expect(withResultAnswers(draft, { permit_context: { ...context, type: 'disabled' } })).toBe(draft)
     expect(withResultAnswers(draft, { gate_acks: { meter_ticket: 'yes' } })).toBe(draft)
+    // Nor an answer the card never gives.
+    expect(withResultAnswers(draft, { saved_answer: 'maybe' })).toBe(draft)
+  })
+
+  it('takes the answer the card gave, the latest tap\'s after Cancel, and keeps the draft when it is the same', () => {
+    const draft = emptyLogDraft()
+    const stop = withResultAnswers(draft, { gate_acks: draft.gate_acks, permit_context: null, saved_answer: 'dont_park' })
+    expect(stop).not.toBe(draft)
+    expect(stop.saved_answer).toBe('dont_park')
+    expect('saved_answer' in draft).toBe(false)
+    // Save again with the same answer: the same draft.
+    expect(withResultAnswers(stop, { gate_acks: draft.gate_acks, permit_context: null, saved_answer: 'dont_park' })).toBe(stop)
+    // Back to the result, an answer changed, Save again: the card's answer at that tap.
+    expect(withResultAnswers(stop, { saved_answer: 'can_park' }).saved_answer).toBe('can_park')
+    // It never reaches the record through the draft's defaults: the sign logger saves it (sign mode only).
+    expect('saved_answer' in applyLogDraftDefaults({ id: 'r', rules: '2P' } as ParkingSession, stop)).toBe(false)
   })
 
   it('reaches the record: gate answers and permit context, never over what the record says itself', () => {

@@ -25,6 +25,7 @@ import {
   answerHeadlineFor,
   answerStateFor,
   permitConditionWithoutHolder,
+  savedAnswerFor,
   unsureCheckKey,
 } from '../lib/answer-state'
 import { PERMIT_TYPE_KEYS, STATE_NAME_KEYS } from '../lib/profile'
@@ -59,7 +60,8 @@ interface Props {
    * Go on to log the park, with what the driver answered here (T4): the
    * gate answers and the permit they confirmed, for the logging draft. The
    * gate answers are saved and signed as the record's `gate_acks`: true for
-   * a gate the driver ticked, null for a gate this screen didn't ask.
+   * a gate the driver ticked, null for a gate this screen didn't ask. With
+   * them, the answer the card gave at the tap (`saved_answer`, unsigned).
    */
   onLogSession: (answers: ResultAnswers) => void
   onRetake: () => void
@@ -496,8 +498,11 @@ export default function ParkingResult({
    * Log the park, handing the logging draft what was answered here: the gate
    * acknowledgements (true for a gate the driver ticked or answered yes, null
    * for a gate this screen didn't ask; a gate is asked only when parking is
-   * allowed now, so the can't-park override logs with every gate null) and
-   * the permit they confirmed.
+   * allowed now, so the can't-park override logs with every gate null), the
+   * permit they confirmed, and the answer the card gives right now, with
+   * those answers in (savedAnswerFor: "Don't park here", and the red line
+   * of a permit condition with no holder, are 'dont_park'). The record keeps
+   * that answer unsigned as `saved_answer`, and its PDFs read it.
    */
   const logSession = () => {
     const permitUntil =
@@ -511,6 +516,7 @@ export default function ParkingResult({
         accessible_permit: mustHavePermit ? accessibleAck : null,
       },
       permit_context: permitAnswer ? buildPermitContext(permitAnswer, result, permitCheck, permitUntil) : null,
+      saved_answer: savedAnswerFor(answerState),
     })
   }
 

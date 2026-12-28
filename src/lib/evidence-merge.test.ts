@@ -161,6 +161,28 @@ describe('mergeEvidence', () => {
     expect(sameEvidence(a, { ...a, note: 'different' })).toBe(true)
     expect(sameEvidence(a, mergeEvidence(a, record({ addenda: [addendum('b2', 2, 'signed')] })))).toBe(false)
   })
+
+  // The answer the result screen gave at save (saved_answer) is set once and never changes. A copy
+  // without it (an older app's, or a row an older Lambda stored without the field) never drops it.
+  it('keeps the saved answer this device has, and takes the cloud\'s only when this device has none', () => {
+    expect(mergeEvidence(record({ saved_answer: 'dont_park' }), record()).saved_answer).toBe('dont_park')
+    expect(mergeEvidence(record({ saved_answer: 'dont_park' }), record({ saved_answer: 'can_park' })).saved_answer).toBe('dont_park')
+    const filled = mergeEvidence(record(), record({ saved_answer: 'dont_park' }))
+    expect(filled.saved_answer).toBe('dont_park')
+    // So the fill is written: sameEvidence sees it.
+    expect(sameEvidence(record(), filled)).toBe(false)
+    expect(sameEvidence(filled, { ...filled })).toBe(true)
+    // A value the app never writes isn't taken from the cloud.
+    expect('saved_answer' in mergeEvidence(record(), record({ saved_answer: 'maybe' as never }))).toBe(false)
+    // Neither side has one: none.
+    expect('saved_answer' in mergeEvidence(record(), record())).toBe(false)
+  })
+
+  it('a cloud copy without the saved answer is no reason to upload again', () => {
+    // An older Lambda stores no such field: every sync would send it back.
+    const cloud = record({ signature: bundle('l0') })
+    expect(cloudLacksEvidence({ ...cloud, saved_answer: 'dont_park' }, cloud)).toBe(false)
+  })
 })
 
 describe('cloudLacksEvidence', () => {

@@ -86,7 +86,17 @@ export const ALLOWED_SESSION_FIELDS = Object.freeze([
   'recurring_restrictions', 'place', 'departure', 'driver_name',
   'permit_context', 'permit_salt', 'jurisdiction', 'workday_id', 'leg_index',
   'boundary', 'stretch_deadline', 'shared_from',
+  // The answer the result screen gave when the record was saved (unsigned,
+  // set once). See SAVED_ANSWERS.
+  'saved_answer',
 ])
+
+/**
+ * The values a record's `saved_answer` takes (src/lib/saved-answer.ts keeps
+ * the same list): what the result screen's card told the driver when they
+ * saved it. An upload with any other value is stored without the field.
+ */
+export const SAVED_ANSWERS = Object.freeze(['can_park', 'dont_park'])
 
 /**
  * Fields that describe one device's copy only, never the record: listed
@@ -309,8 +319,12 @@ export function mergePhotoRefs(stored, incoming) {
   return out.slice(0, MAX_PHOTO_REFS)
 }
 
-/** Fields written once per record: a stored value is never replaced. */
-const WRITE_ONCE_FIELDS = Object.freeze(['signature', 'chain_key', 'v1_hashes'])
+/**
+ * Fields written once per record: a stored value is never replaced, and an
+ * upload that lacks one (an older app's) never clears it. `saved_answer` is
+ * set once at save and never changes.
+ */
+const WRITE_ONCE_FIELDS = Object.freeze(['signature', 'chain_key', 'v1_hashes', 'saved_answer'])
 /** Fields an upload can set or change, but never clear. */
 const KEEP_WHEN_INCOMING_EMPTY = Object.freeze(['ended_at', 'departure'])
 
@@ -320,10 +334,11 @@ const KEEP_WHEN_INCOMING_EMPTY = Object.freeze(['ended_at', 'departure'])
  *
  *   - addenda: `mergeAddendaRows` (union by id, never drop a stored signed one).
  *   - photos: union by role and sha256.
- *   - signature, chain_key, v1_hashes: the stored value when there is one.
- *     The upload's is used only when nothing is stored (link 0 and the chain
- *     key are first-write-wins on the device too, and a second link 0 would
- *     orphan every addendum signed on the first).
+ *   - signature, chain_key, v1_hashes, saved_answer: the stored value when
+ *     there is one. The upload's is used only when nothing is stored (link 0
+ *     and the chain key are first-write-wins on the device too, and a second
+ *     link 0 would orphan every addendum signed on the first; the saved
+ *     answer is set once at save, so an upload without it never drops it).
  *   - ended_at, departure: the stored value when the upload has none.
  *   - the legacy photo fields: always null (their bytes live in S3).
  *   - everything else: last write wins, so an upload that leaves a field
@@ -409,6 +424,9 @@ export function readIncomingSession(session) {
   for (const f of ALLOWED_SESSION_FIELDS) {
     if (session[f] !== undefined && !DEVICE_LOCAL_FIELDS.includes(f)) incoming[f] = session[f]
   }
+  // Only a value the app writes. Anything else is left out, so it is never
+  // stored, and a stored answer stays (WRITE_ONCE_FIELDS).
+  if (incoming.saved_answer !== undefined && !SAVED_ANSWERS.includes(incoming.saved_answer)) delete incoming.saved_answer
   const addenda = readAddenda(session.addenda)
   if (addenda !== undefined) incoming.addenda = addenda
   const photos = readPhotoRefs(session.photos)

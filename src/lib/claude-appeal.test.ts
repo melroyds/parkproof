@@ -63,6 +63,28 @@ describe('draftAppeal', () => {
     expect(body.session.rules).toBe('2P')
   })
 
+  // The Lambda puts the expiry to the model as "The sign reading said parking would end at", true only
+  // for a record whose result screen told the driver they could park. After "Don't park here", after a
+  // permit condition's red line (its until is the permit holders' time) and on a record that can't tell,
+  // it isn't sent, and the saved answer itself never is.
+  it('sends the expiry only with a record whose result screen said the driver could park', async () => {
+    const zoned = 'Sun 25 Oct 2026, 12:55 pm AEDT'
+    await draftAppeal('AAAA', 'image/jpeg', record({ saved_answer: 'can_park' }))
+    let body = sentBody() as { session: ReturnType<typeof appealSessionBody> }
+    expect(body.session.expires_at).toBe('2026-10-25T01:55:00.000Z')
+    expect(body.session.evidence.expires).toBe(zoned)
+    for (const saved_answer of ['dont_park', undefined] as const) {
+      await draftAppeal('AAAA', 'image/jpeg', record({ saved_answer }))
+      body = sentBody() as { session: ReturnType<typeof appealSessionBody> }
+      expect(body.session.expires_at, String(saved_answer)).toBeNull()
+      expect(body.session.evidence.expires, String(saved_answer)).toBeNull()
+      // Everything else still goes.
+      expect(body.session.evidence.arrival_phone).toBe('Sun 25 Oct 2026, 10:55 am AEDT')
+      expect(body.session.rules).toBe('2P')
+    }
+    for (const call of postJsonAndPoll.mock.calls) expect(JSON.stringify(call)).not.toMatch(/saved_answer|dont_park|can_park/)
+  })
+
   it('a departure ended on this device is "pending" until signed; on an old record never ended here, "none"', () => {
     const ended = record({ signature: LINK0, ended_at: '2026-10-25T01:30:00.000Z' })
     const later = Date.parse('2026-10-25T02:00:00.000Z')

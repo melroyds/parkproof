@@ -490,6 +490,18 @@ describe('the signed details of a shared record', () => {
     expect(screen.queryByText(/extra time from a permit/)).toBeNull()
   })
 
+  // A record saved after "Don't park here" has no limit (a stop answer has no until), and a link never
+  // says what the sender's result screen told them. "Limit read from the sign: No limit recorded" read
+  // as leave to park with no limit, so with no limit the row names only what the record holds.
+  it('with no limit signed, never says it was read from the sign', () => {
+    const { container } = render(<SharedFactsPanel facts={facts({}, { expires_at: null })} now={NOW} showDirections />)
+    expect(screen.queryByText(en.share.field.limit)).toBeNull()
+    expect(screen.getByText(en.share.field.limitRecorded)).toBeTruthy()
+    expect(screen.getByText(en.share.noLimit)).toBeTruthy()
+    // No countdown either.
+    expect(countdown(container)).toBeNull()
+  })
+
   it("on a permit-adjusted share, label the signed limit neutrally and say the sign's standard limit applies without the permit", () => {
     const standard = '2026-11-08T03:00:00.000Z'
     render(<SharedFactsPanel facts={facts({ standard_until: standard })} now={NOW} showDirections />)

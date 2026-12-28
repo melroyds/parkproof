@@ -169,10 +169,13 @@ describe('row 3: an accessible bay, no usable accessible permit', () => {
     const tick = within(c).getByRole('checkbox', { name: t('result.permitRequired.ack') })
     expect(save().disabled).toBe(true)
     fireEvent.click(tick)
+    // The tick isn't a saved accessible permit: the card still says "Don't park here without a permit."
+    expect(description()!.textContent).toBe(t('result.answer.noPermitDontPark'))
     fireEvent.click(save())
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: null, accessible_permit: true },
       permit_context: null,
+      saved_answer: 'dont_park',
     })
   })
 })
@@ -224,9 +227,11 @@ describe('row 5: a permit zone, no usable permit', () => {
     expect(save().textContent).toBe(t('result.logCtaBlockedPermitZone'))
     fireEvent.click(tick)
     fireEvent.click(save())
+    // The tick made a holder (no zone permit is saved): the card said "You can park here" with the permit.
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
       permit_context: null,
+      saved_answer: 'can_park',
     })
   })
 
@@ -604,11 +609,12 @@ describe("the zone's tick box, where the app can't check the area", () => {
       expectRedLine(c)
       fireEvent.click(zoneTick(c))
       expectHolder(c, null)
-      // Signed as before: the tick, and no permit.
+      // Signed as before: the tick, and no permit. Saved with the holder's answer.
       fireEvent.click(save())
       expect(onLogSession.mock.calls[0][0]).toEqual({
         gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
         permit_context: null,
+        saved_answer: 'can_park',
       })
       cleanup()
     }
@@ -621,11 +627,12 @@ describe("the zone's tick box, where the app can't check the area", () => {
     fireEvent.click(zoneTick(c))
     expectRedLine(c)
     expect(mayAllowMore()).toBeNull()
-    // The tick still opens Save, and is saved as the driver gave it.
+    // The tick still opens Save, and is saved as the driver gave it, with the red line the card showed.
     fireEvent.click(save())
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
       permit_context: null,
+      saved_answer: 'dont_park',
     })
   })
 
@@ -682,6 +689,7 @@ describe("the zone's tick box, where the app can't check the area", () => {
         permit_until: null,
         note: null,
       },
+      saved_answer: 'can_park',
     })
   })
 })

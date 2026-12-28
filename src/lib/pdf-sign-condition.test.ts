@@ -238,8 +238,13 @@ describe('the "No sign read" record', () => {
     expect(cell(noSignRead, GUIDANCE())).toBe('Not applicable (no sign was read)')
     // An ordinary no-sign record has no reading either.
     expect(cell(record({ no_sign: true, rules: '', expires_at: null }), GUIDANCE())).toBe('Not applicable (no sign was read)')
-    // A sign that was read and shows no expiry keeps its guidance.
-    expect(cell(record({ expires_at: null }), GUIDANCE())).toBe(youCanPark)
+    // A sign that was read and shows no expiry keeps its guidance when the
+    // result screen told the driver they could park (saved_answer). Saved
+    // after "Don't park here", or before the field (it can't tell), the row
+    // isn't there at all.
+    expect(cell(record({ expires_at: null, saved_answer: 'can_park' }), GUIDANCE())).toBe(youCanPark)
+    expect(cell(record({ expires_at: null, saved_answer: 'dont_park' }), GUIDANCE())).toBeUndefined()
+    expect(cell(record({ expires_at: null }), GUIDANCE())).toBeUndefined()
 
     drawn.length = 0
     downloadPdf(noSignRead, i18n.t, 'en')

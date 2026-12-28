@@ -127,6 +127,16 @@ describe('buildAppealEvidenceText', () => {
     expect(text).not.toContain('would end at')
   })
 
+  // The app sends the expiry only for a record whose result screen told the driver they could park
+  // (appealSessionBody in src/lib/claude.ts). After "Don't park here" it sends none, and the model then
+  // has no reading that allowed parking to draw on.
+  it('a record sent without an expiry has no line saying when parking would end', () => {
+    const text = buildAppealEvidenceText(session({ expires_at: null, evidence: { ...EVIDENCE, expires: null } }))
+    expect(text).not.toContain('would end at')
+    expect(text).toContain('Sign rules (what the parking sign said): 2P Mon-Fri 8am-6pm')
+    expect(text).toContain('Arrival: the driver logged the park at (phone clock): Sun 25 Oct 2026, 10:55 am AEDT')
+  })
+
   it('an old client without `evidence` gets its phone times in the record\'s zone, never raw UTC', () => {
     const text = buildAppealEvidenceText(session({ evidence: undefined }))
     expect(text).toContain('Arrival: the driver logged the park at (phone clock): Sun 25 Oct 2026, 10:55 am AEDT')
@@ -389,6 +399,19 @@ describe('APPEAL_SYSTEM_PROMPT', () => {
     expect(APPEAL_SYSTEM_PROMPT).toContain(
       'Say nothing about what the driver knew, meant or tried to do, such as "I was mindful of the limit", "I made every effort" or "I am committed to following the rules": nobody has told you.',
     )
+  })
+
+  // A record saved after "Don't park here" (saved_answer, src/lib/saved-answer.ts) must never get a letter
+  // that says ParkProof or the sign let the driver park. The app sends no expiry for it, and this rule holds
+  // every letter to the sign's own words, with a record or without one.
+  it('never says ParkProof, its reading or the sign allowed the driver to park, or until when', () => {
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      "- Never say or suggest, in any field, that ParkProof, its reading of the sign or the sign itself allowed the driver to park there, or until when. Give the limit only in the sign's own words, as above, and leave reading them to the council.",
+    )
+    // In the section that covers every letter, after the rule that leaves the app's working out.
+    const section = APPEAL_SYSTEM_PROMPT.slice(APPEAL_SYSTEM_PROMPT.indexOf("About the sign's limit and what the driver did"))
+    expect(section.indexOf('allowed the driver to park there')).toBeGreaterThan(section.indexOf("that is the app's working"))
+    expect(section.indexOf('allowed the driver to park there')).toBeLessThan(section.indexOf("About the sign's condition:"))
   })
 
   it('works out no end time or length of stay, and keeps the tap apart from the car', () => {

@@ -122,8 +122,16 @@ export default function SharedFactsPanel({ facts, now, showDirections, devKey = 
             <dt className={FIELD_LABEL}>{t('share.field.arrived')}</dt>
             <dd className="mt-1 text-ink-900 tnum">{t('share.phoneClock', { time: when(facts.arrived_at) })}</dd>
           </div>
+          {/* "Limit read from the sign" only over a limit. With none, the
+              row names what the record holds ("Limit on this record: No
+              limit recorded"): a link never says what the sender's result
+              screen told them, and a record saved after "Don't park here"
+              has no limit either, so "read from the sign" over "No limit
+              recorded" read as leave to park with no limit. */}
           <div>
-            <dt className={FIELD_LABEL}>{t(permitAdjusted ? 'share.field.limitRecorded' : 'share.field.limit')}</dt>
+            <dt className={FIELD_LABEL}>
+              {t(permitAdjusted || !facts.expires_at ? 'share.field.limitRecorded' : 'share.field.limit')}
+            </dt>
             <dd className="mt-1 text-ink-900 tnum">{facts.expires_at ? when(facts.expires_at) : t('share.noLimit')}</dd>
           </div>
         </dl>

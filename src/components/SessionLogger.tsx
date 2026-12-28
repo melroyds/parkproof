@@ -18,6 +18,7 @@ import {
 } from '../lib/accuracy'
 import { noSignReadingFields, signReadingFields, type NoSignReading } from '../lib/sign-result'
 import { fitText } from '../lib/evidence-chain'
+import { isSavedAnswer } from '../lib/saved-answer'
 import {
   CONDITION_NOTE_MAX,
   allowedComplianceType,
@@ -104,7 +105,8 @@ interface Props {
    * What the scan views carried for this record (the result screen's gate
    * acknowledgements, later the permit and the driver). The gates decide
    * whether the proof-of-payment section opens with a preselected type;
-   * `gate_acks` is saved on the record. Missing: an empty draft.
+   * `gate_acks` is saved on the record, and in sign mode so is the answer
+   * the result screen gave (`saved_answer`). Missing: an empty draft.
    */
   draft?: LogDraft | null
   onComplete: (session: ParkingSession) => void
@@ -715,6 +717,11 @@ export default function SessionLogger({
           // T3: the sign's condition, the rule flags and the weekly
           // restrictions from the answer (nothing from a pre-T3 answer).
           ...signReadingFields(rules!),
+          // The answer the result screen's card gave when the driver tapped
+          // Save or "Log it anyway" ('can_park' or 'dont_park'), unsigned. A
+          // stop answer's until is null, so without it every PDF of the
+          // record printed "You can park. No expiry shown on the sign."
+          ...(draft && isSavedAnswer(draft.saved_answer) ? { saved_answer: draft.saved_answer } : {}),
           ...extras,
         }
     onComplete(session)

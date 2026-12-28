@@ -132,6 +132,7 @@ describe('the accessible-permit gate', () => {
         permit_until: null,
         note: null,
       },
+      saved_answer: 'can_park',
     })
   })
 
@@ -173,10 +174,13 @@ describe('the accessible-permit gate', () => {
     expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
     expect(within(card).queryByText(/Until/)).toBeNull()
     fireEvent.click(within(card).getByRole('checkbox', { name: i18n.t('result.permitRequired.ack') }))
+    // The tick isn't a saved accessible permit: the red line stays, and is the answer saved.
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: SAVE }))
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: null, accessible_permit: true },
       permit_context: null,
+      saved_answer: 'dont_park',
     })
   })
 })
@@ -211,6 +215,7 @@ describe('the permit-zone gate', () => {
         permit_until: null,
         note: null,
       },
+      saved_answer: 'can_park',
     })
   })
 
@@ -231,10 +236,13 @@ describe('the permit-zone gate', () => {
 
     // Only the driver's own tick for this zone passes the gate, and no permit is recorded.
     fireEvent.click(within(card).getByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) }))
+    // The tick makes no holder while every saved zone permit is for another area: the red line stays.
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: SAVE }))
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
       permit_context: null,
+      saved_answer: 'dont_park',
     })
   })
 
@@ -258,10 +266,12 @@ describe('the permit-zone gate', () => {
     fireEvent.click(within(question).getByRole('radio', { name: 'No' }))
     expect((screen.getByRole('checkbox', { name: ack }) as HTMLInputElement).checked).toBe(true)
 
+    // The tick under No makes a holder whose line names no permit.
     fireEvent.click(screen.getByRole('button', { name: SAVE }))
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
       permit_context: null,
+      saved_answer: 'can_park',
     })
   })
 
@@ -286,6 +296,7 @@ describe('the permit-zone gate', () => {
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
       permit_context: null,
+      saved_answer: 'can_park',
     })
   })
 
@@ -356,6 +367,8 @@ describe('a permit zone whose sign excepts accessible permit holders', () => {
         permit_until: null,
         note: null,
       },
+      // The answer card keeps the red line (next test): the exception's terms are the sign's words below.
+      saved_answer: 'dont_park',
     })
   })
 
@@ -380,6 +393,7 @@ describe('a permit zone whose sign excepts accessible permit holders', () => {
     expect(onLogSession.mock.calls[0][0]).toEqual({
       gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
       permit_context: null,
+      saved_answer: 'can_park',
     })
   })
 
@@ -390,6 +404,8 @@ describe('a permit zone whose sign excepts accessible permit holders', () => {
     expect((zoneTick() as HTMLInputElement).checked).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: SAVE }))
     expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
+    // The zone's tick makes a holder (no zone permit is saved).
+    expect(onLogSession.mock.calls[0][0].saved_answer).toBe('can_park')
   })
 
   it('every other permit zone still needs its tick', () => {
@@ -542,5 +558,6 @@ it('hands the pay gate answer to the draft', () => {
   expect(onLogSession.mock.calls[0][0]).toEqual({
     gate_acks: { meter_ticket: true, permit_zone: null, accessible_permit: null },
     permit_context: null,
+    saved_answer: 'can_park',
   })
 })

@@ -21,6 +21,7 @@
 //   and typed in. ParkProof doesn't calculate permit times or concessions.
 import { HEX64_RE } from '../../lambda/addendum-schema.js'
 import { draftWithGateAcks } from './evidence-chain'
+import { isSavedAnswer } from './saved-answer'
 import { wallClockInZone, type ZonedClockReading } from './time-format'
 import type {
   GateAcks,
@@ -29,6 +30,7 @@ import type {
   ParkingSession,
   PermitContext,
   PermitException,
+  SavedAnswer,
   SavedPermit,
   UserPermitType,
 } from '../types'
@@ -411,6 +413,11 @@ export function buildPermitContext(
 export interface ResultAnswers {
   gate_acks: GateAcks
   permit_context: PermitContext | null
+  /**
+   * The answer the card gave when the driver tapped Save or "Log it anyway"
+   * (savedAnswerFor in answer-state.ts), for the record's `saved_answer`.
+   */
+  saved_answer: SavedAnswer
 }
 
 const isAck = (v: unknown): v is boolean | null => v === null || typeof v === 'boolean'
@@ -433,14 +440,18 @@ function isPermitContext(v: unknown): v is PermitContext {
 }
 
 /**
- * The draft with the result screen's answers in: the gate answers and the
- * permit context. This is the one path from the result screen into the
- * logging draft: the gate answers go through draftWithGateAcks, so they
- * reach the record's `gate_acks` and arrival_context. Anything that isn't
- * one of those (a click event from a caller that passes nothing on) leaves
- * the draft as it was, the same object, and so do answers that change
- * nothing (no gate asked, no permit), so a scan keeps one draft from scan
- * to save. Pure: a draft with answers that change it is a new object.
+ * The draft with the result screen's answers in: the gate answers, the
+ * permit context and the answer the card gave. This is the one path from
+ * the result screen into the logging draft: the gate answers go through
+ * draftWithGateAcks, so they reach the record's `gate_acks` and
+ * arrival_context, and the card's answer reaches the record's
+ * `saved_answer` (never anything signed). Anything that isn't one of those
+ * (a click event from a caller that passes nothing on) leaves the draft as
+ * it was, the same object, and so do answers that change nothing (no gate
+ * asked, no permit, the answer the draft already has), so a scan keeps one
+ * draft from scan to save. A later Save after Cancel brings the card's
+ * answer at that tap. Pure: a draft with answers that change it is a new
+ * object.
  */
 export function withResultAnswers(draft: LogDraft, answers: unknown): LogDraft {
   if (!answers || typeof answers !== 'object') return draft
@@ -458,6 +469,9 @@ export function withResultAnswers(draft: LogDraft, answers: unknown): LogDraft {
     if (out.permit_context !== null) out = { ...out, permit_context: null }
   } else if (isPermitContext(a.permit_context)) {
     out = { ...out, permit_context: { ...a.permit_context } }
+  }
+  if (isSavedAnswer(a.saved_answer) && out.saved_answer !== a.saved_answer) {
+    out = { ...out, saved_answer: a.saved_answer }
   }
   return out
 }

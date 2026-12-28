@@ -7,6 +7,8 @@ type Row = Record<string, unknown>
 type HandlerEvent = { body?: string | null; requestContext?: unknown }
 
 export declare const ALLOWED_SESSION_FIELDS: readonly string[]
+/** What a record's `saved_answer` may hold (src/lib/saved-answer.ts keeps the same list). */
+export declare const SAVED_ANSWERS: readonly ['can_park', 'dont_park']
 /** Whitelisted, but never stored from an upload: they describe one device's copy. */
 export declare const DEVICE_LOCAL_FIELDS: readonly string[]
 export declare const LEGACY_PHOTO_FIELDS: Readonly<{ sign: 'sign_photo'; car: 'car_photo'; ambient: 'ambient_photo' }>
