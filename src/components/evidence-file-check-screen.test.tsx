@@ -231,14 +231,19 @@ describe('while a file is checked', () => {
   it('the button says so and takes no more files until it is done (aria-disabled, so focus stays on it)', async () => {
     const good = evidenceFileJson(await goodFile())
     renderScreen()
-    fireEvent.change(input(), { target: { files: [asFile(good)] } })
+    // A file that is quick to refuse first, then a good one that takes longer
+    // to check: if both ran, the good one's result would land last.
+    fireEvent.change(input(), { target: { files: [asFile('not json', 'first.json')] } })
     const busy = screen.getByRole('button', { name: t('chain.checking') })
     expect(busy.getAttribute('aria-disabled')).toBe('true')
     expect(busy.hasAttribute('disabled')).toBe(false)
-    // A second file while the first is checked is ignored.
-    fireEvent.change(input(), { target: { files: [asFile('not json')] } })
-    await waitFor(() => expect(within(status()).getByText(t('chain.checkValid', { count: 4 }))).toBeTruthy())
-    expect(alert().textContent).toBe('')
+    // The second file, picked while the first is checked, is ignored.
+    fireEvent.change(input(), { target: { files: [asFile(good, 'second.json')] } })
+    await waitFor(() => expect(alert().textContent).toBe(t('fileCheck.unreadable')))
+    // Long enough for the good file's check to have landed, had it run.
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(alert().textContent).toBe(t('fileCheck.unreadable'))
+    expect(status().textContent).toBe('')
     expect(screen.getByRole('button', { name: t('fileCheck.choose') }).getAttribute('aria-disabled')).toBeNull()
   })
 })
