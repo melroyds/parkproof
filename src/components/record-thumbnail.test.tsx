@@ -23,10 +23,11 @@ const PHOTO = 'data:image/jpeg;base64,' + btoa('a-sign-photo')
 class FakeObserver {
   static all: FakeObserver[] = []
   readonly watched = new Set<Element>()
-  constructor(
-    private readonly report: (entries: { target: Element; isIntersecting: boolean }[]) => void,
-    readonly options: { rootMargin?: string } = {},
-  ) {
+  private readonly report: (entries: { target: Element; isIntersecting: boolean }[]) => void
+  readonly options: { rootMargin?: string }
+  constructor(report: (entries: { target: Element; isIntersecting: boolean }[]) => void, options: { rootMargin?: string } = {}) {
+    this.report = report
+    this.options = options
     FakeObserver.all.push(this)
   }
   observe(element: Element) {
