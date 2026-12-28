@@ -87,7 +87,9 @@ export default function LandingFeatures({ onScanCta, onSignInCta }: Props) {
             and its line break where its own grammar wants it. The accent span
             is `block`, so the brand-blue word drops onto its own line (the
             "simple." rhythm) wherever the translation puts it. */}
-        <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-paper-50 tracking-tight leading-[0.95]">
+        {/* At 200% text (or a larger default size) a size smaller, so its
+            words fit a line ("Parkin / g made", review R3-02). */}
+        <h1 className="font-display text-5xl sm:text-6xl max-[18.75em]:text-4xl font-extrabold text-paper-50 tracking-tight leading-[0.95]">
           <Trans
             i18nKey="landing.heroTitle"
             components={{ accent: <span className="block text-[#7BE3A4]" /> }}

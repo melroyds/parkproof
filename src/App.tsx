@@ -2135,9 +2135,11 @@ function App() {
           // Replace the decorative hero with the live status when there's an
           // active session — it's the most useful information on the screen
           // at that moment, and competes for the same visual real estate.
-          <div className="flex items-center justify-center gap-2.5">
+          // At 200% text the name drops under its mark, a size smaller,
+          // rather than split ("ParkPro / of", review R3-01).
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             <BrandMark variant="glyph" tone="paper" className="w-8 h-8" />
-            <h1 className="font-display text-3xl font-extrabold text-paper-50 tracking-tight">
+            <h1 className="font-display text-3xl max-[18.75em]:text-2xl font-extrabold text-paper-50 tracking-tight">
               ParkProof
             </h1>
           </div>
@@ -2158,9 +2160,9 @@ function App() {
               className="w-full max-w-[360px] mx-auto mb-2 select-none pointer-events-none"
               aria-hidden
             />
-            <div className="flex items-center justify-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <BrandMark variant="glyph" tone="paper" className="w-9 h-9" />
-              <h1 className="font-display text-4xl font-extrabold text-paper-50 tracking-tight">
+              <h1 className="font-display text-4xl max-[18.75em]:text-2xl font-extrabold text-paper-50 tracking-tight">
                 ParkProof
               </h1>
             </div>

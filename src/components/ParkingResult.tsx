@@ -900,8 +900,15 @@ export default function ParkingResult({
           go, unsure, or the condition parking depends on now ("Permit Area
           25 holders only"), with the condition's question or tick box in
           the card. Go is pine, stop keeps the quarantined red, a condition
-          or an unsure reading is amber. A region named by the headline. */}
-      <section className="gf-card-lg p-8 text-center bg-white" aria-labelledby={headlineId}>
+          or an unsure reading is amber. A region named by the headline.
+          At 200% text (or a larger default size) its padding halves and a
+          word too long for a line breaks inside the card: p-8 left 166 px
+          at 390 px, and the card's clip cut off what ran past its edge
+          (Italian "parcheggiar[e]", review R3-02). */}
+      <section
+        className="gf-card-lg p-8 max-[18.75em]:p-4 max-[18.75em]:wrap-anywhere text-center bg-white"
+        aria-labelledby={headlineId}
+      >
         {/* The sign prints an exception for one of the driver's saved
             permit types (its card follows this one): the headline is the
             answer for anyone without a permit. Never over a permit
@@ -931,13 +938,16 @@ export default function ParkingResult({
             number ("... Giấy phép / 25") or a single Chinese character
             ("在此停 / 车") from ending the headline alone, though a short
             last word still can ("Permit holders / only"). A browser without
-            it wraps as before. */}
+            it wraps as before. At 200% text (or a larger default size) it is
+            1.375rem, which Tailwind writes after the clamp, so it wins: at
+            text-2xl the card's 7.2rem line still broke a letter off
+            "Accessible", Korean "가능합니다" and Indonesian "pemegang". */}
         <ScreenTitle
           id={headlineId}
           ref={verdictRef}
           tabIndex={-1}
           aria-describedby={hasAnswerLines ? linesId : undefined}
-          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] font-extrabold tracking-tight leading-[1.05] [&:lang(hi)]:leading-[1.4] [&:lang(pa)]:leading-[1.3] [&:lang(vi)]:leading-[1.2] outline-none break-words text-pretty [&:lang(ko)]:break-keep ${
+          className={`font-display text-[length:clamp(1.75rem,9vw,2.25rem)] max-[18.75em]:text-[length:1.375rem] font-extrabold tracking-tight leading-[1.05] [&:lang(hi)]:leading-[1.4] [&:lang(pa)]:leading-[1.3] [&:lang(vi)]:leading-[1.2] outline-none break-words text-pretty [&:lang(ko)]:break-keep ${
             answerState.kind === 'stop' ? 'text-red-700' : 'text-ink-900'
           }`}
         >
@@ -961,9 +971,15 @@ export default function ParkingResult({
         )}
         {/* Each condition's block, in the headline's order: the copy, and
             the question or tick box Save waits for. Edge to edge, as wide
-            as the gate cards they used to be below the photo. */}
+            as the gate cards they used to be below the photo, so their
+            margins follow the card's padding at 200% text. They keep their
+            own word wrapping there: as wide as the card at either padding,
+            a long word runs a little into their own padding, never past the
+            card, and the card's breaking anywhere split "membutuhkann / ya.". */}
         {conditionBlocks.length > 0 && (
-          <div className="-mx-8 -mb-8 mt-6 flex flex-col gap-1 text-left">{conditionBlocks}</div>
+          <div className="-mx-8 -mb-8 max-[18.75em]:-mx-4 max-[18.75em]:-mb-4 max-[18.75em]:wrap-normal mt-6 flex flex-col gap-1 text-left">
+            {conditionBlocks}
+          </div>
         )}
       </section>
 

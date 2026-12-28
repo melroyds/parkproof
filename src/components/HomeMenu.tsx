@@ -43,7 +43,18 @@ const GLASS = { background: 'rgba(255,255,255,0.055)' }
 const LINK =
   'text-sm text-[#7BE3A4] hover:text-paper-50 font-medium underline self-center min-h-[44px] inline-flex items-center py-2.5'
 
-/** One glass row: icon, title (and an optional line under it), right-hand label. */
+/**
+ * One glass row: icon, title (and an optional line under it), right-hand
+ * label. The row wraps: the title keeps at least 8rem, and a label that
+ * won't fit beside it goes under it, at the right, cut only past the row's
+ * full width. At 200% text a fixed share for the label left the title 38 px,
+ * so RESP-08's narrow-screen word breaking split "History" over four lines
+ * and cut "2 saved" (review R3-01). There the side padding is smaller too,
+ * so the longest single-word titles ("Cronologia", "Pengaturan") fit their
+ * line, and a label wraps instead of being cut ("2 αποθηκευμένες"). It needs
+ * no right padding there: the row's own side padding keeps its text clear
+ * of the 20 px cut corner.
+ */
 function GlassRow({
   icon,
   title,
@@ -61,10 +72,10 @@ function GlassRow({
     <button
       type="button"
       onClick={onClick}
-      className="gf-card w-full text-paper-50 font-medium py-3 min-h-[44px] flex items-start justify-between gap-3 px-5 transition-colors hover:brightness-110"
+      className="gf-card w-full text-paper-50 font-medium py-3 min-h-[44px] flex flex-wrap items-start justify-between gap-x-3 gap-y-1 px-5 max-[18.75em]:px-3 transition-colors hover:brightness-110"
       style={GLASS}
     >
-      <span className="flex items-start gap-2 min-w-0 flex-1">
+      <span className="flex items-start gap-2 min-w-0 flex-[1_1_8rem]">
         <Icon name={icon} className="w-5 h-5 shrink-0 mt-px text-[#A9CFBE]" />
         <span className="min-w-0 text-left">
           <span className="block leading-snug">{title}</span>
@@ -72,7 +83,10 @@ function GlassRow({
         </span>
       </span>
       {detail ? (
-        <span className="text-sm shrink-0 mt-px pr-2 max-w-[45%] truncate" style={{ color: '#A9CFBE' }}>
+        <span
+          className="text-sm shrink-0 mt-px pr-2 ml-auto max-w-full truncate max-[18.75em]:pr-0 max-[18.75em]:whitespace-normal"
+          style={{ color: '#A9CFBE' }}
+        >
           {detail}
         </span>
       ) : null}
