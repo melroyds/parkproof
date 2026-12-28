@@ -659,12 +659,12 @@
     "signOutCopy": "Catatan lokalmu tetap di perangkat ini. Kamu bisa masuk kembali kapan saja.",
     "signOutCta": "Keluar",
     "deleteHeader": "Hapus akun",
-    "deleteCopy": "Menghapus akunmu, setiap catatan yang tersimpan di cloud, dan setiap foto di S3. Tidak bisa dibatalkan. Catatan lokal di perangkat ini ikut terhapus sebagai bagian dari proses keluar setelahnya.",
+    "deleteCopy": "Menghapus akunmu, serta setiap catatan dan foto yang tersimpan di cloud. Tidak bisa dibatalkan. Catatan lokal di perangkat ini ikut terhapus sebagai bagian dari proses keluar setelahnya.",
     "deleteStart": "Saya ingin menghapus akun saya",
-    "deleteConfirmLabel": "Ketik DELETE untuk konfirmasi",
+    "deleteConfirmLabel": "Ketik {{word}} untuk konfirmasi",
     "deleteForever": "Hapus selamanya",
     "deleting": "Menghapus…",
-    "deleteTypoError": "Ketik DELETE dengan huruf kapital untuk konfirmasi.",
+    "deleteTypoError": "Ketik {{word}} untuk konfirmasi.",
     "youSignedOut": "Kamu telah keluar.",
     "pushHeader": "Notifikasi push di perangkat ini",
     "pushCopy": "Push memungkinkan pengingat sampai ke perangkat ini saat ParkProof ditutup. Mengaktifkan push saja tidak mengatur pengingat apa pun. Ketuk 'Ingatkan saya' di catatan parkir untuk mengaturnya. Push diatur per browser di setiap perangkat, terpisah dari akunmu.",
@@ -676,7 +676,8 @@
     "pushDenied": "Kamu memblokir notifikasi untuk situs ini. Untuk mengaktifkan, ubah izinnya di pengaturan situs browsermu, lalu kunjungi lagi halaman ini.",
     "pushRequesting": "Bertanya pada browser…",
     "pushErrorRetry": "Tidak bisa mengaktifkan. Coba lagi",
-    "accountDeletedNotice": "Akunmu sudah dihapus, jadi kamu sudah keluar di perangkat ini. Catatanmu di perangkat ini masih ada."
+    "accountDeletedNotice": "Akunmu sudah dihapus, jadi kamu sudah keluar di perangkat ini. Catatanmu di perangkat ini masih ada.",
+    "deleteConfirmWord": "HAPUS"
   },
   "privacy": {
     "header": "Privasi",

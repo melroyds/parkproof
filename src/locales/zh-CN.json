@@ -540,12 +540,12 @@
     "signOutCopy": "你的本地记录仍保存在此设备上。你可以随时重新登录。",
     "signOutCta": "退出登录",
     "deleteHeader": "删除账户",
-    "deleteCopy": "删除你的账户、云端存储的每一条记录,以及 S3 里的每一张照片。无法撤销。随后退出登录时,这台设备上的本地记录也会一并清除。",
+    "deleteCopy": "删除你的账户,以及云端存储的每一条记录和每一张照片。无法撤销。随后退出登录时,这台设备上的本地记录也会一并清除。",
     "deleteStart": "我要删除我的账户",
-    "deleteConfirmLabel": "输入 DELETE 以确认",
+    "deleteConfirmLabel": "输入\"{{word}}\"以确认",
     "deleteForever": "永久删除",
     "deleting": "正在删除…",
-    "deleteTypoError": "请用大写字母输入 DELETE 以确认。",
+    "deleteTypoError": "请输入\"{{word}}\"以确认。",
     "youSignedOut": "你已退出登录。",
     "pushHeader": "此设备上的推送通知",
     "pushCopy": "推送让提醒在 ParkProof 关闭时也能发送到此设备。开启推送本身不会设置任何提醒。要设置提醒,请在停车记录上点击“提醒我”。推送按浏览器和设备分别设置,与你的账户无关。",
@@ -557,7 +557,8 @@
     "pushDenied": "你已阻止此站点的通知。要启用,请在浏览器的站点设置中更改权限,然后重新访问此页面。",
     "pushRequesting": "正在询问浏览器…",
     "pushErrorRetry": "无法启用,请重试",
-    "accountDeletedNotice": "你的账户已删除，所以这台设备已退出登录。你在这台设备上的记录都还在。"
+    "accountDeletedNotice": "你的账户已删除，所以这台设备已退出登录。你在这台设备上的记录都还在。",
+    "deleteConfirmWord": "删除"
   },
   "privacy": {
     "header": "隐私",

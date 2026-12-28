@@ -696,12 +696,12 @@
     "signOutCopy": "Your local records stay on this device. You can sign back in any time.",
     "signOutCta": "Sign out",
     "deleteHeader": "Delete account",
-    "deleteCopy": "Removes your account, every cloud-stored record, and every photo from S3. Irreversible. Local records on this device are also cleared as part of the sign-out that follows.",
+    "deleteCopy": "Removes your account, and every cloud-stored record and photo. Irreversible. Local records on this device are also cleared as part of the sign-out that follows.",
     "deleteStart": "I want to delete my account",
-    "deleteConfirmLabel": "Type DELETE to confirm",
+    "deleteConfirmLabel": "Type {{word}} to confirm",
     "deleteForever": "Delete forever",
     "deleting": "Deleting…",
-    "deleteTypoError": "Please type DELETE in capitals to confirm.",
+    "deleteTypoError": "Please type {{word}} to confirm.",
     "youSignedOut": "You're signed out.",
     "pushHeader": "Push notifications on this device",
     "pushCopy": "Push lets reminders reach this device when ParkProof is closed. Turning it on sets no reminder by itself. Tap Remind me on a parking record to set one. It's set up per browser on each device, separate from your account.",
@@ -713,7 +713,8 @@
     "pushDenied": "You've blocked notifications for this site. To enable, change the permission in your browser's site settings, then revisit this page.",
     "pushRequesting": "Asking your browser…",
     "pushErrorRetry": "Couldn't enable. Try again",
-    "accountDeletedNotice": "Your account was deleted, so you're signed out on this device. Your records on this device are still here."
+    "accountDeletedNotice": "Your account was deleted, so you're signed out on this device. Your records on this device are still here.",
+    "deleteConfirmWord": "DELETE"
   },
   "privacy": {
     "header": "Privacy",

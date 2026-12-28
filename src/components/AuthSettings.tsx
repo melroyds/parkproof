@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/use-auth'
+import { deleteWordMatches } from '../lib/delete-confirm'
 import { deleteAccount, exportCloudData } from '../lib/sync'
 import { clearLocalRecords } from '../lib/local-wipe'
 import Icon from './Icon'
@@ -23,6 +24,10 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
   const [deleteStage, setDeleteStage] = useState<'idle' | 'confirm' | 'busy' | 'error'>('idle')
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  // The word to type, in the app's language; DELETE works in every language
+  // (design audit F42, lib/delete-confirm.ts).
+  const deleteWord = t('settings.deleteConfirmWord')
+  const deleteWordTyped = deleteWordMatches(deleteConfirmText, deleteWord, i18n.resolvedLanguage ?? i18n.language)
 
   if (!user) {
     // Signed out while this screen is open: Sign out in another tab, or the
@@ -86,8 +91,8 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
   }
 
   const handleDelete = async () => {
-    if (deleteConfirmText !== 'DELETE') {
-      setDeleteError(t('settings.deleteTypoError'))
+    if (!deleteWordTyped) {
+      setDeleteError(t('settings.deleteTypoError', { word: deleteWord }))
       return
     }
     setDeleteStage('busy')
@@ -227,12 +232,15 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         {(deleteStage === 'confirm' || deleteStage === 'error' || deleteStage === 'busy') && (
           <div className="space-y-2">
             <label className="text-xs font-semibold text-ink-700 block">
-              {t('settings.deleteConfirmLabel')}
+              {t('settings.deleteConfirmLabel', { word: deleteWord })}
               <input
                 type="text"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 disabled={deleteStage === 'busy'}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
                 className="mt-1 w-full border border-ink-400 rounded-lg px-3 py-2 text-sm font-mono focus:border-accent-500 focus:outline-none"
               />
             </label>
@@ -246,7 +254,7 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
               </button>
               <button
                 onClick={handleDelete}
-                disabled={deleteStage === 'busy' || deleteConfirmText !== 'DELETE'}
+                disabled={deleteStage === 'busy' || !deleteWordTyped}
                 className="flex-1 bg-accent-600 hover:bg-accent-700 disabled:opacity-60 text-white font-semibold py-3 min-h-[44px] rounded-lg text-sm"
               >
                 {deleteStage === 'busy' ? t('settings.deleting') : t('settings.deleteForever')}

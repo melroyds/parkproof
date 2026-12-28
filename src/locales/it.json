@@ -540,12 +540,12 @@
     "signOutCopy": "I tuoi record locali restano su questo dispositivo. Puoi riaccedere quando vuoi.",
     "signOutCta": "Esci",
     "deleteHeader": "Elimina account",
-    "deleteCopy": "Rimuove la tua registrazione d'accesso, ogni record salvato nel cloud e ogni foto su S3. Irreversibile. Anche i record locali su questo dispositivo vengono cancellati con l'uscita che segue.",
+    "deleteCopy": "Rimuove la tua registrazione d'accesso e ogni record e foto salvati nel cloud. Irreversibile. Anche i record locali su questo dispositivo vengono cancellati con l'uscita che segue.",
     "deleteStart": "Voglio eliminare il mio account",
-    "deleteConfirmLabel": "Digita DELETE per confermare",
+    "deleteConfirmLabel": "Digita {{word}} per confermare",
     "deleteForever": "Elimina per sempre",
     "deleting": "Eliminazione…",
-    "deleteTypoError": "Digita DELETE in maiuscolo per confermare.",
+    "deleteTypoError": "Digita {{word}} per confermare.",
     "youSignedOut": "Sei uscito.",
     "pushHeader": "Notifiche push su questo dispositivo",
     "pushCopy": "Il push permette ai promemoria di arrivare su questo dispositivo quando ParkProof è chiuso. Attivarlo non imposta nessun promemoria da solo. Tocca Ricordamelo su un record di parcheggio per impostarne uno. Si attiva per ogni browser su ciascun dispositivo, separatamente dal tuo account.",
@@ -557,7 +557,8 @@
     "pushDenied": "Hai bloccato le notifiche per questo sito. Per attivarle, modifica il permesso nelle impostazioni del sito del browser, poi rivisita questa pagina.",
     "pushRequesting": "Richiesta al browser…",
     "pushErrorRetry": "Impossibile attivare. Riprova",
-    "accountDeletedNotice": "Il tuo account è stato eliminato, quindi questo dispositivo è stato disconnesso dall'account. I tuoi record su questo dispositivo sono ancora qui."
+    "accountDeletedNotice": "Il tuo account è stato eliminato, quindi questo dispositivo è stato disconnesso dall'account. I tuoi record su questo dispositivo sono ancora qui.",
+    "deleteConfirmWord": "ELIMINA"
   },
   "privacy": {
     "header": "Privacy",
