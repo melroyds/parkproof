@@ -272,21 +272,32 @@ test('[F1][F2] a partly covered sign keeps the strictest answer under an unclear
     }
   }
 
-  // The banner: its title, the strictest-reading line, the AI's notes as bullets with no heading, then the record line.
-  // The notes read as the AI wrote them, with an em-dash pause as a comma (the recorded note has one).
-  const banner = page.getByRole('region', { name: exactly(titleKey) })
+  // The banner: the strictest-reading line, the AI's notes as bullets, then the record line. The notes read as the AI
+  // wrote them, with an em-dash pause as a comma (the recorded note has one). Where the reading lets the car park,
+  // the card has just said why it is unsure, so the banner doesn't say it again: its one heading is "What the AI
+  // noticed", hidden on screen, for a screen reader to reach the notes by. Over "Don't park here" (the card gives no
+  // reason) the banner keeps its title.
+  const reasonInCard = read.can_park_now === true
+  const banner = page.getByRole('region', { name: exactly(reasonInCard ? 'unclearSign.notesLabel' : titleKey) })
   const notes = banner.getByRole('listitem')
   await expect(notes).toHaveText(issues.map(plainDashes))
+  const heading = banner.getByRole('heading')
+  await expect(heading).toHaveCount(1)
+  if (reasonInCard) {
+    await expect(page.getByText(exactly(titleKey)), 'the reason is said once, in the answer card').toHaveCount(1)
+    await expect(app.answerCard().getByText(exactly(titleKey))).toBeVisible()
+    await expect(heading).toHaveClass(/(?:^|\s)sr-only(?:\s|$)/)
+  }
+  const title: Array<readonly [string, typeof heading]> = reasonInCard ? [] : [['the banner title', heading]]
   const lastNote: Array<readonly [string, typeof notes]> = issues.length > 1 ? [['the last note', notes.last()]] : []
   await expectTopToBottom([
     ['the answer card', app.verdict()],
-    ['the banner title', banner.getByRole('heading')],
+    ...title,
     ['"The answer above uses the most restrictive reading..."', banner.getByText(exactly('unclearSign.strictest'))],
     ['the first note', notes.first()],
     ...lastNote,
     ['"A sign that can\'t be read clearly is worth keeping a record of."', banner.getByText(exactly('unclearSign.worthRecording'))],
   ])
-  await expect(banner.getByRole('heading')).toHaveCount(1)
 
   // ON THE SIGN describes the sign only, never the AI's notes.
   const onTheSign = onTheSignCard(app)

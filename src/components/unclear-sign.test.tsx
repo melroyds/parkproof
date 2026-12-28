@@ -11,7 +11,7 @@
 //   is_area_sign), sign_status, sign_issues and recurring_restrictions; one
 //   from a pre-T3 answer keeps none; the no-sign logger from the "no
 //   readable sign" screen keeps the status and captions the photo.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import { createMemoryPhotoBackend, setPhotoBackendForTests } from '../lib/photo-store'
@@ -107,11 +107,68 @@ describe('ParkingResult and an unclear sign', () => {
   })
 
   it('contradictory: the banner names the disagreement', () => {
-    renderResult(answer({ sign_status: 'contradictory', sign_issues: ['Right arrow plates disagree'] }))
+    renderResult(answer({ sign_status: 'contradictory', sign_issues: ['Right arrow plates disagree'], can_park_now: false, until: null }))
     expect(screen.getByRole('region', { name: i18n.t('unclearSign.contradictoryTitle') })).toBeTruthy()
     expect(screen.getByText(WORTH_RECORDING)).toBeTruthy()
-    // Parking is allowed, but the reading is unsure (audit F6): the card says so.
+    cleanup()
+    // Parking is allowed, but the reading is unsure (audit F6): the card names the disagreement, and the banner
+    // doesn't say it again.
+    renderResult(answer({ sign_status: 'contradictory', sign_issues: ['Right arrow plates disagree'] }))
     expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.answer.probably') })).toBeTruthy()
+    expect(screen.getAllByText(i18n.t('unclearSign.contradictoryTitle'))).toHaveLength(1)
+    expect(screen.getByText(WORTH_RECORDING)).toBeTruthy()
+  })
+
+  // The fourth review's list (PR #18, "Not in this PR"): when the reading is unsure, the card says why ("You can
+  // probably park here", then "Part of this sign is hard to read") and the banner below repeated it as its title.
+  // The banner keeps its notes and a heading a screen reader reaches them by, in words the app already has, hidden
+  // on screen; for "Don't park here", where the card gives no reason, it stays as it was.
+  describe('the reason, said once', () => {
+    const OBSCURED = i18n.t('unclearSign.obscuredTitle')
+    const NOTES = i18n.t('unclearSign.notesLabel')
+
+    it('an unsure answer: the card says why, the banner keeps its notes under a heading hidden on screen', () => {
+      renderResult(answer({ sign_status: 'partially_obscured', sign_issues: ['Bottom plate faded', 'Top cut off'] }))
+      expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.answer.probably') })).toBeTruthy()
+      // Once on the screen: in the card, under its headline.
+      const said = screen.getAllByText(OBSCURED)
+      expect(said).toHaveLength(1)
+      expect(screen.getByRole('region', { name: i18n.t('result.answer.probably') }).contains(said[0])).toBe(true)
+      // The banner: a region named by its one heading, which comes just before the notes and is hidden on screen.
+      const banner = screen.getByRole('region', { name: NOTES })
+      const headings = within(banner).getAllByRole('heading')
+      expect(headings).toHaveLength(1)
+      expect(headings[0].className.split(/\s+/)).toContain('sr-only')
+      expect(headings[0].nextElementSibling?.tagName).toBe('UL')
+      expect(within(banner).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Bottom plate faded', 'Top cut off'])
+      expect(banner.textContent).toContain(i18n.t('unclearSign.strictest'))
+      expect(banner.textContent).toContain(WORTH_RECORDING)
+    })
+
+    it('an unsure answer with no notes: no heading to reach them by, and still no repeat', () => {
+      const { container } = renderResult(answer({ sign_status: 'contradictory', sign_issues: [] }))
+      expect(screen.getAllByText(i18n.t('unclearSign.contradictoryTitle'))).toHaveLength(1)
+      expect(screen.queryByText(NOTES)).toBeNull()
+      const banner = screen.getByText(WORTH_RECORDING).closest('section')!
+      expect(within(banner).queryByRole('heading')).toBeNull()
+      expect(banner.hasAttribute('aria-labelledby')).toBe(false)
+      expect(container.querySelectorAll('#unclear-sign-title')).toHaveLength(0)
+    })
+
+    it('a permit zone read from an obscured sign: the card gives the reason under its condition, so the banner drops it too', () => {
+      renderResult(answer({ is_permit_zone: true, sign_status: 'partially_obscured', sign_issues: ['Faded'] }))
+      expect(screen.getAllByText(OBSCURED)).toHaveLength(1)
+      expect(screen.getByRole('region', { name: NOTES })).toBeTruthy()
+    })
+
+    it('"Don\'t park here": the card gives no reason, so the banner keeps its visible title', () => {
+      renderResult(answer({ sign_status: 'partially_obscured', sign_issues: ['Faded'], can_park_now: false, until: null }))
+      const banner = screen.getByRole('region', { name: OBSCURED })
+      const title = within(banner).getByRole('heading', { name: OBSCURED })
+      expect(title.className.split(/\s+/)).not.toContain('sr-only')
+      expect(screen.getAllByText(OBSCURED)).toHaveLength(1)
+      expect(screen.queryByText(NOTES)).toBeNull()
+    })
   })
 
   it('a readable sign, or a pre-T3 answer, has no banner', () => {

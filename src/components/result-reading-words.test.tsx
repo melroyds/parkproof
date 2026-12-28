@@ -220,7 +220,8 @@ describe("the reader's own sentences, in Hindi (audit F24)", () => {
         chosen_label: `${HI.right} ${EM} 2P`,
       }),
     )
-    const banner = screen.getByRole('region', { name: i18n.t('unclearSign.obscuredTitle') })
+    // The card says why the reading is unsure, so the banner's notes go under its hidden heading, not the title.
+    const banner = screen.getByRole('region', { name: i18n.t('unclearSign.notesLabel') })
     expect(within(banner).getAllByRole('listitem').map((li) => li.textContent)).toEqual([`${HI.plateFaded}, ${HI.timeHidden}`])
     expect(screen.getByText(`${HI.limitEnds}, ${HI.thenFree}`)).toBeTruthy()
     expect(screen.getByText(`${HI.right}, 2P`)).toBeTruthy()

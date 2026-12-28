@@ -596,6 +596,10 @@ export default function ParkingResult({
   // keeps and signs is the reader's own text.
   const unclear = isUnclearSign(result)
   const signIssues = unclear ? signIssuesOf(result).map(plainDashes) : []
+  // The card's own lines say why the reading is unsure (a partly obscured
+  // or contradictory sign that still lets the driver park), so the banner
+  // below doesn't say it again. Never for "Don't park here".
+  const reasonInCard = unclear && answerState.unsure !== null
   const weeklyRestriction = hasWeeklyRestriction(result)
   const confidenceText = t(CONFIDENCE_KEY[confidence] ?? CONFIDENCE_KEY.low)
 
@@ -997,26 +1001,45 @@ export default function ParkingResult({
       )}
 
       {/* Unclear sign (T3): the answer card shows the most restrictive
-          reading; this says why, with the AI's own notes on the sign. */}
+          reading; this says why, with the AI's own notes on the sign. When
+          the card already says why (an unsure answer: "You can probably
+          park here" and "Part of this sign is hard to read" under it), the
+          banner's title said the same sentence again right below. Then the
+          title goes, and the notes keep a heading a screen reader can reach
+          them by, in words the app already has ("What the AI noticed", the
+          no-readable-sign screen's), hidden on screen. "Don't park here"
+          and every card without a reason keep the banner as it was. */}
       {unclear && (
-        <section className="gf-card mt-4 bg-amber-50 p-5" aria-labelledby="unclear-sign-title">
+        <section
+          className="gf-card mt-4 bg-amber-50 p-5"
+          aria-labelledby={!reasonInCard || signIssues.length > 0 ? 'unclear-sign-title' : undefined}
+        >
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
               <Icon name="warning" className="w-4 h-4" strokeWidth={2.5} />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 id="unclear-sign-title" className="font-display font-bold text-ink-900">
-                {signStatusOf(result) === 'contradictory'
-                  ? t('unclearSign.contradictoryTitle')
-                  : t('unclearSign.obscuredTitle')}
-              </h3>
+              {!reasonInCard && (
+                <h3 id="unclear-sign-title" className="font-display font-bold text-ink-900">
+                  {signStatusOf(result) === 'contradictory'
+                    ? t('unclearSign.contradictoryTitle')
+                    : t('unclearSign.obscuredTitle')}
+                </h3>
+              )}
               <p className="text-sm text-ink-700 mt-1 leading-relaxed">{t('unclearSign.strictest')}</p>
               {signIssues.length > 0 && (
-                <ul className="mt-2 list-disc pl-5 space-y-0.5 text-sm text-ink-900">
-                  {signIssues.map((issue, i) => (
-                    <li key={i}>{issue}</li>
-                  ))}
-                </ul>
+                <>
+                  {reasonInCard && (
+                    <h3 id="unclear-sign-title" className="sr-only">
+                      {t('unclearSign.notesLabel')}
+                    </h3>
+                  )}
+                  <ul className="mt-2 list-disc pl-5 space-y-0.5 text-sm text-ink-900">
+                    {signIssues.map((issue, i) => (
+                      <li key={i}>{issue}</li>
+                    ))}
+                  </ul>
+                </>
               )}
               <p className="text-sm text-ink-900 font-medium mt-2 leading-relaxed">
                 {t('unclearSign.worthRecording')}
