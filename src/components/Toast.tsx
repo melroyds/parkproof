@@ -50,6 +50,19 @@ function watchCovers(onChange: () => void): () => void {
 const watchNothing = (): (() => void) => () => {}
 
 /**
+ * Taking the toast's room away now would move the page: the page is at its
+ * end, with the room (body's padding at the end) in view, so the browser
+ * would pull the page down by up to the room's height. Room kept from a
+ * notice that went is let go only once this is false.
+ */
+function releaseMovesPage(root: HTMLElement): boolean {
+  const room = Number.parseFloat(root.style.getPropertyValue(TOAST_SPACE_VAR)) || 0
+  if (room <= 0) return false
+  const endAfter = Math.max(0, root.scrollHeight - room - window.innerHeight)
+  return window.scrollY > endAfter + 0.5
+}
+
+/**
  * Bottom-of-screen notice. Used for save-time events the user would
  * otherwise never learn about: a photo that failed to back up to the cloud,
  * or evidence photos stripped or older records deleted to recover storage.
@@ -75,7 +88,10 @@ const watchNothing = (): (() => void) => () => {}
  * sheets, on their Confirm and Cancel, where focus was trapped (the delta
  * review of the audit fixes). A photo notice's 7 seconds don't run while a
  * sheet covers it, and start again from 7 seconds when the sheet goes, so
- * it never runs out unseen under one (the fourth review). Escape closes it too,
+ * it never runs out unseen under one (the fourth review). When a photo
+ * notice goes with the page scrolled to its end, its room stays until the
+ * page is scrolled away from the end or the screen changes, so the page
+ * doesn't drop by its height (the third review). Escape closes it too,
  * unless a sheet is open or the language list is, which that Escape closes
  * instead. Only what closes on Escape counts (an aria-modal dialog, or
  * anything marked data-closes-on-escape): an expanded section such as the
@@ -169,15 +185,42 @@ export default function Toast({
   }, [notice, hovered, focused, covered])
 
   // The room the toast covers, kept up to date as its text wraps (a longer
-  // notice, a turned phone) and cleared as it goes.
+  // notice, a turned phone) and let go as it goes. When a notice that
+  // closes by itself goes with the page at its end, the room stays until
+  // the page is scrolled away from the end, or the screen changes: let go at
+  // once, the browser pulled the page down by the room's height under the
+  // driver (the third review, UI-N1). Any other notice lets it go at once.
+  // A new notice takes the room over as it is, never cleared on the way.
   const box = useRef<HTMLDivElement>(null)
+  // Whether the notice last shown closes by itself, for the room it leaves.
+  const lastClosesItself = useRef(false)
   useLayoutEffect(() => {
-    if (!shown) return
+    if (notice) lastClosesItself.current = !notice.sticky
+  })
+  useLayoutEffect(() => {
+    if (shown) return
     const root = document.documentElement
-    return () => {
-      root.style.removeProperty(TOAST_SPACE_VAR)
+    if (!root.style.getPropertyValue(TOAST_SPACE_VAR)) return
+    const letGo = () => root.style.removeProperty(TOAST_SPACE_VAR)
+    if (!lastClosesItself.current || !releaseMovesPage(root)) {
+      letGo()
+      return
     }
+    const onScroll = () => {
+      if (releaseMovesPage(root)) return
+      letGo()
+      window.removeEventListener('scroll', onScroll)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [shown])
+  // Gone with the screen it was on, room kept or not.
+  useLayoutEffect(
+    () => () => {
+      document.documentElement.style.removeProperty(TOAST_SPACE_VAR)
+    },
+    [],
+  )
   // Measured on the box that is on the page, and again on the new one when
   // a notice moves the box into the alert region or out of it (quiet
   // changes): the old box, off the page, measures as if the toast covered

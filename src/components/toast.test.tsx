@@ -228,6 +228,103 @@ describe('The photo notice under a sheet', () => {
   })
 })
 
+// The third review of the audit fixes (UI-N1): when a notice that closes by itself went while the page was scrolled
+// to its very end, its room at the end went with it, and the browser pulled the page down by the notice's height.
+// Now its room stays until the page is scrolled away from the end, or the screen changes; elsewhere it goes at once.
+describe('When the photo notice goes with the page at its end', () => {
+  const ROOM = 150 + TOAST_RING_ROOM_PX
+  /** The page: 2000 px tall with the toast's room, so its end is at 2000 - 768 (happy-dom's window height). */
+  const PAGE = 2000
+  const END = PAGE - window.innerHeight
+  /** The furthest down the page can be without the room. */
+  const END_WITHOUT_ROOM = PAGE - ROOM - window.innerHeight
+  const scrollTo = (y: number) =>
+    act(() => {
+      window.scrollTo(0, y)
+      window.dispatchEvent(new Event('scroll'))
+    })
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.isConnected ? new DOMRect(16, window.innerHeight - 150, 358, 134) : new DOMRect(0, 0, 0, 0)
+    })
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, get: () => PAGE })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    // The prototype's own getter again.
+    Reflect.deleteProperty(document.documentElement, 'scrollHeight')
+    window.scrollTo(0, 0)
+  })
+
+  it('it keeps its room until the page is scrolled away from the end, so the page stays where it was', () => {
+    open(PHOTO)
+    scrollTo(END)
+    wait(TOAST_MS)
+    expect(toast()).toBeNull()
+    expect(space()).toBe(`${ROOM}px`)
+    // A little up: the room is still in view, and letting it go would still pull the page down.
+    scrollTo(END_WITHOUT_ROOM + 40)
+    expect(space()).toBe(`${ROOM}px`)
+    // Up past it: the room is below the screen, and goes with nothing moving.
+    scrollTo(END_WITHOUT_ROOM)
+    expect(space()).toBe('')
+    // And stays gone.
+    scrollTo(END)
+    expect(space()).toBe('')
+  })
+
+  it('the same when the driver closes it there', () => {
+    open(PHOTO)
+    scrollTo(END)
+    fireEvent.click(closeButton())
+    expect(toast()).toBeNull()
+    expect(space()).toBe(`${ROOM}px`)
+  })
+
+  it('away from the end, the room goes at once', () => {
+    open(PHOTO)
+    scrollTo(300)
+    wait(TOAST_MS)
+    expect(space()).toBe('')
+  })
+
+  it('the room kept goes with the screen', () => {
+    open(PHOTO)
+    scrollTo(END)
+    wait(TOAST_MS)
+    expect(space()).toBe(`${ROOM}px`)
+    cleanup()
+    expect(space()).toBe('')
+  })
+
+  it('a new notice takes the room over, never cleared on the way', () => {
+    open(PHOTO)
+    scrollTo(END)
+    wait(TOAST_MS)
+    const before: (string | null)[] = []
+    const watcher = new MutationObserver((list) => before.push(...list.map((m) => m.oldValue)))
+    watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style'], attributeOldValue: true })
+    act(() => show(STORAGE))
+    act(() => vi.advanceTimersByTime(0))
+    expect(toast()?.textContent).toContain(STORAGE.text)
+    expect(space()).toBe(`${ROOM}px`)
+    // Scrolling no longer lets it go: the new notice holds it.
+    scrollTo(0)
+    expect(space()).toBe(`${ROOM}px`)
+    before.push(...watcher.takeRecords().map((m) => m.oldValue))
+    watcher.disconnect()
+    expect(before.filter((style) => !style?.includes(TOAST_SPACE_VAR))).toEqual([])
+  })
+
+  it('the storage notice, closed by the driver at the end, lets its room go at once, as before', () => {
+    open(STORAGE)
+    scrollTo(END)
+    fireEvent.click(closeButton())
+    expect(space()).toBe('')
+  })
+})
+
 describe('Its alert region', () => {
   it('is on the page before the text, and stays when the text comes and goes', () => {
     const records: MutationRecord[] = []
