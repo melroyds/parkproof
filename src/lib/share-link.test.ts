@@ -134,6 +134,22 @@ describe('making a share link', () => {
     expect(permitAdjustedStandardUntil(record({ permit_context: { ...record().permit_context!, standard_until: null } }))).toBeNull()
   })
 
+  it('shares no standard_until from a record with no limit of its own', () => {
+    // Saved after a permit condition's red line (the accessible Yes at a zone that excepts accessible permits): the
+    // record keeps no expiry, and its permit context's standard time is the zone permit holders' time, which the
+    // card never showed. A share must not show it either.
+    const redLine = record({ expires_at: null, saved_answer: 'dont_park' })
+    expect(redLine.permit_context?.standard_until).toBe('2026-10-25T04:31:00.000Z')
+    expect(permitAdjustedStandardUntil(redLine)).toBeNull()
+    expect(buildSharePayload(redLine, { now: NOW })?.standard_until).toBeNull()
+    // Even with a later permit time typed in: with no limit of its own, nothing was adjusted.
+    const typed = record({
+      expires_at: null,
+      permit_context: { ...record().permit_context!, permit_until: '2026-10-25T06:31:00.000Z' },
+    })
+    expect(permitAdjustedStandardUntil(typed)).toBeNull()
+  })
+
   it('needs a signed arrival: an unsigned record makes no link', () => {
     expect(makeShareToken(record({ signature: undefined }))).toEqual({ ok: false, error: 'unsigned' })
     expect(makeShareToken(record({ signature: { ...BUNDLE, signature_base64: '' } }))).toEqual({ ok: false, error: 'unsigned' })

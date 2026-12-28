@@ -90,7 +90,7 @@ import {
   signNewRecord,
 } from './lib/signing'
 import { applyLogDraftDefaults } from './lib/evidence-chain'
-import { logDraftFromProfile, signReaderExtras, usablePermits } from './lib/profile'
+import { logDraftFromProfile, permitsForParkingState, signReaderExtras, usablePermits } from './lib/profile'
 import { withResultAnswers } from './lib/permit-answer'
 import { parkingStateForCoords, parkingStateForRecord } from './lib/parking-state'
 import {
@@ -1780,6 +1780,9 @@ function App() {
   }
 
   if (view.name === 'result') {
+    // The state for "under {{state}} rules", the accessible bay's fine, and
+    // which saved permits the screen may use (see below).
+    const parkingState = parkingStateForCoords(view.coords)
     return (
       <main className="min-h-screen">
         <ParkingResult
@@ -1804,14 +1807,17 @@ function App() {
           }
           onRetake={() => setView({ name: 'scan' })}
           isFirstSave={loadSessions().length === 0}
-          // The saved permits the scan was read with (T4 item 4), and the
-          // state for "under {{state}} rules", only when the coordinates
-          // place it for sure. A fresh scan has no reverse-geocoded place
-          // yet (T6a's jurisdiction comes when the logger geocodes), so this
-          // stays the no-network check; a re-check of a saved record uses
-          // the record's own jurisdiction (parkingStateForRecord).
-          permits={usablePermits(loadProfile())}
-          parkingState={parkingStateForCoords(view.coords)}
+          // The saved permits the scan was read with (T4 item 4), less a
+          // resident or business permit saved for another state than the
+          // one the car is in (permitsForParkingState: area labels repeat
+          // across states), and the state for "under {{state}} rules", only
+          // when the coordinates place it for sure. A fresh scan has no
+          // reverse-geocoded place yet (T6a's jurisdiction comes when the
+          // logger geocodes), so this stays the no-network check; a re-check
+          // of a saved record asks the sign reader with the record's own
+          // jurisdiction (parkingStateForRecord).
+          permits={permitsForParkingState(usablePermits(loadProfile()), parkingState)}
+          parkingState={parkingState}
         />
       </main>
     )

@@ -256,6 +256,48 @@ describe('an accessible bay in a permit zone', () => {
     // One permit per park: the zone keeps its tick box.
     expect(within(c).getByRole('checkbox', { name: t('result.permitZone.ackWithArea', { area: '25' }) })).toBeTruthy()
   })
+
+  // The review's R1-03: the holder line said "You can park here" with the time on the accessible permit alone, while
+  // the zone's block in the same card still said the driver may park only with a valid permit for Permit Area 25 and
+  // Save waited on it. The holder line now waits for the zone's tick; what Save hands on is unchanged.
+  it("the red line until the zone's tick, then the accessible holder's line with the time; Save needs both answers", () => {
+    const { onLogSession } = show(answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25' }), [ACCESSIBLE])
+    const c = card(t('result.answer.accessibleOnly'))
+    const zoneTick = within(c).getByRole('checkbox', { name: t('result.permitZone.ackWithArea', { area: '25' }) })
+    const redLineShown = () => {
+      expect(description()!.textContent).toBe(t('result.answer.noPermitDontPark'))
+      expect(within(c).queryByText(/Until/)).toBeNull()
+      expect(within(c).queryByText(COUNTDOWN)).toBeNull()
+      expect(within(c).queryByText(t('result.permit.kicker'))).toBeNull()
+    }
+    // Before any answer, and the zone's block says only with a valid permit for the zone.
+    redLineShown()
+    expect(within(c).getByText(t('result.permitZone.copyWithArea', { area: '25' }))).toBeTruthy()
+    // The accessible Yes alone: still the red line, and Save still waits on the zone.
+    const question = within(c).getByRole('group', { name: t('result.permit.accessibleHolderQuestion') })
+    fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    redLineShown()
+    expect(save().disabled).toBe(true)
+    expect(save().textContent).toBe(t('result.logCtaBlockedPermitZone'))
+    // The zone's tick: the holder's line, naming the accessible permit, with the time and its countdown on it.
+    fireEvent.click(zoneTick)
+    const groups = description()!.querySelectorAll('dl > div')
+    expect(groups).toHaveLength(2)
+    expect(groups[0].textContent).toBe(t('result.answer.withoutPermit') + t('result.cantPark'))
+    expect(groups[1].textContent).toContain(t('result.permit.kicker') + t('prefs.permitType.accessible') + t('result.canPark'))
+    expect(within(groups[1] as HTMLElement).getByText(/^Until /)).toBeTruthy()
+    expect(within(groups[1] as HTMLElement).getByText(COUNTDOWN)).toBeTruthy()
+    // Taking the tick back brings the red line back.
+    fireEvent.click(zoneTick)
+    redLineShown()
+    fireEvent.click(zoneTick)
+    expect(save().disabled).toBe(false)
+    fireEvent.click(save())
+    const handed = onLogSession.mock.calls[0][0]
+    expect(handed.gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: true })
+    expect(handed.saved_answer).toBe('can_park')
+    expect(handed.permit_context).toMatchObject({ type: 'accessible', holder_present: true })
+  })
 })
 
 describe('row 6: pay only', () => {

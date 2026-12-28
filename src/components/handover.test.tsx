@@ -292,14 +292,15 @@ describe('the notice comparison reads the driver and the handover this build rec
       configurable: true,
     })
 
-    // 1. Log the park with "Who's driving?" filled in, then save it as App does.
+    // 1. Log the park with "Who's driving?" filled in, then save it as App does. The draft has the answer the
+    // result screen's Save hands over for this parkable reading, so the record keeps its expiry.
     const onComplete = vi.fn<(s: ParkingSession) => void>()
     render(
       <SessionLogger
         rules={RULES}
         signPhoto={SIGN}
         signPhotoMeta={{ captured_at: new Date().toISOString(), source: 'camera_input' }}
-        draft={emptyLogDraft()}
+        draft={{ ...emptyLogDraft(), saved_answer: 'can_park' }}
         onComplete={onComplete}
         onCancel={() => {}}
       />,

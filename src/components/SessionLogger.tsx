@@ -18,7 +18,7 @@ import {
 } from '../lib/accuracy'
 import { noSignReadingFields, signReadingFields, type NoSignReading } from '../lib/sign-result'
 import { fitText } from '../lib/evidence-chain'
-import { isSavedAnswer } from '../lib/saved-answer'
+import { isSavedAnswer, savedExpiry } from '../lib/saved-answer'
 import {
   CONDITION_NOTE_MAX,
   allowedComplianceType,
@@ -282,6 +282,12 @@ export default function SessionLogger({
       ? stopContext(loadSessions(), draft.workday.workday_id)
       : null,
   )
+  // The record's own expiry (savedExpiry): the reading's until only when the
+  // result screen's card let the driver park, so a record saved after "Don't
+  // park here" or a permit condition's red line keeps no time. A workday
+  // stop's limit is worked out from the same value, so the "Move the car off
+  // this stretch by" line names the time the record keeps.
+  const signUntil = rules ? savedExpiry(rules.until, draft?.saved_answer) : null
   const [boundaryAnswer, setBoundaryAnswer] = useState<BoundaryAnswer | null>(null)
   // Save was tapped while the question needed an answer: show it even if
   // the location is still coming in, and say an answer is needed.
@@ -546,7 +552,7 @@ export default function SessionLogger({
   const liveAnswer = boundaryShown && liveCheck ? offeredAnswer(liveCheck, boundaryAnswer) : null
   const liveStatement = stop && liveAnswer ? stopBoundaryStatement(stop, liveCheck, liveAnswer) : null
   const liveBoundary = liveStatement && liveStatement !== 'unanswered' ? liveStatement : null
-  const liveOutcome = stop && rules && liveBoundary ? stopOutcome(stop, liveBoundary, rules.until, now) : null
+  const liveOutcome = stop && rules && liveBoundary ? stopOutcome(stop, liveBoundary, signUntil, now) : null
   const liveStartsNew = answerStartsNewLimit(liveBoundary)
   // The time on this stretch has already ended: "Save anyway" and "Don't
   // save this stop" take the place of Save and Cancel.
@@ -623,7 +629,7 @@ export default function SessionLogger({
         return
       }
       if (statement && !options.acceptPassedDeadline) {
-        const outcome = stopOutcome(stop, statement, rules.until, Date.now())
+        const outcome = stopOutcome(stop, statement, signUntil, Date.now())
         if (stopDeadlinePassed(statement.answer, answerStartsNewLimit(statement), outcome)) {
           setBoundaryBlocked(true)
           setBlockedAt(Date.now())
@@ -708,7 +714,8 @@ export default function SessionLogger({
           car_photo: carInRecord,
           rules: rules!.rules,
           observations: rules!.observations,
-          expires_at: rules!.until,
+          // The reading's until only for 'can_park' (signUntil, above).
+          expires_at: signUntil,
           confidence: rules!.confidence,
           chosen_label: rules!.chosen_label,
           alternate_variants: rules!.alternate_variants,
@@ -719,8 +726,9 @@ export default function SessionLogger({
           ...signReadingFields(rules!),
           // The answer the result screen's card gave when the driver tapped
           // Save or "Log it anyway" ('can_park' or 'dont_park'), unsigned. A
-          // stop answer's until is null, so without it every PDF of the
-          // record printed "You can park. No expiry shown on the sign."
+          // 'dont_park' record keeps no expiry (signUntil), so without it
+          // every PDF of the record printed "You can park. No expiry shown
+          // on the sign."
           ...(draft && isSavedAnswer(draft.saved_answer) ? { saved_answer: draft.saved_answer } : {}),
           ...extras,
         }

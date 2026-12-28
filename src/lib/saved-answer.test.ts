@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import type { ParkingRules, SavedPermit } from '../types'
 import { SAVED_ANSWERS as SERVER_SAVED_ANSWERS } from '../../lambda/cloud-sync.js'
 import { answerStateFor, savedAnswerFor } from './answer-state'
-import { SAVED_ANSWERS, isSavedAnswer, savedAnswerOf } from './saved-answer'
+import { SAVED_ANSWERS, isSavedAnswer, savedAnswerOf, savedExpiry } from './saved-answer'
 import { applyRefreshOverride, mergeChosenVariant } from './sign-result'
 
 const NOW = Date.parse('2026-12-28T01:00:00.000Z')
@@ -152,5 +152,41 @@ describe('savedAnswerFor: the answer the card gave', () => {
     })
     expect(saved(zone, [ACCESSIBLE], 'yes', false)).toBe('dont_park')
     expect(saved(zone, [ACCESSIBLE], 'yes', true)).toBe('can_park')
+  })
+})
+
+// The expiry a record read from a sign keeps (`expires_at`, which link 0 signs): the reading's until only when the
+// card let the driver park. A stop answer can carry an until anyway, and a permit condition's red line sits over a
+// reading with one that the card hid from this driver.
+describe('savedExpiry: the expiry the record keeps', () => {
+  it("'can_park' keeps the reading's until as it came, a holder's time included", () => {
+    expect(savedExpiry(LATER, 'can_park')).toBe(LATER)
+    expect(savedExpiry(EARLIER, 'can_park')).toBe(EARLIER)
+    expect(savedExpiry('2026-12-28T14:00:00+11:00', 'can_park')).toBe('2026-12-28T14:00:00+11:00')
+    expect(savedExpiry(null, 'can_park')).toBeNull()
+    expect(savedExpiry(undefined, 'can_park')).toBeNull()
+    // The holder's card shows the time on their line, and Save hands 'can_park'.
+    const zone = answer({ is_permit_zone: true, permit_area: '25' })
+    expect(savedExpiry(zone.until, saved(zone, [RESIDENT_25], 'yes'))).toBe(LATER)
+    expect(savedExpiry(zone.until, saved(zone, [], null, true))).toBe(LATER)
+  })
+
+  it("'dont_park' keeps none, whatever the reading's until", () => {
+    expect(savedExpiry(LATER, 'dont_park')).toBeNull()
+    expect(savedExpiry(null, 'dont_park')).toBeNull()
+    // A stop answer whose reply carries an until anyway.
+    const stop = answer({ can_park_now: false })
+    expect(savedExpiry(stop.until, saved(stop))).toBeNull()
+    // The red line over a reading with an until: no saved accessible permit, every zone permit for another area.
+    const bay = answer({ requires_disabled_permit: true })
+    expect(savedExpiry(bay.until, saved(bay, []))).toBeNull()
+    const zone = answer({ is_permit_zone: true, permit_area: '25' })
+    expect(savedExpiry(zone.until, saved(zone, [RESIDENT_12], null, true))).toBeNull()
+  })
+
+  it('no answer, or a value that is not one, keeps none: only the result screen hands one over', () => {
+    for (const answerValue of [undefined, null, '', 'CAN_PARK', 'go', true]) {
+      expect(savedExpiry(LATER, answerValue), String(answerValue)).toBeNull()
+    }
   })
 })

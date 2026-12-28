@@ -329,15 +329,16 @@ function noSignRulesText(session: ParkingSession, t: TFunction): string {
  *   else the lines below, as before;
  * - a record saved after "Don't park here", or after a permit condition's
  *   "Don't park here without a permit." (`saved_answer` 'dont_park'): no
- *   row. Its until is null, so the row used to say "You can park. No expiry
- *   shown on the sign." in the driver's own dispute document, and a line
- *   saying ParkProof told them not to park would work against them;
+ *   row. Such a record keeps no expiry (savedExpiry), so the row used to
+ *   say "You can park. No expiry shown on the sign." in the driver's own
+ *   dispute document, and a line saying ParkProof told them not to park
+ *   would work against them;
  * - 'can_park': "You can park. Move by ...", "Parking time ended at ..."
  *   once the PDF is made after it, or "You can park. No expiry shown on the
  *   sign.";
  * - a record saved before the field: those lines when it has an expiry
- *   (only an answer that let the driver park had an until), and no row
- *   when it has none, since it can't tell.
+ *   (the prompt gives an until only to an answer that lets the driver
+ *   park), and no row when it has none, since it can't tell.
  * No new words: leaving the row out needs none.
  */
 export function guidanceCell(
