@@ -11,13 +11,19 @@
 //
 // A11Y-17: the live dot pinged for as long as the car was parked.
 //
+// RESP-08: at 200% text the walk back link wouldn't wrap, the loading bar
+// was a fixed 256 px, and the welcome screen's three tiles stayed side by
+// side, 30 px wide, cutting their words off.
+//
 // Only a browser lays the card out: e2e/specs/layout.android.spec.ts
 // measures it at 320 px, on a Pixel 7 and at 200%, in three languages.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import type { ParkingSession } from '../types'
 import ActiveSessionCard from './ActiveSessionCard'
+import LoadingProgress from './LoadingProgress'
+import LandingFeatures from './LandingFeatures'
 import workdayCardSource from './WorkdayCard.tsx?raw'
 
 vi.mock('../lib/use-session-photo', () => ({ useSessionPhoto: () => ({ status: 'missing' }) }))
@@ -156,5 +162,34 @@ describe("the live dot (audit A11Y-17)", () => {
     expect(ping.count).toBe(3)
     expect(ping.seconds * ping.count).toBeLessThanOrEqual(5)
     expect(ping.motionSafe).toBe(true)
+  })
+})
+
+describe('the loading bar (audit RESP-08)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is as wide as the screen allows, up to 256 px, instead of a fixed 256 px', () => {
+    render(<LoadingProgress />)
+    const bar = screen.getByRole('progressbar')
+    expect(classesOf(bar)).toEqual(expect.arrayContaining(['w-full', 'max-w-64']))
+    expect(classesOf(bar).filter((c) => /^w-\d+$/.test(c))).toEqual([])
+  })
+})
+
+describe('the welcome screen on a narrow screen (audit RESP-08)', () => {
+  it('puts its three tiles one to a row, and the evidence callout\'s words under its seal, below 18.75em only', () => {
+    render(<LandingFeatures onScanCta={() => {}} />)
+    const tiles = screen.getByRole('heading', { name: i18n.t('landing.howItWorks.snapTitle') }).closest('.gf-card')!.parentElement!.parentElement!
+    // One column, three from 18.75em (300 px at the usual text size, index.css's narrow screen) up.
+    expect(classesOf(tiles)).toEqual(expect.arrayContaining(['grid', 'grid-cols-1', 'min-[18.75em]:grid-cols-3']))
+    expect(classesOf(tiles).filter((c) => /^grid-cols-\d+$/.test(c))).toEqual(['grid-cols-1'])
+    const words = screen.getByRole('heading', { name: i18n.t('landing.evidenceCallout.title') }).parentElement!
+    expect(classesOf(words.parentElement!)).toContain('flex-wrap')
+    expect(classesOf(words).some((c) => /^flex-\[1_1_[\d.]+rem\]$/.test(c))).toBe(true)
   })
 })

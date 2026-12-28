@@ -165,7 +165,7 @@ h1, h2, h3, h4, .font-display {
   letter-spacing: -0.02em;
 }
 
-/* ─── Line breaking (audit RESP-06) ─────────────────────────────────
+/* ─── Line breaking (audit RESP-06 and RESP-08) ─────────────────────
    Headings break into lines of even length, so a Chinese title no longer
    leaves one character and a full stop alone ("就这么简 / 单。"), and
    paragraphs keep a lone word off their last line. In @layer base, so a
@@ -180,6 +180,30 @@ h1, h2, h3, h4, .font-display {
   }
   :where(p, li, dd, dt, figcaption, blockquote) {
     text-wrap: pretty;
+  }
+}
+/* At 200% text a word too long for its line ran off the screen: the Greek
+   "στάθμευση" was cut off. On a narrow screen a heading or a button breaks
+   such a word, with a hyphen where the language has them. 18.75em is 300 px
+   at the browser's usual text size, so this holds when the page is zoomed
+   (a 390 px phone at 200% is 195 px wide) and when the phone's own text
+   size is larger, but not at a phone's own width and text size. There a
+   word that runs a little long kept to one line in every language, into
+   the padding at most, where breaking it would read worse ("Parcheggiar /
+   e" in the welcome title), and a button's text could have been squeezed
+   below its longest word. Automatic hyphens there would also split words
+   that fit on the next line ("probably", in the answer card's review). */
+@media (max-width: 18.75em) {
+  @layer base {
+    h1,
+    h2,
+    h3,
+    h4,
+    button,
+    [role='button'] {
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
   }
 }
 /* Korean writes spaces between its words, so it breaks lines at them, as
