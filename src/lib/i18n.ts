@@ -52,14 +52,52 @@ export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number]['code']
 /**
  * The supported code for a language tag: an exact match, else the first
  * supported code with the same base language ('en-AU' is 'en', 'zh' and
- * 'zh-Hans-CN' are 'zh-CN', the same way i18next picks one), else English.
+ * 'zh-Hans-CN' are 'zh-CN', the same way i18next picks one), else null.
  */
-export function supportedLanguageFor(lng: string | null | undefined): LanguageCode {
+function supportedMatch(lng: string | null | undefined): LanguageCode | null {
   const exact = SUPPORTED_LANGUAGES.find((l) => l.code === lng)
   if (exact) return exact.code
   const base = (lng ?? '').toLowerCase().split(/[-_]/)[0]
   const sameBase = base ? SUPPORTED_LANGUAGES.find((l) => l.code.toLowerCase().split('-')[0] === base) : undefined
-  return sameBase?.code ?? 'en'
+  return sameBase?.code ?? null
+}
+
+/** supportedMatch, else English. */
+export function supportedLanguageFor(lng: string | null | undefined): LanguageCode {
+  return supportedMatch(lng) ?? 'en'
+}
+
+/**
+ * The app's code for a language the detector found (?lng=, the saved
+ * choice, the browser's list, index.html's lang), or null to leave it as it
+ * is. Safari on an iPhone lists region tags only (['ko-KR'], or ['ko-KR',
+ * 'en-AU']), and the detector adds index.html's 'en' at the end, so
+ * i18next, which takes the first exact match anywhere in the list before it
+ * tries base languages, opened every such visit in English and saved it
+ * (review R5-01). Mapped here, 'ko-KR' is 'ko' before i18next looks.
+ *
+ * Unlike supportedLanguageFor, it leaves Traditional Chinese (zh-TW, zh-HK,
+ * zh-MO, zh-Hant and zh-Hant-*), Shahmukhi Punjabi (pa-Arab, pa-Arab-*,
+ * pa-PK) and a bare 'zh' alone: the app has only Simplified characters and
+ * Gurmukhi, which those readers didn't ask for, and Chrome lists a bare 'zh'
+ * after 'zh-TW'. They open in English, as before, and can pick 简体中文 or
+ * ਪੰਜਾਬੀ. An explicit script wins over the region ('zh-Hans-HK' is
+ * Simplified). A language the app hasn't got is left as it is too, so it
+ * can't pre-empt a later one it has (['pt-BR', 'el-GR'] opens in Greek).
+ */
+export function detectedMatch(lng: string): LanguageCode | null {
+  const [base = '', ...rest] = lng.toLowerCase().split(/[-_]/)
+  // Subtags after a singleton ('u', 'x' and the like) are extensions, not a script or region.
+  const singleton = rest.findIndex((part) => part.length === 1)
+  const subtags = singleton >= 0 ? rest.slice(0, singleton) : rest
+  const script = subtags.find((part) => /^[a-z]{4}$/.test(part))
+  const region = subtags.find((part) => /^(?:[a-z]{2}|\d{3})$/.test(part))
+  if (base === 'zh') {
+    if (subtags.length === 0 || script === 'hant') return null
+    if (!script && (region === 'tw' || region === 'hk' || region === 'mo')) return null
+  }
+  if (base === 'pa' && (script === 'arab' || (!script && region === 'pk'))) return null
+  return supportedMatch(lng)
 }
 
 /**
@@ -132,6 +170,10 @@ void i18n
       // on reload; browser language third for first-time visitors with
       // no querystring; HTML lang last as the ultimate fallback.
       order: ['querystring', 'localStorage', 'navigator', 'htmlTag'],
+      // Each code found becomes the app's own first ('ko-KR' is 'ko'), so
+      // index.html's 'en' at the end of the list can't win over a
+      // region-tagged browser language (detectedMatch).
+      convertDetectedLanguage: (lng: string) => detectedMatch(lng) ?? lng,
       // The language found is saved back by saveLanguage() below, not by
       // the detector: the detector saves every language i18next switches
       // to, so it would write English over the driver's choice whenever the
