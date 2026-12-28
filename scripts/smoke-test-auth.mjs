@@ -36,7 +36,10 @@ import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import cognito from 'amazon-cognito-identity-js'
 import { deleteTestAccount, makeCallApi, runRecordSteps } from './smoke-test-auth-steps.mjs'
+
+const { AuthenticationDetails, CognitoUser, CognitoUserPool } = cognito
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 
@@ -105,6 +108,21 @@ async function awsCli(args) {
   return res.stdout
 }
 
+/** SRP sign-in with amazon-cognito-identity-js, as src/lib/auth.ts does. Resolves the ID token. */
+function signInWithSrp(email, password) {
+  const pool = new CognitoUserPool({ UserPoolId: USER_POOL_ID, ClientId: APP_CLIENT_ID })
+  const user = new CognitoUser({ Username: email, Pool: pool })
+  const details = new AuthenticationDetails({ Username: email, Password: password })
+  return new Promise((resolve, reject) => {
+    user.authenticateUser(details, {
+      onSuccess: (session) => resolve(session.getIdToken().getJwtToken()),
+      onFailure: (err) => reject(new Error(`SRP sign-in failed: ${err?.code ?? err?.name ?? 'error'}: ${err?.message ?? err}`)),
+      newPasswordRequired: () => reject(new Error('SRP sign-in asked for a new password')),
+      mfaRequired: () => reject(new Error('SRP sign-in asked for MFA')),
+    })
+  })
+}
+
 // Any 2xx, or with { expect: <status> } exactly that status (smoke-test-auth-steps.mjs).
 const callApi = makeCallApi(apiUrl)
 
@@ -137,16 +155,12 @@ async function run() {
   ])
   ok('user confirmed')
 
-  step(3, 'Sign in (InitiateAuth USER_PASSWORD_AUTH)')
-  const authRes = await awsCli([
-    'cognito-idp', 'initiate-auth',
-    '--client-id', APP_CLIENT_ID,
-    '--auth-flow', 'USER_PASSWORD_AUTH',
-    '--auth-parameters', `USERNAME=${testEmail},PASSWORD=${testPassword}`,
-    '--region', REGION,
-    '--output', 'json',
-  ])
-  idToken = JSON.parse(authRes).AuthenticationResult.IdToken
+  // The app client allows SRP, not USER_PASSWORD_AUTH (its ExplicitAuthFlows
+  // is unset, so Cognito's defaults apply: SRP, refresh and custom). Sign in
+  // the way the app does (src/lib/auth.ts): amazon-cognito-identity-js's
+  // authenticateUser, then the ID token as the bearer.
+  step(3, 'Sign in the way the app does (SRP)')
+  idToken = await signInWithSrp(testEmail, testPassword)
   ok(`got idToken (${idToken.length} chars)`)
 
   await runRecordSteps({ callApi, token: idToken, sessionId: createdSessionId, step, ok })
