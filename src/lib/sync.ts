@@ -1339,9 +1339,12 @@ async function syncOnce(options: SyncOptions, listing: SyncOperation): Promise<I
 
   // Deleted by the driver (on another device, as a rule): it goes from here
   // too, before anything is merged, pulled or uploaded. Only when the
-  // listing said so: a failed listing names nothing.
+  // listing said so: a failed listing names nothing. Tombstones never
+  // expire, so a listing can name hundreds: they are checked against one
+  // read of the records here, and only one that is here costs a removal.
   let removed = 0
-  for (const id of listed.deleted) if (removeDeletedRecord(id)) removed++
+  const heldHere = new Set(loadSessions().map((s) => s.id))
+  for (const id of listed.deleted) if (heldHere.has(id) && removeDeletedRecord(id)) removed++
   result.removed = removed
   const cloudSessions = listed.sessions
   const localSessions = loadSessions()

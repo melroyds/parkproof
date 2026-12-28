@@ -54,9 +54,11 @@ import { isEndedOnThisDevice, markEndedOnThisDevice, resetSigningQueueForTests, 
 import { createFakeCloud, fakeIdToken, type FakeCloud } from './test-support/fake-cloud'
 
 // happy-dom's localStorage can't be spied on (see CLAUDE.md): a Map-backed
-// Storage whose writes can be made to fail per key.
+// Storage whose writes can be made to fail per key, and whose reads are
+// counted per key.
 const backing = new Map<string, string>()
 const failWrites = new Set<string>()
+const reads = new Map<string, number>()
 const fakeLocalStorage: Storage = {
   get length() {
     return backing.size
@@ -65,6 +67,7 @@ const fakeLocalStorage: Storage = {
     backing.clear()
   },
   getItem(key: string) {
+    reads.set(key, (reads.get(key) ?? 0) + 1)
     return backing.has(key) ? backing.get(key)! : null
   },
   key(index: number) {
@@ -264,6 +267,22 @@ describe('a listing that names a record deleted on another device', () => {
     expect(heard.removed).toEqual([])
     expect(mocks.cancelInTabReminders).not.toHaveBeenCalled()
     expect(mocks.cancelPushReminders).not.toHaveBeenCalled()
+  })
+
+  it('checks a listing that names hundreds of deleted records against one read of the records here', async () => {
+    // Tombstones never expire: a driver who deletes records for a year can
+    // have hundreds, named in every listing.
+    saveSession(record(R))
+    for (let i = 0; i < 300; i++) cloud.deleted.set(`gone-${i}`, '2026-12-28T01:00:00.000Z')
+    cloud.deleted.set(R, '2026-12-28T01:00:00.000Z')
+    reads.clear()
+
+    const result = await performInitialSync({ uploadLocalOnly: false })
+
+    expect(result.removed).toBe(1)
+    expect(getSession(R)).toBeUndefined()
+    // Not once per tombstone: each read parses every record on the device.
+    expect(reads.get(SESSIONS_KEY) ?? 0).toBeLessThan(20)
   })
 
   it('a failed listing, or one refused because the account was deleted, removes nothing', async () => {
