@@ -17,7 +17,7 @@
 // shared copy is never removed, and a failed or refused listing removes
 // nothing. Uploads go through the real server merge (test-support/fake-cloud.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ParkingSession, SignatureBundle, SignedAddendum } from '../types'
+import type { ParkingSession, PhotoRef, SignatureBundle, SignedAddendum } from '../types'
 import type { PushCancelResult } from './push'
 
 const { getIdToken } = vi.hoisted(() => ({ getIdToken: vi.fn(async (): Promise<string | null> => null) }))
@@ -89,7 +89,12 @@ let cloud: FakeCloud
 let photos: ReturnType<typeof createMemoryPhotoBackend>
 
 const jpeg = (text: string) => 'data:image/jpeg;base64,' + btoa(text)
-const ref = (role: string, sha256: string) => ({ role, sha256, captured_at: '2026-12-28T00:59:00.000Z', source: 'camera_input' as const })
+const ref = (role: PhotoRef['role'], sha256: string): PhotoRef => ({
+  role,
+  sha256,
+  captured_at: '2026-12-28T00:59:00.000Z',
+  source: 'camera_input',
+})
 
 /** An active record: it expires in an hour, so a push reminder for it may still fire. */
 function record(id: string, overrides: Partial<ParkingSession> = {}): ParkingSession {
