@@ -1719,5 +1719,20 @@
     "offerShare": "Puoi inviare a questa persona un link a dove si trova l'auto.",
     "line": "Il tuo record dice che l'auto è stata consegnata a {{to_driver}}: {{time}} (orologio del telefono).",
     "lineFromTo": "Il tuo record dice che {{from_driver}} ha consegnato l'auto a {{to_driver}}: {{time}} (orologio del telefono)."
+  },
+  "fileCheck": {
+    "title": "Verifica un file delle prove",
+    "intro": "Scegli un file delle prove ParkProof (.json) per verificarne firme e foto in questo browser. Non viene caricato nulla.",
+    "choose": "Scegli il file delle prove",
+    "pdfNote": "Un PDF non si può verificare qui. Usa i comandi della <a>pagina di controllo delle firme</a>, oppure chiedi al conducente il file delle prove.",
+    "isPdf": "Questo file è un PDF, quindi non si può verificare qui. Usa i comandi della pagina di controllo delle firme, oppure chiedi al conducente il file delle prove.",
+    "unreadable": "Questo file non si può verificare. Non è un file delle prove ParkProof, oppure è stato modificato e non si può leggere.",
+    "tooBig": "Questo file è troppo grande per essere un file delle prove ParkProof.",
+    "validPhotosNotInFile_one": "{{count}} firma è valida. Alcune foto non sono in questo file, quindi non è stato possibile confrontarle con le loro impronte digitali. Questo non mostra che quanto dice il record sia vero.",
+    "validPhotosNotInFile_other": "Tutte le {{count}} firme sono valide. Alcune foto non sono in questo file, quindi non è stato possibile confrontarle con le loro impronte digitali. Questo non mostra che quanto dice il record sia vero.",
+    "chainBroken": "Non si può verificare la posizione di questa parte nel record. La parte firmata prima di questa non è in questo file o non corrisponde.",
+    "photoNotInFile": "Foto non presente in questo file. Impronta digitale firmata: {{fingerprint}}.",
+    "photoNotInFileDevKey": "Foto non presente in questo file. Impronta digitale: {{fingerprint}}. Firmata con una chiave di sviluppo.",
+    "photoUnsigned": "Nessuna firma valida contiene l'impronta digitale di questa foto, quindi non si può verificare."
   }
 }

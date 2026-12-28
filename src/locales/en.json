@@ -1719,5 +1719,20 @@
     "offerShare": "You can send them a link to where the car is.",
     "line": "Your record says the car was handed to {{to_driver}} at {{time}} (phone clock).",
     "lineFromTo": "Your record says {{from_driver}} handed the car to {{to_driver}} at {{time}} (phone clock)."
+  },
+  "fileCheck": {
+    "title": "Check an evidence file",
+    "intro": "Choose a ParkProof evidence file (.json) to check its signatures and photos in this browser. Nothing is uploaded.",
+    "choose": "Choose evidence file",
+    "pdfNote": "A PDF can't be checked here. Use the commands on the <a>signature check page</a>, or ask the driver for the evidence file.",
+    "isPdf": "This file is a PDF, so it can't be checked here. Use the commands on the signature check page, or ask the driver for the evidence file.",
+    "unreadable": "This file can't be checked. It isn't a ParkProof evidence file, or it was changed so it can't be read.",
+    "tooBig": "This file is too big to be a ParkProof evidence file.",
+    "validPhotosNotInFile_one": "{{count}} signature is valid. Some photos aren't in this file, so they couldn't be compared with their fingerprints. That doesn't show what the record says is true.",
+    "validPhotosNotInFile_other": "All {{count}} signatures are valid. Some photos aren't in this file, so they couldn't be compared with their fingerprints. That doesn't show what the record says is true.",
+    "chainBroken": "Its place in the record can't be checked. The part signed before it is missing from this file or doesn't match.",
+    "photoNotInFile": "Photo not in this file. Signed fingerprint {{fingerprint}}.",
+    "photoNotInFileDevKey": "Photo not in this file. Fingerprint {{fingerprint}}. Signed with a development key.",
+    "photoUnsigned": "No valid signature carries this photo's fingerprint, so it can't be checked."
   }
 }

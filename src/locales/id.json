@@ -1719,5 +1719,20 @@
     "offerShare": "Kamu bisa mengirim tautan lokasi mobil kepada orang itu.",
     "line": "Catatanmu menyebut mobil diserahkan kepada {{to_driver}} pada {{time}} (jam ponsel).",
     "lineFromTo": "Catatanmu menyebut {{from_driver}} menyerahkan mobil kepada {{to_driver}} pada {{time}} (jam ponsel)."
+  },
+  "fileCheck": {
+    "title": "Cek berkas bukti",
+    "intro": "Pilih berkas bukti ParkProof (.json) untuk mengecek tanda tangan dan fotonya di browser ini. Tidak ada yang diunggah.",
+    "choose": "Pilih berkas bukti",
+    "pdfNote": "PDF tidak bisa dicek di sini. Gunakan perintah di <a>halaman cek tanda tangan</a>, atau minta berkas bukti kepada pengemudi.",
+    "isPdf": "Berkas ini PDF, jadi tidak bisa dicek di sini. Gunakan perintah di halaman cek tanda tangan, atau minta berkas bukti kepada pengemudi.",
+    "unreadable": "Berkas ini tidak bisa dicek. Ini bukan berkas bukti ParkProof, atau berkasnya sudah diubah sehingga tidak bisa dibaca.",
+    "tooBig": "Berkas ini terlalu besar untuk sebuah berkas bukti ParkProof.",
+    "validPhotosNotInFile_one": "Semua tanda tangan valid ({{count}}). Beberapa foto tidak ada di berkas ini, jadi tidak bisa dicocokkan dengan sidik jarinya. Itu tidak menunjukkan bahwa isi catatan ini benar.",
+    "validPhotosNotInFile_other": "Semua tanda tangan valid ({{count}}). Beberapa foto tidak ada di berkas ini, jadi tidak bisa dicocokkan dengan sidik jarinya. Itu tidak menunjukkan bahwa isi catatan ini benar.",
+    "chainBroken": "Posisi bagian ini dalam catatan tidak bisa dicek. Bagian yang ditandatangani sebelum bagian ini tidak ada di berkas ini atau tidak cocok.",
+    "photoNotInFile": "Foto ini tidak ada di berkas ini. Sidik jari yang ditandatangani: {{fingerprint}}.",
+    "photoNotInFileDevKey": "Foto ini tidak ada di berkas ini. Sidik jari: {{fingerprint}}. Ditandatangani dengan kunci pengembangan.",
+    "photoUnsigned": "Tidak ada tanda tangan valid yang memuat sidik jari foto ini, jadi foto ini tidak bisa dicek."
   }
 }

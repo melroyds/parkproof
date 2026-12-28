@@ -20,6 +20,8 @@ export type DeepLink =
   | { kind: 'privacy' }
   | { kind: 'feedback' }
   | { kind: 'recurring' }
+  /** The evidence file check (design audit F31): the /verify pages' button opens it. */
+  | { kind: 'check' }
   /** A share link (T7). `token` is the raw text after `#share=`; decodeShareToken reads it. */
   | { kind: 'share'; token: string }
 
@@ -30,7 +32,7 @@ export type DeepLink =
  * connection. appUrl and parseDeepLink take only these names, so a new link
  * can't be left off it.
  */
-export const DEEP_LINK_PARAMS = ['session', 'privacy', 'feedback', 'recurring'] as const
+export const DEEP_LINK_PARAMS = ['session', 'privacy', 'feedback', 'recurring', 'check'] as const
 type DeepLinkParam = (typeof DEEP_LINK_PARAMS)[number]
 
 /** The fragment parameter a share link uses (T7): `#share=<token>`. */
@@ -53,6 +55,15 @@ export function sessionLink(sessionId: string): string {
  */
 export function recurringLink(): string {
   return appUrl({ recurring: 'open' })
+}
+
+/**
+ * Link that opens the evidence file check (design audit F31). The /verify
+ * pages write it as /app/?check=open (scripts/_build_verify_pages.py), and
+ * src/lib/verify-pages.test.ts keeps the two the same.
+ */
+export function fileCheckLink(): string {
+  return appUrl({ check: 'open' })
 }
 
 /**
@@ -87,6 +98,7 @@ export function parseDeepLink(search: string, hash: string = ''): DeepLink | nul
   if (param('privacy') === 'open') return { kind: 'privacy' }
   if (param('feedback') === 'open') return { kind: 'feedback' }
   if (param('recurring') === 'open') return { kind: 'recurring' }
+  if (param('check') === 'open') return { kind: 'check' }
   return null
 }
 

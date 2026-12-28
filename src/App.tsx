@@ -21,6 +21,7 @@ import DepartureSheet, { type DepartureConfirmation } from './components/Departu
 import BackupPrompt from './components/BackupPrompt'
 import LandingFeatures from './components/LandingFeatures'
 import AboutFeatures from './components/AboutFeatures'
+import EvidenceFileCheck from './components/EvidenceFileCheck'
 import LanguageSelector from './components/LanguageSelector'
 import BrandMark from './components/BrandMark'
 import Icon from './components/Icon'
@@ -273,6 +274,11 @@ export type View =
   /** `back`: the screen the policy was opened from, when not home. */
   | { name: 'privacy'; back?: 'settings' | 'account' }
   | { name: 'about' }
+  /**
+   * "Check an evidence file" (design audit F31): opened by /verify's button
+   * (?check=open, where its Back goes home) or from About (`back: 'about'`).
+   */
+  | { name: 'check'; back?: 'about' }
   /** Street sweeping and weekly reminders: the list and its editor (T5a). */
   | { name: 'recurring' }
   /**
@@ -361,6 +367,8 @@ function backViewFor(view: View): View | null {
         : view.back === 'account'
           ? { name: 'account' }
           : { name: 'home' }
+    case 'check':
+      return view.back === 'about' ? { name: 'about' } : { name: 'home' }
     case 'scan':
     case 'loading':
     case 'clarify':
@@ -484,6 +492,8 @@ const SHARE_SAFE_VIEWS: ReadonlySet<View['name']> = new Set<View['name']>([
   'shared',
   'privacy',
   'about',
+  // A check's result is a file away: nothing is lost.
+  'check',
   'error',
 ])
 
@@ -504,6 +514,8 @@ function App() {
     }
     if (initialLink?.kind === 'privacy') return { name: 'privacy' }
     if (initialLink?.kind === 'recurring') return { name: 'recurring' }
+    // /verify's button: straight to the check, with no welcome screen first.
+    if (initialLink?.kind === 'check') return { name: 'check' }
     return { name: 'home' }
   })
   const [feedbackOpen, setFeedbackOpen] = useState(() => initialLink?.kind === 'feedback')
@@ -1978,12 +1990,22 @@ function App() {
     )
   }
 
+  if (view.name === 'check') {
+    return (
+      <main className="min-h-screen">
+        {/* Back to Home, or to About when it was opened there (backViewFor). */}
+        <EvidenceFileCheck onBack={goBack} backLabelKey={backLabelFor(backViewFor(view))} />
+      </main>
+    )
+  }
+
   if (view.name === 'about') {
     return (
       <main className="min-h-screen">
         <AboutFeatures
           onBack={goBack}
           onTryIt={openScan}
+          onOpenFileCheck={() => setView({ name: 'check', back: 'about' })}
         />
       </main>
     )

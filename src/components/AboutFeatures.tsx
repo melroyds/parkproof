@@ -15,6 +15,8 @@ import {
 interface Props {
   onBack: () => void
   onTryIt: () => void
+  /** "Check an evidence file" under the evidence section (design audit F31). */
+  onOpenFileCheck?: () => void
 }
 
 /**
@@ -35,7 +37,7 @@ interface Props {
  * language requires translating the keys in src/locales/<lang>.json;
  * no component edits.
  */
-export default function AboutFeatures({ onBack, onTryIt }: Props) {
+export default function AboutFeatures({ onBack, onTryIt, onOpenFileCheck }: Props) {
   const { t } = useTranslation()
   const [pushStatus, setPushStatus] = useState<
     'idle' | 'requesting' | 'subscribed' | 'denied' | 'unsupported' | 'error'
@@ -150,10 +152,23 @@ export default function AboutFeatures({ onBack, onTryIt }: Props) {
               council to accept the appeal. Muted, indented to align with the
               section text column so it informs without undercutting the
               feature it sits beneath. */}
+          {/* Then the way to check an evidence file someone else gave you
+              (design audit F31), in this browser. */}
           {id === 'evidence' && (
-            <p className="-mt-6 mb-10 ml-14 text-xs leading-relaxed" style={{ color: '#A9CFBE' }}>
-              {t('about.sealCaveat')}
-            </p>
+            <div className="-mt-6 mb-10 ml-14">
+              <p className="text-xs leading-relaxed" style={{ color: '#A9CFBE' }}>
+                {t('about.sealCaveat')}
+              </p>
+              {onOpenFileCheck && (
+                <button
+                  type="button"
+                  onClick={onOpenFileCheck}
+                  className="mt-1 text-sm text-[#7BE3A4] hover:text-paper-50 font-medium underline min-h-[44px] inline-flex items-center text-left"
+                >
+                  {t('fileCheck.title')}
+                </button>
+              )}
+            </div>
           )}
         </Fragment>
       ))}
