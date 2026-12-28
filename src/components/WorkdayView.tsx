@@ -11,6 +11,7 @@ import { legTaggedLater, stopNumber } from '../lib/workday-flow'
 import Icon from './Icon'
 import WorkdayPdfExport from './WorkdayPdfExport'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   workdayId: string
@@ -52,7 +53,7 @@ export default function WorkdayView({ workdayId, onBack, backLabelKey, onOpenSto
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t(backLabelKey)}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('workday.view.title')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('workday.view.title')}</ScreenTitle>
       {/* Where focus goes after End workday, which removes its button:
           these lines then say when the workday ended. */}
       <div

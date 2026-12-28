@@ -23,6 +23,7 @@ import RecurringOffer from './RecurringOffer'
 import Button from './ui/Button'
 import Card from './ui/Card'
 import { ReminderHelp, RemindMeOutcome } from './ReminderStatus'
+import ScreenTitle from './ui/ScreenTitle'
 
 /**
  * Offsets the user can pick from, in minutes before expiry. Covers the realistic
@@ -365,7 +366,7 @@ export default function ReminderOptions({ session, onDone }: Props) {
   if (!anyFireable) {
     return (
       <ReminderFrame session={session} onDone={onDone}>
-        <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-2">{t('reminders.header')}</h2>
+        <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-2">{t('reminders.header')}</ScreenTitle>
         <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
           {/* <Trans> renders the <strong> placeholder inside the JSON as a
               real React element, so the expiry time stays visually anchored. */}
@@ -382,7 +383,7 @@ export default function ReminderOptions({ session, onDone }: Props) {
   // === Main flow ===
   return (
     <ReminderFrame session={session} onDone={onDone}>
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('reminders.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('reminders.header')}</ScreenTitle>
       <p className={`text-sm ${standardEnd ? 'mb-2' : 'mb-6'} leading-relaxed`} style={{ color: '#A9CFBE' }}>
         <Trans
           i18nKey={permitUntil ? 'reminders.permitIntro' : 'reminders.intro'}
@@ -580,9 +581,9 @@ function NoSignReminderPicker({ session, onDone }: Props) {
 
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">
         {t('reminders.header')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {isNoSignReadRecord(session) ? t('unclearSign.remindIntro') : t('reminders.noSign.intro')}
       </p>

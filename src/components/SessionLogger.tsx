@@ -56,6 +56,7 @@ import Card from './ui/Card'
 import Input from './ui/Input'
 import Textarea from './ui/Textarea'
 import { HIT_AREA_44 } from './ui/hit-area'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /**
@@ -736,9 +737,9 @@ export default function SessionLogger({
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">
         {isNoSign ? t('logger.noSignHeader') : t('logger.header')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {noSignReading ? t('unclearSign.loggerIntro') : isNoSign ? t('logger.noSignIntro') : t('logger.intro')}
       </p>

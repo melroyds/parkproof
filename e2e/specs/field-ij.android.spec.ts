@@ -33,7 +33,7 @@
 // - "Test sweep 2" arriving during I (H5): a push.
 import { test, expect, photos, t, exactly, startsWith, containing, download, verifyEvidence, fetchPublicKey, BASE_URL, APP_PATH, LANDMARK } from '../support/test'
 import {
-  APP_TITLE,
+  SHARED_SCREEN_TITLE,
   DRIVER,
   NEXT_DRIVER,
   ZONE,
@@ -210,7 +210,7 @@ test('[I3][I4][I5][I6][I7] the second browser opens the link: signed and unsigne
   await expectSharedFacts(b.page, link)
   await expect(saveStatus(b.page, 'share.saved')).toBeVisible()
   expect(b.page.url()).not.toContain('#share=')
-  await expect(b.page).toHaveTitle(APP_TITLE)
+  await expect(b.page).toHaveTitle(SHARED_SCREEN_TITLE)
 
   // I4: Directions opens walking directions to the signed spot in a new tab. Close it and come back.
   const [maps] = await Promise.all([b.context.waitForEvent('page'), directionsLink(b.page).click()])

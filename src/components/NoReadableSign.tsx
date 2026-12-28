@@ -7,6 +7,7 @@ import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /** The answer, with sign_status 'missing' or 'not_a_parking_sign'. */
@@ -60,14 +61,14 @@ export default function NoReadableSign({ result, signPhoto, onRetake, onLogWitho
             <Icon name="warning" className="w-12 h-12" strokeWidth={2.5} />
           </div>
         </div>
-        <h2
+        <ScreenTitle
           ref={headingRef}
           tabIndex={-1}
           aria-describedby="no-readable-sign-body"
           className="font-display text-3xl font-extrabold tracking-tight leading-tight text-ink-900 text-center outline-none"
         >
           {t('unclearSign.noSignTitle')}
-        </h2>
+        </ScreenTitle>
         <p id="no-readable-sign-body" className="mt-4 text-sm text-ink-700 leading-relaxed">
           {onEndWorkday ? t('workday.noSign.body') : t('unclearSign.noSignBody')}
         </p>

@@ -18,6 +18,7 @@ import BackButton from './ui/BackButton'
 import Button from './ui/Button'
 import Card from './ui/Card'
 import Input from './ui/Input'
+import ScreenTitle from './ui/ScreenTitle'
 
 export type { NoticeSnapshot } from '../lib/notice-read'
 
@@ -98,7 +99,7 @@ export default function NoticeLookup({ initial = null, onBack, onDraftAppeal }: 
         <div className="w-16 h-16 rounded-full bg-accent-100 border-2 border-accent-500 text-accent-700 flex items-center justify-center mb-4 mx-auto">
           <Icon name="warning" className="w-8 h-8" />
         </div>
-        <h2 className="font-display text-2xl font-extrabold text-paper-50 text-center">{t('notice.errorHeader')}</h2>
+        <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50 text-center">{t('notice.errorHeader')}</ScreenTitle>
         <p role="alert" className="text-sm mt-3 mb-6 break-words text-center" style={{ color: '#A9CFBE' }}>
           {stage.message}
         </p>
@@ -131,7 +132,7 @@ export default function NoticeLookup({ initial = null, onBack, onDraftAppeal }: 
       <BackButton onClick={onBack}>
         {t('common.backToHome')}
       </BackButton>
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('notice.title')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('notice.title')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('notice.captureIntro')}
       </p>
@@ -283,7 +284,7 @@ function NoticeReview({ snapshot, onChange, onRetake, onBack, onDraftAppeal }: R
       <BackButton onClick={onBack}>
         {t('common.backToHome')}
       </BackButton>
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('notice.title')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('notice.title')}</ScreenTitle>
 
       <Card className="mb-6">
         <h3 className={`${FIELD_LABEL} mb-1`}>{t('notice.fields.heading')}</h3>

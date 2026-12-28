@@ -44,6 +44,7 @@ import { RECORD_STATUS_ID, firstFocusTarget } from '../lib/focus-targets'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { canHandOver, handoverParts, type HandoverPart } from '../lib/handover'
 import { recordDriver, type RecordDriver } from '../lib/notice-compare'
+import ScreenTitle from './ui/ScreenTitle'
 
 /** The "Hand the car over" button's id: focus goes back to it when the share sheet it led to closes. */
 const HANDOVER_BUTTON_ID = 'record-handover'
@@ -389,9 +390,9 @@ export default function SessionDetail({
         {t(backLabelKey)}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold tracking-tight text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold tracking-tight text-paper-50 mb-1">
         {t('session.header')}
-      </h2>
+      </ScreenTitle>
       {/* Which record this is: the arrival day and time, in the record's own
           zone with its name (field-test fix list, item 6). Prominent, so two
           records from the same afternoon can't be mixed up. */}

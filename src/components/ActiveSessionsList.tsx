@@ -7,6 +7,7 @@ import { sessionTimezone } from '../lib/timezone'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import Icon from './Icon'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   sessions: ParkingSession[]
@@ -48,11 +49,11 @@ export default function ActiveSessionsList({ sessions, onBack, onOpen }: Props) 
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">
         {t('active.allActiveHeader', {
           defaultValue: 'Currently parked',
         })}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('active.allActiveIntro', {
           count: sessions.length,

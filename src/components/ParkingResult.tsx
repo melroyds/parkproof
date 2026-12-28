@@ -37,6 +37,7 @@ import { formatExpiryAbsolute, hourInZone } from '../lib/time-format'
 import { timezoneForCoords } from '../lib/timezone'
 import { hasWeeklyRestriction, isUnclearSign, signIssuesOf, signReadingTelemetry, signStatusOf } from '../lib/sign-result'
 import { isWholeSign, plainDashes, scopeLabel } from '../lib/model-text'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   result: ParkingRules
@@ -863,7 +864,7 @@ export default function ParkingResult({
             ("在此停 / 车") from ending the headline alone, though a short
             last word still can ("Permit holders / only"). A browser without
             it wraps as before. */}
-        <h2
+        <ScreenTitle
           id={headlineId}
           ref={verdictRef}
           tabIndex={-1}
@@ -873,7 +874,7 @@ export default function ParkingResult({
           }`}
         >
           {t(headline.key, headline.vars)}
-        </h2>
+        </ScreenTitle>
         {/* What the headline means for this driver, read out with it: the
             time, the two labelled answers or the red line, and why an
             unsure answer is unsure. */}

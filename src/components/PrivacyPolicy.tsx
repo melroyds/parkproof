@@ -2,6 +2,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { verifyUrlForLocale } from '../lib/verify-url'
 import { privacyLastUpdatedLabel } from '../lib/privacy-version'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -26,7 +27,7 @@ export default function PrivacyPolicy({ onBack }: Props) {
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('privacy.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('privacy.header')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('privacy.lastUpdated', { date: formattedDate })}
       </p>

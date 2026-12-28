@@ -7,6 +7,7 @@ import SharedFactsPanel from './SharedFactsPanel'
 import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /** The raw text after `#share=` (App reads it at startup and clears it from the address bar). */
@@ -66,7 +67,7 @@ export default function SharedLinkView({ token, onDone, checkOptions }: Props) {
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onDone}>{t('common.backToHome')}</BackButton>
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('share.receivedTitle')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-4">{t('share.receivedTitle')}</ScreenTitle>
 
       {phase.kind === 'checking' && (
         <p role="status" className="text-sm" style={{ color: '#A9CFBE' }}>

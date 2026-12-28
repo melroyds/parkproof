@@ -9,6 +9,7 @@ import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
 import { HIT_AREA_44 } from './ui/hit-area'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -141,7 +142,7 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('settings.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('settings.header')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('settings.intro')}
       </p>

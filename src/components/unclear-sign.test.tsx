@@ -98,7 +98,7 @@ describe('ParkingResult and an unclear sign', () => {
       }),
     )
     // The answer card is still there, with the (restrictive) answer.
-    expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.cantPark') })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('result.cantPark') })).toBeTruthy()
     const banner = screen.getByRole('region', { name: i18n.t('unclearSign.obscuredTitle') })
     expect(banner.textContent).toContain(i18n.t('unclearSign.strictest'))
     expect(banner.textContent).toContain('Bottom plate faded')
@@ -111,7 +111,7 @@ describe('ParkingResult and an unclear sign', () => {
     expect(screen.getByRole('region', { name: i18n.t('unclearSign.contradictoryTitle') })).toBeTruthy()
     expect(screen.getByText(WORTH_RECORDING)).toBeTruthy()
     // Parking is allowed, but the reading is unsure (audit F6): the card says so.
-    expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.answer.probably') })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('result.answer.probably') })).toBeTruthy()
   })
 
   it('a readable sign, or a pre-T3 answer, has no banner', () => {
@@ -168,7 +168,7 @@ describe('NoReadableSign', () => {
         onBack={onBack}
       />,
     )
-    const heading = screen.getByRole('heading', { level: 2, name: 'No readable parking sign' })
+    const heading = screen.getByRole('heading', { level: 1, name: 'No readable parking sign' })
     expect(document.activeElement).toBe(heading)
     expect(
       screen.getByText(

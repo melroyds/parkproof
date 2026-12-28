@@ -39,6 +39,7 @@ import WorkdayCard from './components/WorkdayCard'
 import WorkdayView from './components/WorkdayView'
 import WorkdayEndDialog from './components/WorkdayEndDialog'
 import Toast, { type ToastNotice } from './components/Toast'
+import ScreenTitle, { DocumentTitle } from './components/ui/ScreenTitle'
 import { isPhotoProblem } from './lib/api'
 import { refreshInterpretation, translateSign } from './lib/claude'
 import {
@@ -1588,9 +1589,9 @@ function App() {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <BrandMark className="w-20 h-20 mb-5 animate-pulse" />
-        <h2 className="font-display text-2xl font-extrabold text-paper-50">
+        <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50">
           {t('auth.signingIn')}
-        </h2>
+        </ScreenTitle>
       </main>
     )
   }
@@ -1683,9 +1684,9 @@ function App() {
           <Icon name="warning" className="w-8 h-8" />
         </div>
         <div role="alert">
-          <h2 className="font-display text-2xl font-extrabold text-paper-50">
+          <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50">
             {view.offline ? t('errors.offlineTitle') : t('errors.somethingWrong')}
-          </h2>
+          </ScreenTitle>
           <p className="text-sm mt-3 mb-6 break-words" style={{ color: '#A9CFBE' }}>
             {view.offline ? t('errors.offlineBody') : view.message}
           </p>
@@ -2051,6 +2052,9 @@ function App() {
           'repeating-linear-gradient(115deg, rgba(123,227,164,0.055) 0 1px, transparent 1px 8px)',
       }}
     >
+      {/* Home's page title is the app's name alone (audit A11Y-16): every
+          other screen names itself through its ScreenTitle. */}
+      <DocumentTitle />
       <header className="px-6 pt-6 pb-2 text-center">
         {/* First-time visitors get LandingFeatures with its own hero block,
             so skip the default "ParkProof + hero illustration + tagline"

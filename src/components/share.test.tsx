@@ -279,7 +279,6 @@ describe('the receive view', () => {
     render(<SharedLinkView token={token} onDone={vi.fn()} checkOptions={{ publicKeys: [signer.publicKey], acceptDevKey: false }} />)
 
   it('shows the banner, the signed details and the labelled extras, and keeps a copy', async () => {
-    const title = document.title
     const sharedAt = new Date()
     const original = await signedOwnRecord(signer, { rules: '2P Mon-Fri 8am-6pm' })
     renderView(tokenOf(original, sharedAt))
@@ -297,8 +296,9 @@ describe('the receive view', () => {
     expect(directions.href).toContain('-37.8136')
     expect(screen.getByText(en.share.saved)).toBeTruthy()
     expect(loadSessions().filter((s) => s.shared_from?.original_session_id === original.id)).toHaveLength(1)
-    // Never the page title from the snapshot.
-    expect(document.title).toBe(title)
+    // Never the page title from the snapshot: the screen's own title names
+    // the page (audit A11Y-16), whatever the link carries.
+    expect(document.title).toBe(`${en.share.receivedTitle} · ParkProof`)
   })
 
   it('names nobody when the sender named no driver', async () => {

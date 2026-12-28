@@ -18,6 +18,7 @@ import VerifiedSeal from './VerifiedSeal'
 import BackButton from './ui/BackButton'
 import { RecordThumbnail } from './RecordPhoto'
 import { DEV_KEY_ALIAS } from '../lib/evidence-chain'
+import ScreenTitle from './ui/ScreenTitle'
 
 /** Stands in for {{when}} while a notice sentence is split around its date: no translation contains it. */
 const WHEN_MARK = '\uE000'
@@ -137,13 +138,13 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.backToHome')}</BackButton>
 
-      <h2
+      <ScreenTitle
         id={HISTORY_HEADING_ID}
         tabIndex={-1}
         className="font-display text-3xl font-extrabold text-paper-50 mb-1 outline-none"
       >
         {t('history.header')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>{t('history.intro')}</p>
 
       {storageNotice && (

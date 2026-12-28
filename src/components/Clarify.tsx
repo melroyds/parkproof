@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { Clarification, RuleVariant } from '../types'
 import { plainDashes } from '../lib/model-text'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   signPhoto: string
@@ -24,9 +25,9 @@ export default function Clarify({ signPhoto, clarification, onPick, onCancel }: 
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-4xl font-extrabold text-paper-50 leading-tight">
+      <ScreenTitle className="font-display text-4xl font-extrabold text-paper-50 leading-tight">
         {plainDashes(clarification.question)}
-      </h2>
+      </ScreenTitle>
 
       <img
         src={signPhoto}
