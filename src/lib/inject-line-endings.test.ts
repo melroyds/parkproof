@@ -1,13 +1,17 @@
 // @vitest-environment node
 //
-// The inject scripts from pdf_windows on (CLAUDE.md, "The i18n inject
+// The inject scripts from copy_pass on (CLAUDE.md, "The i18n inject
 // order"), each run on its own on a copy of the locale files, once with CRLF
 // line endings (a Windows checkout, core.autocrlf) and once with LF. Every
 // key they own is already in the files, so each must say "unchanged" for
 // all nine and leave every byte as it was. pdf_windows, audit_answers,
 // audit_language and audit_a11y wrote LF whatever they found, so the first
 // of them in a run rewrote all nine files on a Windows checkout with no
-// string changed, and every script after it then kept the LF.
+// string changed, and every script after it then kept the LF. So did
+// copy_pass, t10_review, last_lows, delete_hardening and android_install,
+// the ones CLAUDE.md says to run again after an earlier script, and
+// t10_review then threw at its log line (English has no review), before it
+// wrote the eight reviewed locales.
 import { describe, expect, it } from 'vitest'
 
 // node:fs, node:os, node:path, node:url and node:child_process through dynamic imports, so the browser
@@ -30,8 +34,13 @@ const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 const LOCALES = ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa']
 
-/** pdf_windows and every script after it, in the order CLAUDE.md gives. */
+/** copy_pass and every script after it, in the order CLAUDE.md gives. */
 const SCRIPTS = [
+  'copy_pass',
+  't10_review',
+  'last_lows',
+  'delete_hardening',
+  'android_install',
   'pdf_windows',
   'pdf_free_to_park',
   'audit_answers',
@@ -49,7 +58,7 @@ const CASES = SCRIPTS.flatMap((script) => [
   [script, 'LF', '\n'],
 ])
 
-describe('the inject scripts from pdf_windows on', () => {
+describe('the inject scripts from copy_pass on', () => {
   it.each(CASES)('%s keeps %s line endings, and with its keys already in every file writes nothing', (script, _name, eol) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-inject-eol-'))
     try {
@@ -64,6 +73,31 @@ describe('the inject scripts from pdf_windows on', () => {
       expect(out.match(/^unchanged /gm), out).toHaveLength(LOCALES.length)
       for (const locale of LOCALES) {
         expect(decode(fs.readFileSync(path.join(dir, `${locale}.json`))) === before[locale], `${script} rewrote ${locale}.json`).toBe(true)
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // English is never reviewed, so t10_review has no review entry for it.
+  // An en.json it rewrites (here because its formatting differs) must not
+  // throw at the log line: that stopped the run before it wrote the eight
+  // reviewed locales.
+  it('t10_review rewrites an en.json in other formatting and still finishes the run', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-inject-eol-'))
+    try {
+      const before: Record<string, string> = {}
+      for (const locale of LOCALES) {
+        const source = decode(fs.readFileSync(url.fileURLToPath(new URL(`../locales/${locale}.json`, import.meta.url))))
+        before[locale] = source.replace(/\r\n/g, '\n')
+        fs.writeFileSync(path.join(dir, `${locale}.json`), locale === 'en' ? JSON.stringify(JSON.parse(before[locale])) : before[locale])
+      }
+      const scriptPath = url.fileURLToPath(new URL('../../scripts/_i18n_inject_t10_review.mjs', import.meta.url))
+      const out = child.execFileSync(nodeBinary, [scriptPath, '--dir', dir], { encoding: 'utf8' })
+      expect(out).toMatch(/^updated {3}en\.json \(0 reviewed\)$/m)
+      expect(out.match(/^unchanged /gm), out).toHaveLength(LOCALES.length - 1)
+      for (const locale of LOCALES) {
+        expect(decode(fs.readFileSync(path.join(dir, `${locale}.json`))) === before[locale], `${locale}.json`).toBe(true)
       }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
