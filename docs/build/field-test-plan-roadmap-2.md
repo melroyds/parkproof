@@ -100,6 +100,7 @@ Each test feeds the next. E saves your name and a permit that F and G use. G mak
 2. Look at the top of Home. The dark green fills the status bar. Nothing sits under the clock or the notch.
 3. Visit each screen and tap its back button once: History, an old record, Scan, Settings, Account (from Settings, "Open account"), Weekly reminders, Got a fine?, Privacy.
    - Expected: every "← Home", "← Back" or "← Back to history" sits fully below the clock and works on the **first** tap.
+   - Expected in History: each row's photo fills in as the row comes near the screen (a fast scroll can show the grey placeholder for a moment).
    - Expected: it reads clearly as pale sage green on the dark green, even outdoors.
    - Expected: buttons at the bottom of long screens clear the home indicator bar.
 
@@ -120,7 +121,7 @@ Each test feeds the next. E saves your name and a permit that F and G use. G mak
    - Expected: "✓ Subscribed on this device", the copy "Turning it on sets no reminder by itself", and **Reminders not arriving? Reconnect**.
    - Tap Reconnect. Expected: "Reconnected. Your upcoming reminders on this device will use the new connection." The reliability line sits underneath.
    - If it says **Enable push** instead, tap it and allow. Note that it did.
-10. **Open privacy policy**. Expected to find: ParkProof works without an account and the server signs details without keeping a copy; what goes to the AI with each scan (the photo, location, saved permit types, and the language ParkProof is set to); notice photos; weekly push reminders kept only while they're on.
+10. **Open privacy policy**. Expected to find: ParkProof works without an account and the server signs details without keeping a copy; what goes to the AI with each scan (the photo, location, saved permit types, and the language ParkProof is set to); notice photos; weekly push reminders kept only while they're on. Under "Your rights", right after the item about deleting your account: "When you delete a record, we keep its random ID and when you deleted it, so your other devices signed in to your account can remove it as well..." "Last updated" reads 28 December 2026.
 
 **Per-browser settings (Samsung)**
 11. Samsung: open Settings. Expected: no name and no permits. They live in each browser, not the account.
@@ -156,7 +157,7 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
    - Expected: "We'll save when and where you parked, with the photo you took." and the banner "The record will say ParkProof found no readable parking sign in your photo and you logged this park without one. It doesn't show there was no sign here."
 6. Allow location. **Save record**. This is **Record N**.
    - Expected on the reminder screen: "No sign was read for this park, so there's no expiry to remind you of..." **Stop here.** G carries on from this screen.
-   - Expected within a few seconds: **Back up your photos** ("Safari can clear a site's data after 7 days without a visit"), with the Home Screen line for other browsers, **Sign in to back up** and **Not now**. Tap **Not now**.
+   - Expected within a few seconds: **Back up your photos**, with a photo icon and "Your records and their signed photos are kept only in this browser, on this device. Clearing the browser's data deletes them." (no Safari, no number of days), then the Home Screen line, or an **Add to Home Screen** button where Chrome has offered to install ParkProof, then **Sign in to back up** and **Not now**. Tap **Not now**. (In Safari on an iPhone the reason reads "Safari can clear them if you don't open ParkProof for a while.")
    - It must not appear on the iPhone (Home Screen app) or the Samsung (signed in) at any point tonight.
 
 **Permit zone (iPhone, 4 min)**
@@ -273,7 +274,7 @@ Makes: **Record A** (the main record, iPhone), **Record S** (Samsung), **Record 
    - Notify me on this phone: on. **Save**.
    - Expected: "Weekly reminder saved." and "Set to alert this phone even when ParkProof is closed..."
    - Write the fire time (start minus 15 minutes) in the ledger. It should land at about 1:17, during J's desktop part.
-3. Go Home. Expected: the weekly row shows "Next: Test sweep, 7:35 pm" (within 24 hours, so it shows inline).
+3. Go Home. Expected: the weekly row shows "Next: Test sweep, 7:35 pm" (today, so the time shows alone, while a reminder on another day reads like "Next: Test sweep, Tue 29 Dec, 7:35 pm", as the weekly list writes it).
 4. Open the rule, **Add to calendar**.
    - Expected: iOS shows the event with **Add All** or opens Calendar. Expected event: "Test sweep" today at your times, **repeats every week** on that day, an alert 15 minutes before, and notes with the council line and the reliability line.
    - If nothing happens in the Home Screen app, note it. Don't chase it.
@@ -293,7 +294,7 @@ Makes: **Record A** (the main record, iPhone), **Record S** (Samsung), **Record 
 
 **Pass**
 - [ ] List shows the zone note, council note and reliability line
-- [ ] iPhone rule saved for push; home row shows the next one inline
+- [ ] iPhone rule saved for push; home row shows the next one, the time alone for today
 - [ ] iPhone `.ics` imports as a weekly repeating event with the alert
 - [ ] Samsung `.ics` imports in Samsung Calendar
 - [ ] Pause, resume and delete behave and say the calendar keeps its copy
@@ -307,7 +308,9 @@ Needs T7 merged. Uses Record A.
 
 **Share (iPhone, 2 min)**
 1. Home: the active card for Record A has a Share icon. Tap it. Expected confirm: "Anyone with this link can see where the car is parked, who parked it and until when. It works for anyone it's forwarded to, and you can't switch it off." Cancel.
-2. Open Record A, **Share where the car is**. Same confirm. **Share link**. Send it to Android 2 in your chat app.
+2. Open Record A, **Share where the car is**. Same confirm.
+   - Before you share, drag up and down on the sheet and on the dim behind it. Expected: the record behind stays still (a short bounce that springs back is fine).
+   - **Share link**. Send it to Android 2 in your chat app.
 
 **Receive (Android 2, 4 min)**
 3. Tap the link. It opens in Chrome.
@@ -377,7 +380,7 @@ Needs T7 merged. Uses Record A.
 10. Desktop, Record A. **Export as PDF**. Then **Download evidence file** with "Include permit details" unticked.
     - Expected: `parkproof-evidence-` plus 8 characters `.json` in Downloads. No "signed photos aren't on this device" note, because the desktop fetches them from your cloud copy. If the note shows, write down its count.
 11. Copy the file into your empty PowerShell folder and rename it `evidence.json` (the verify page uses that name).
-12. Open www.parkproof.com.au/verify/ and follow **Using the evidence file instead of the PDF**, "In PowerShell":
+12. Open www.parkproof.com.au/verify/ and follow **Using the evidence file instead of the PDF**, "In PowerShell" (it is below the page's new first section, "Check it in your browser", which step 18 uses):
     ```powershell
     $e = Get-Content evidence.json -Raw | ConvertFrom-Json
     [IO.File]::WriteAllBytes((Join-Path $PWD 'link0-payload.txt'), [Convert]::FromBase64String($e.links[0].canonical_payload_base64))
@@ -404,6 +407,11 @@ Needs T7 merged. Uses Record A.
     - Expected: the hash appears in the signed payload of the link that `signed_in` names (Ctrl+F in that link's payload text).
 16. Tamper check: change one character in `link0-payload.txt` in Notepad, save, run the openssl command again. Expected: `Verification failure`.
 17. Optional (2 min): Record P's evidence file, unticked then ticked. Expected: unticked, its permit photo shows `withheld_permit` and no permit details. Ticked, the photo bytes and the permit details are in.
+18. Optional (3 min): back on /verify/, **Check an evidence file** in the first section, then **Choose evidence file** and `evidence.json`.
+    - Expected: the file name, then "All N signatures are valid..." (or "...Some photos aren't in this file..." if a photo wasn't on the phone). Each part: "Signed by ParkProof at ... AEDT" and "Signature valid...". Each photo: "This photo matches its signed fingerprint." Nothing is uploaded.
+    - Choose the PDF instead. Expected: "This file is a PDF, so it can't be checked here..."
+    - Copy `evidence.json`, change one character inside its first `canonical_payload` text in Notepad, and choose the copy. Expected: "This file can't be checked. It isn't a ParkProof evidence file, or it was changed so it can't be read."
+    - Its Back goes to ParkProof's Home, and the browser's Back then returns to /verify.
 
 **Pass**
 - [ ] Departure sheet takes return photos; Confirm closes at once
@@ -412,6 +420,7 @@ Needs T7 merged. Uses Record A.
 - [ ] Record A's reminder cancelled and never arrives
 - [ ] Evidence file complete on the desktop
 - [ ] `Verified OK` from the evidence file and from the PDF with `certutil`; chain hash and photo hash match; a changed payload fails
+- [ ] (Optional) The browser check calls `evidence.json` valid, names the PDF as a PDF and can't read the changed copy
 
 ---
 
@@ -441,6 +450,8 @@ Needs T7 merged. Uses Record A.
 6. Put the time back to step 3. **Draft an appeal with this record**.
    - Expected: no second photo step, one draft (not two), and no "Strong evidence" style label.
    - Read the draft. It must not say "verified", "GPS-verified", or that the signature proves when the car arrived, left or where it was. Note any sentence that does.
+   - Expected: neither the letter nor the note to you calls the I've left tap a departure time. The note says "the time you tapped I've left". Note any sentence that doesn't.
+   - Expected: the letter's box grows with the letter (no scrolling inside it), and the caution "The AI draft is a starting point..." sits above the letter, not under the buttons.
 7. **Export evidence PDF**. Expected: Record A's PDF opens.
 
 **Copy check (4 min: 2 on the iPhone, 2 on the desktop)**
@@ -456,6 +467,7 @@ Needs T7 merged. Uses Record A.
    - Expected on /accuracy/: the method, and a plain line that the first numbers appear once a held-out set is labelled. Linked from the landing footer only.
 10. Paste https://www.parkproof.com.au/?v=11 into a chat. Expected: the preview card's image has no "verified" claim.
 11. iPhone: switch the language to Tiếng Việt, open Record A and Settings, and look for the long em-dash. Switch back to English.
+    - Expected: Record A's dates and times are in Vietnamese (the zone stays AEDT) and its AI confidence is translated. In the installed app the switch is instant and needs no connection.
 
 **Clean-up (not counted)**
 - Delete "Test sweep" and "Test sweep 2". Keep the clearway rule from F only if you want tonight's or tomorrow's alert as a bonus check.
@@ -467,7 +479,7 @@ Needs T7 merged. Uses Record A.
 - [ ] Notice fields read, no registration field, date and time editable
 - [ ] Before and after comparison lines are factual and say what the signature can't show
 - [ ] Driver and handover lines appear from real records
-- [ ] Appeal draft has no verdict label and no "verified" or "proves" claims
+- [ ] Appeal draft has no verdict label and no "verified" or "proves" claims, and never calls the tap a departure time
 - [ ] No em-dashes and no banned claims in the PDF, landing, verify, accuracy pages or one other language
 
 ---
@@ -505,7 +517,7 @@ A reminder counts as late when it lands more than 5 minutes after its time with 
 **Fix later** (fix list, not blockers): copy nits, a calendar app that won't import a file, AI misreads of staged photos, layout polish, the PowerShell snags in J12 if `Verified OK` was still reachable.
 
 **Known limits, not failures:**
-- A record deleted on one device stays on the other device, and can come back at that device's next app start. The pull on return is pull-only on purpose.
+- A record deleted on one device goes from the driver's other signed-in devices at their next sync (app start, sign-in, or coming back to the app after a minute), once the Lambda is deployed and both devices run this version. An older app version keeps its copy and its uploads of it are refused. A delete made offline or signed out never reaches the server, as before.
 - Daylight saving changes can't be field tested in November. The next one is April 2027. Unit tests cover both changes.
 - Workday mode (T6a) has no screens and is off in production. The accuracy harness (T9) has no phone surface beyond the /accuracy/ page.
 
