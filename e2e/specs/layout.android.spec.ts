@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { test, expect, t, photos, escapeRegExp, APP_PATH } from '../support/test'
-import { quickNoSignRecord, startNoSignRecord } from '../support/area-fixes'
+import { phoneBack, quickNoSignRecord, startNoSignRecord } from '../support/area-fixes'
 import { leading, lt, waitForHomeIn, whole } from '../support/area-kd'
 import { REPO_ROOT } from '../support/env'
 
@@ -261,6 +261,91 @@ test('[layout][RESP-08] at 200% the welcome screen fits in Greek and Italian, br
     expect(new Set(await tileLefts(page)).size, `${code} on a Pixel 7: the three tiles side by side`).toBe(3)
   }
 })
+
+/** 200% text, as a phone's largest text gives it: a 32 px default font size (Chromium's own setting). */
+async function textAt200(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } })
+}
+
+interface LargeTextHome {
+  rows: { title: string; columnEm: number; lines: number; labelCut: boolean }[]
+  brandLines: number
+  sideways: number
+}
+
+/** Home's rows as laid out: each title column (icon and title) in the title's own em, each title's lines, a cut label, and the brand's lines. */
+function largeTextHome(page: Page): Promise<LargeTextHome> {
+  return page.evaluate(() => {
+    const lines = (el: Element) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
+    const rows = [...document.querySelectorAll('nav button.gf-card')].map((row) => {
+      const column = row.querySelector(':scope > span')!
+      const title = column.querySelector('span.block')!
+      const label = row.querySelectorAll(':scope > span')[1]
+      return {
+        title: (title.textContent ?? '').trim(),
+        columnEm: column.getBoundingClientRect().width / parseFloat(getComputedStyle(title).fontSize),
+        lines: lines(title),
+        labelCut: !!label && label.scrollWidth > label.clientWidth + 1,
+      }
+    })
+    const root = document.scrollingElement!
+    return { rows, brandLines: lines(document.querySelector('h1')!), sideways: root.scrollWidth - root.clientWidth }
+  })
+}
+
+/** History's rows: each record's date and address lines, and whether either is cut. */
+function largeTextHistory(page: Page): Promise<{ cut: string[]; rows: number; sideways: number }> {
+  return page.evaluate(() => {
+    const rows = [...document.querySelectorAll('button.gf-card.bg-white')]
+    const cut = rows.flatMap((row) =>
+      [row.querySelector('p.font-medium'), row.querySelector('p.text-xs.text-ink-700')]
+        .filter((p): p is HTMLParagraphElement => !!p && p.scrollWidth > p.clientWidth + 1)
+        .map((p) => (p.textContent ?? '').trim()),
+    )
+    const root = document.scrollingElement!
+    return { cut, rows: rows.length, sideways: root.scrollWidth - root.clientWidth }
+  })
+}
+
+// R3-01 and V-M1 (review of 28 Dec): at 200% text or zoom, Home's rows left each title 38 px beside a label
+// that kept 45% of the row, so RESP-08's word breaking split "History" over four lines ("Hi / st / or / y"),
+// the labels were cut ("2 s…") and the header read "ParkPro / of". History's rows cut every record's date and
+// address to a few letters beside a thumbnail twice the size.
+for (const code of ['en', 'el', 'it']) {
+  test(`[layout][RESP-08] at 200% zoom and 200% text Home's rows keep their titles whole and History shows each date and address, in ${code}`, async ({ app, page }) => {
+    await app.open()
+    await quickNoSignRecord(app)
+    await quickNoSignRecord(app)
+    if (code !== 'en') await openIn(page, code)
+    for (const size of ['195 x 422 (a 390 px phone at 200% zoom)', '390 x 844 with 200% text'] as const) {
+      if (size.startsWith('195')) {
+        await page.setViewportSize({ width: 195, height: 422 })
+      } else {
+        await textAt200(page)
+        await page.setViewportSize({ width: 390, height: 844 })
+      }
+      await expect(page.locator('nav button.gf-card').first()).toBeVisible()
+      const home = await largeTextHome(page)
+      expect.soft(home.sideways, `${size}: no sideways scroll on Home`).toBeLessThanOrEqual(0)
+      expect.soft(home.brandLines, `${size}: "ParkProof" on one line`).toBe(1)
+      expect(home.rows.length, `${size}: Home's rows`).toBeGreaterThanOrEqual(3)
+      expect.soft(home.rows[0].lines, `${size}: "${home.rows[0].title}" on one line`).toBe(1)
+      for (const row of home.rows) {
+        expect.soft(row.columnEm, `${size}: "${row.title}" has at least 6em`).toBeGreaterThanOrEqual(6)
+        expect.soft(row.labelCut, `${size}: "${row.title}" keeps its label whole`).toBe(false)
+      }
+      await page.locator('nav button.gf-card').first().click()
+      await expect(page.locator('button.gf-card.bg-white').first()).toBeVisible()
+      const history = await largeTextHistory(page)
+      expect(history.rows, `${size}: History lists both records`).toBeGreaterThanOrEqual(2)
+      expect.soft(history.cut, `${size}: no date or address cut in History`).toEqual([])
+      expect.soft(history.sideways, `${size}: no sideways scroll in History`).toBeLessThanOrEqual(0)
+      await phoneBack(page)
+      await expect(page.locator('nav button.gf-card').first()).toBeVisible()
+    }
+  })
+}
 
 // INT-12: letter-spacing and capitals pulled Hindi and Punjabi letters apart, and 12 px Indic text was
 // hard to read in sun.

@@ -30,15 +30,30 @@ const SAVED = 'parkproof.language'
 const saved = () => localStorage.getItem(SAVED)
 let files: LanguageFiles
 
-/** A fresh start of the app's i18n: a saved language, an address, and English on the page. */
-async function start({ savedLanguage, url = '/app/' }: { savedLanguage?: string; url?: string } = {}): Promise<I18nModule> {
+/**
+ * A fresh start of the app's i18n: a saved language, an address, English on
+ * the page, and the browser's language list when given (navigator.languages,
+ * with navigator.language its first entry).
+ */
+async function start({
+  savedLanguage,
+  url = '/app/',
+  browser,
+}: { savedLanguage?: string; url?: string; browser?: string[] } = {}): Promise<I18nModule> {
   localStorage.clear()
   if (savedLanguage) localStorage.setItem(SAVED, savedLanguage)
   window.history.replaceState(null, '', url)
   document.documentElement.lang = 'en'
+  if (browser) {
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(browser)
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue(browser[0])
+  }
   vi.resetModules()
   return (await import('./i18n')) as I18nModule
 }
+
+/** Every language file fetched so far, all eight together. */
+const fetchesOfAll = () => ['zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa'].reduce((sum, code) => sum + files.of(code).fetches, 0)
 
 beforeEach(() => {
   files = stubLanguageFiles()
@@ -127,6 +142,125 @@ describe('at startup', () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(mod.default.language).toBe('it')
     expect(saved()).toBe('it')
+  })
+})
+
+// Safari on an iPhone lists region tags only (['ko-KR'], or ['ko-KR', 'en-AU']),
+// and the detector adds index.html's 'en' at the end. i18next takes the first
+// exact match anywhere in the list before it tries base languages, so every
+// such first visit opened in English and saved it for good (review R5-01).
+describe("a first visit, by the browser's language list", () => {
+  it("Safari's ['ko-KR', 'en-AU'], with no bare code: Korean downloads and shows, and is saved", async () => {
+    files.hold('ko')
+    const mod = await start({ browser: ['ko-KR', 'en-AU'] })
+    expect(saved(), 'saved while it downloads').toBe('ko')
+    expect(mod.default.language).toBe('en')
+    files.release('ko')
+    await vi.waitFor(() => expect(mod.default.language).toBe('ko'))
+    expect(document.documentElement.lang).toBe('ko')
+    expect(mod.default.t('language.title')).toBe('언어')
+    expect(files.of('ko').fetches).toBe(1)
+  })
+
+  it("a language the app hasn't got can't pre-empt a later one it has: ['pt-BR', 'el-GR'] opens in Greek", async () => {
+    const mod = await start({ browser: ['pt-BR', 'el-GR'] })
+    await mod.waitForStartupLanguage(60_000)
+    expect(mod.default.language).toBe('el')
+    expect(mod.default.t('language.title')).toBe('Γλώσσα')
+    expect(saved()).toBe('el')
+  })
+
+  it("none of the app's languages: ['pt-BR'] opens in English, saves 'en' and downloads nothing", async () => {
+    const mod = await start({ browser: ['pt-BR'] })
+    await mod.waitForStartupLanguage(60_000)
+    expect(mod.default.language).toBe('en')
+    expect(saved()).toBe('en')
+    expect(fetchesOfAll()).toBe(0)
+  })
+
+  it("Traditional Chinese stays English, Chrome's bare 'zh' with it: ['zh-TW', 'zh', 'en-US', 'en']", async () => {
+    const mod = await start({ browser: ['zh-TW', 'zh', 'en-US', 'en'] })
+    await mod.waitForStartupLanguage(60_000)
+    expect(mod.default.language).toBe('en')
+    expect(saved()).toBe('en')
+    expect(fetchesOfAll()).toBe(0)
+  })
+
+  it("Shahmukhi Punjabi stays English: ['pa-Arab-PK']", async () => {
+    const mod = await start({ browser: ['pa-Arab-PK'] })
+    await mod.waitForStartupLanguage(60_000)
+    expect(mod.default.language).toBe('en')
+    expect(saved()).toBe('en')
+    expect(fetchesOfAll()).toBe(0)
+  })
+
+  it("Simplified Chinese as an iPhone writes it: ['zh-Hans-AU', 'en-AU'] opens in Simplified Chinese", async () => {
+    const mod = await start({ browser: ['zh-Hans-AU', 'en-AU'] })
+    await mod.waitForStartupLanguage(60_000)
+    expect(mod.default.language).toBe('zh-CN')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    expect(mod.default.t('language.title')).toBe('语言')
+    expect(saved()).toBe('zh-CN')
+  })
+
+  it("a saved language still wins over the browser's", async () => {
+    const mod = await start({ savedLanguage: 'it', browser: ['ko-KR', 'en-AU'] })
+    await mod.waitForStartupLanguage(60_000)
+    expect(mod.default.language).toBe('it')
+    expect(saved()).toBe('it')
+    expect(files.of('ko').fetches).toBe(0)
+  })
+
+  it("the landing chip's ?lng= still comes first, over a saved language and the browser's", async () => {
+    const mod = await start({ url: '/app/?lng=ko', savedLanguage: 'en', browser: ['el-GR'] })
+    await mod.waitForStartupLanguage(60_000)
+    expect(mod.default.language).toBe('ko')
+    expect(saved()).toBe('ko')
+    expect(files.of('el').fetches).toBe(0)
+  })
+
+  it('detectedMatch maps each tag to the app code, and leaves Traditional Chinese, Shahmukhi and a bare zh alone', async () => {
+    const { detectedMatch } = await start()
+    const cases: Array<[string, string | null]> = [
+      ['ko-KR', 'ko'],
+      ['ko', 'ko'],
+      ['el-GR', 'el'],
+      ['hi-IN', 'hi'],
+      ['vi-VN', 'vi'],
+      ['id-ID', 'id'],
+      ['it-IT', 'it'],
+      ['en-AU', 'en'],
+      ['en_US', 'en'],
+      ['pa', 'pa'],
+      ['pa-IN', 'pa'],
+      ['pa-Guru-IN', 'pa'],
+      ['pa-Guru-PK', 'pa'],
+      ['zh-CN', 'zh-CN'],
+      ['zh-cn', 'zh-CN'],
+      ['zh-SG', 'zh-CN'],
+      ['zh-Hans', 'zh-CN'],
+      ['zh-Hans-CN', 'zh-CN'],
+      ['zh-Hans-AU', 'zh-CN'],
+      ['zh-Hans-HK', 'zh-CN'],
+      ['zh', null],
+      ['zh-TW', null],
+      ['zh-tw', null],
+      ['zh-HK', null],
+      ['zh-MO', null],
+      ['zh-Hant', null],
+      ['zh-Hant-TW', null],
+      ['zh-Hant-HK', null],
+      ['zh-Hant-AU', null],
+      ['zh-TW-u-ca-roc', null],
+      ['pa-Arab', null],
+      ['pa-Arab-PK', null],
+      ['pa-Arab-IN', null],
+      ['pa-PK', null],
+      ['pt-BR', null],
+      ['xx', null],
+      ['', null],
+    ]
+    expect(cases.map(([tag]) => [tag, detectedMatch(tag)])).toEqual(cases)
   })
 })
 

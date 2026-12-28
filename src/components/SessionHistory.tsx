@@ -195,7 +195,11 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                 onClick={() => onOpen(s)}
                 className="gf-card text-left bg-white hover:bg-paper-50 p-4 transition-colors"
               >
-                <div className="flex items-start gap-3">
+                {/* At 200% text (or a larger default size) the thumbnail goes
+                    above the words and the date and address wrap: beside a
+                    thumbnail twice the size they were cut to "Mo…" and
+                    "Degr…" (review of 28 Dec, V-M1). */}
+                <div className="flex items-start gap-3 max-[18.75em]:flex-col">
                   {/* Thumbnail priority for the row: sign photo (translated
                       records) → surroundings photo (no-sign) → car photo →
                       placeholder square (no photo, or its bytes aren't on
@@ -232,7 +236,7 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                           }
                         />
                       )}
-                      <p className="font-medium text-ink-900 truncate">
+                      <p className="font-medium text-ink-900 truncate max-[18.75em]:whitespace-normal">
                         {arrival.toLocaleDateString(dateLocaleFor(language), {
                           timeZone,
                           weekday: 'short',
@@ -248,7 +252,7 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                       </p>
                     </div>
                     {s.location?.address && (
-                      <p className="text-xs text-ink-700 mt-0.5 truncate">{s.location.address}</p>
+                      <p className="text-xs text-ink-700 mt-0.5 truncate max-[18.75em]:whitespace-normal">{s.location.address}</p>
                     )}
                     {/* The sign's rules are the reader's English (audit A11Y-06). */}
                     <p className="text-xs text-ink-600 mt-0.5 line-clamp-2">

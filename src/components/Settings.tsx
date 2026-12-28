@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/use-auth'
 import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { isStorageFullError, loadProfile, saveProfile } from '../lib/storage'
+import { dateLocaleFor } from '../lib/time-format'
 import {
   DRIVER_NAME_MAX,
   MAX_SAVED_PERMITS,
@@ -50,11 +51,12 @@ const EMPTY_FORM: PermitForm = { type: null, state: '', area: '', expires_on: ''
 /**
  * A 'YYYY-MM-DD' date in the app's language, as printed on the permit (no
  * time zone involved). English uses Australian date order, as elsewhere in
- * the app.
+ * the app, and so does a language whose month names the browser lacks
+ * (dateLocaleFor: Punjabi in Chromium wrote "2026 M12 15").
  */
 function formatPermitDate(date: string, language: string): string {
   const [y, m, d] = date.split('-').map(Number)
-  const locale = language === 'en' || language.startsWith('en-') ? 'en-AU' : language
+  const locale = dateLocaleFor(language)
   try {
     return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
       new Date(Date.UTC(y, m - 1, d)),
