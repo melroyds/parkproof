@@ -1,21 +1,23 @@
 // @vitest-environment happy-dom
 //
 // The one-time backup prompt (build spec T2, item 12): after the first
-// signed photo, once, add to Home Screen or sign in to back up, with
-// Safari's 7-day reason. Never for a driver who is signed in or uses the
-// Home Screen app, never before a photo is signed, and never twice. It
-// counts as shown only once the driver closed it or acted on it (round 2,
-// M2). Rendered on its own here, with no system back running, it opens at
-// once; when it may open in the app is covered in lib/use-back-nav.test.tsx
-// and the app-back-nav tests.
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+// signed photo, once, add to Home Screen or sign in to back up, with the
+// reason for the driver's browser (design audit F37). Never for a driver
+// who is signed in or uses the Home Screen app, never before a photo is
+// signed, and never twice. It counts as shown only once the driver closed
+// it or acted on it (round 2, M2). Rendered on its own here, with no system
+// back running, it opens at once; when it may open in the app is covered in
+// lib/use-back-nav.test.tsx and the app-back-nav tests.
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import { BACKUP_PROMPT_KEY, backupPromptShown, shouldOfferBackup } from '../lib/backup-prompt'
 import { saveSession, setArrivalSignature } from '../lib/storage'
 import { clickOn } from '../lib/test-support/click-on'
+import { listenForInstallOffer, resetInstallOfferForTests } from '../lib/install-offer'
 import type { ParkingSession, SignatureBundle } from '../types'
 import BackupPrompt from './BackupPrompt'
+import Icon from './Icon'
 
 function record(overrides: Partial<ParkingSession> = {}): ParkingSession {
   return {
@@ -86,7 +88,9 @@ describe('BackupPrompt', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(screen.getByText(i18n.t('backupPrompt.title'))).toBeTruthy()
-    expect(screen.getByText(/Safari can clear a site's data after 7 days without a visit/)).toBeTruthy()
+    // Not Safari here, so no Safari: the records are in this browser only (design audit F37).
+    expect(screen.getByText(i18n.t('backupPrompt.bodyOther'))).toBeTruthy()
+    expect(dialog.textContent).not.toMatch(/Safari/)
     // On screen is not seen yet: only the driver's own close counts.
     expect(backupPromptShown()).toBe(false)
 
@@ -165,7 +169,7 @@ describe('BackupPrompt', () => {
     document.body.append(target)
     render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} returnFocus={() => target} />)
     // On the card itself nothing is stopped, and nothing closes.
-    expect(clickOn(screen.getByText(i18n.t('backupPrompt.body')))).toBe(true)
+    expect(clickOn(screen.getByText(i18n.t('backupPrompt.bodyOther')))).toBe(true)
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(clickOn(screen.getByRole('dialog'))).toBe(false)
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -290,7 +294,8 @@ describe('BackupPrompt', () => {
     render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(homeScreenLines()).toEqual([])
-    expect(screen.getByText(/Safari can clear a site's data after 7 days without a visit/)).toBeTruthy()
+    expect(screen.getByText(i18n.t('backupPrompt.bodyOther'))).toBeTruthy()
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/Safari/)
     expect(screen.getByRole('button', { name: i18n.t('backupPrompt.signIn') })).toBeTruthy()
     expect(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') })).toBeTruthy()
   })
@@ -302,5 +307,130 @@ describe('BackupPrompt', () => {
     saveSession(record({ signature: LINK0 }))
     render(<BackupPrompt enabled signedIn={false} canSignIn onSignIn={() => {}} />)
     expect(homeScreenLines()).toEqual([i18n.t('backupPrompt.homeScreenOther')])
+  })
+})
+
+// Design audit F37: the prompt warned about Safari on Android and computers
+// too, under a warning sign, and its only button was Sign in, for what
+// adding ParkProof to the Home Screen solves.
+describe('BackupPrompt for the driver\'s browser', () => {
+  const IPHONE_SAFARI =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+  const IPHONE_CHROME =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/148.0.0.0 Mobile/15E148 Safari/604.1'
+  const ANDROID =
+    'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Mobile Safari/537.36'
+  const DESKTOP =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
+
+  function open(ua: string, canSignIn = true) {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua)
+    saveSession(record({ signature: LINK0 }))
+    render(<BackupPrompt enabled signedIn={false} canSignIn={canSignIn} onSignIn={() => {}} />)
+    return screen.getByRole('dialog')
+  }
+
+  it('Safari on an iPhone: Safari can clear the records if ParkProof is not opened for a while, with no number of days', () => {
+    const dialog = open(IPHONE_SAFARI)
+    expect(screen.getByText(i18n.t('backupPrompt.bodySafari'))).toBeTruthy()
+    expect(i18n.t('backupPrompt.bodySafari')).toMatch(/Safari/)
+    expect(dialog.textContent).not.toMatch(/7 days/)
+    // Its two ways: the Home Screen, and signing in.
+    expect(screen.getByText(i18n.t('backupPrompt.homeScreenIos'))).toBeTruthy()
+    expect(screen.getByRole('button', { name: i18n.t('backupPrompt.signIn') })).toBeTruthy()
+    expect(screen.getByRole('button', { name: i18n.t('backupPrompt.dismiss') })).toBeTruthy()
+  })
+
+  it.each([
+    ['Chrome on an iPhone', IPHONE_CHROME],
+    ['Chrome on Android', ANDROID],
+    ['a computer', DESKTOP],
+  ])('%s: no Safari in what it says', (_name, ua) => {
+    const dialog = open(ua)
+    expect(screen.getByText(i18n.t('backupPrompt.bodyOther'))).toBeTruthy()
+    expect(screen.queryByText(i18n.t('backupPrompt.bodySafari'))).toBeNull()
+    // The body is the one line that gives the reason: it names no Safari.
+    expect(document.getElementById('backup-body')?.textContent).not.toMatch(/Safari/)
+    if (ua !== IPHONE_CHROME) expect(dialog.textContent).not.toMatch(/Safari/)
+  })
+
+  it('carries a photo, not a warning sign', () => {
+    const dialog = open(ANDROID)
+    const drawn = (name: Parameters<typeof Icon>[0]['name']) => {
+      const holder = document.createElement('div')
+      const view = render(<Icon name={name} className="w-5 h-5" />, { container: holder })
+      const svg = holder.querySelector('svg')!.innerHTML
+      view.unmount()
+      return svg
+    }
+    const icon = dialog.querySelector('svg')!.innerHTML
+    expect(icon).toBe(drawn('gallery'))
+    expect(icon).not.toBe(drawn('warning'))
+  })
+
+  describe('where the browser offers the install (Chrome on Android)', () => {
+    let stop: () => void
+    let outcome: 'accepted' | 'dismissed'
+    let prompt: ReturnType<typeof vi.fn>
+    beforeEach(() => {
+      resetInstallOfferForTests()
+      stop = listenForInstallOffer(window)
+      outcome = 'dismissed'
+      prompt = vi.fn(async () => {})
+    })
+    afterEach(() => {
+      stop()
+      resetInstallOfferForTests()
+    })
+    function offerInstall() {
+      const event = new Event('beforeinstallprompt', { cancelable: true })
+      // userChoice is read when the driver answers, so each test sets its outcome first.
+      Object.assign(event, { platforms: ['web'], prompt })
+      Object.defineProperty(event, 'userChoice', { get: () => Promise.resolve({ outcome }) })
+      act(() => {
+        window.dispatchEvent(event)
+      })
+    }
+
+    it('adding to the Home Screen is a button that opens the browser\'s own dialog, in place of the menu line', async () => {
+      offerInstall()
+      open(ANDROID)
+      expect(screen.queryByText(i18n.t('installPrompt.androidBody'))).toBeNull()
+      outcome = 'accepted'
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('backupPrompt.addToHomeScreen') }))
+      expect(prompt).toHaveBeenCalledTimes(1)
+      // Installed: the prompt has done its job, and counts as seen.
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(backupPromptShown()).toBe(true)
+    })
+
+    it('declined: the prompt stays, the menu line comes back, and focus goes to Sign in', async () => {
+      offerInstall()
+      open(ANDROID)
+      const add = screen.getByRole('button', { name: i18n.t('backupPrompt.addToHomeScreen') })
+      add.focus()
+      fireEvent.click(add)
+      await waitFor(() => expect(screen.queryByRole('button', { name: i18n.t('backupPrompt.addToHomeScreen') })).toBeNull())
+      expect(screen.getByRole('dialog')).toBeTruthy()
+      expect(screen.getByText(i18n.t('installPrompt.androidBody'))).toBeTruthy()
+      expect(backupPromptShown()).toBe(false)
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: i18n.t('backupPrompt.signIn') }))
+    })
+
+    it('a second tap while the browser\'s dialog is open asks it nothing more, and the button keeps focus', async () => {
+      let answer!: () => void
+      prompt = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)))
+      offerInstall()
+      open(ANDROID)
+      const add = screen.getByRole('button', { name: i18n.t('backupPrompt.addToHomeScreen') }) as HTMLButtonElement
+      add.focus()
+      fireEvent.click(add)
+      fireEvent.click(add)
+      expect(prompt).toHaveBeenCalledTimes(1)
+      expect(add.disabled).toBe(false)
+      expect(add.getAttribute('aria-disabled')).toBe('true')
+      expect(document.activeElement).toBe(add)
+      await act(async () => answer())
+    })
   })
 })

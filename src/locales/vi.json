@@ -1594,7 +1594,10 @@
     "homeScreenIos": "Thêm ParkProof vào Màn hình chính: nhấn Chia sẻ, rồi chọn 'Thêm vào Màn hình chính'. Các bản ghi bạn lưu từ ứng dụng trên Màn hình chính sẽ ở lại trong ứng dụng. Các bản ghi đã lưu trong Safari vẫn ở trong Safari và không chuyển sang ứng dụng.",
     "homeScreenOther": "Thêm ParkProof vào Màn hình chính từ menu của trình duyệt ('Cài đặt ứng dụng' hoặc 'Thêm vào Màn hình chính').",
     "signIn": "Đăng nhập để sao lưu",
-    "dismiss": "Để sau"
+    "dismiss": "Để sau",
+    "bodySafari": "Các bản ghi và ảnh đã ký của bạn chỉ được lưu trong trình duyệt này. Safari có thể xóa chúng nếu bạn không mở ParkProof trong một thời gian.",
+    "bodyOther": "Các bản ghi và ảnh đã ký của bạn chỉ được lưu trong trình duyệt này, trên thiết bị này. Xóa dữ liệu của trình duyệt sẽ xóa cả chúng.",
+    "addToHomeScreen": "Thêm vào Màn hình chính"
   },
   "evidenceFile": {
     "download": "Tải tệp bằng chứng",

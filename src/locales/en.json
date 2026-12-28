@@ -1594,7 +1594,10 @@
     "homeScreenIos": "Add ParkProof to your Home Screen: tap Share, then Add to Home Screen. Records you save from the Home Screen app stay with the app. Records already saved in Safari stay in Safari and don't move to the app.",
     "homeScreenOther": "Add ParkProof to your Home Screen from your browser's menu (Install app, or Add to Home screen).",
     "signIn": "Sign in to back up",
-    "dismiss": "Not now"
+    "dismiss": "Not now",
+    "bodySafari": "Your records and their signed photos are kept only in this browser. Safari can clear them if you don't open ParkProof for a while.",
+    "bodyOther": "Your records and their signed photos are kept only in this browser, on this device. Clearing the browser's data deletes them.",
+    "addToHomeScreen": "Add to Home Screen"
   },
   "evidenceFile": {
     "download": "Download evidence file",

@@ -1594,7 +1594,10 @@
     "homeScreenIos": "把 ParkProof 添加到主屏幕：点击分享按钮，然后选择“添加到主屏幕”。从主屏幕应用保存的记录会留在应用中。已经在 Safari 中保存的记录仍留在 Safari 中，不会转到应用里。",
     "homeScreenOther": "从浏览器菜单把 ParkProof 添加到主屏幕（“安装应用”或“添加到主屏幕”）。",
     "signIn": "登录以备份",
-    "dismiss": "以后再说"
+    "dismiss": "以后再说",
+    "bodySafari": "你的记录和已签名的照片只保存在这个浏览器里。如果你一段时间没有打开 ParkProof，Safari 可能会清除它们。",
+    "bodyOther": "你的记录和已签名的照片只保存在这台设备的这个浏览器里。清除浏览器数据会删除它们。",
+    "addToHomeScreen": "添加到主屏幕"
   },
   "evidenceFile": {
     "download": "下载证据文件",

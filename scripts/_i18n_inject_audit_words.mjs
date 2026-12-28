@@ -37,6 +37,25 @@
  *     says the same). Each locale keeps its own words for cloud, record and
  *     photo, from its privacy.rightsDelete.
  *
+ * The backup prompt (audit F37, BackupPrompt.tsx). Its one body warned that
+ * Safari clears a site's data after 7 days, on Android and computers too,
+ * under a warning sign. backupPrompt.body can't be rewritten here (the T10
+ * review's el.json carries it) or removed, so it stays in the files, unused.
+ *   ADDITIONS:
+ *   - `backupPrompt.bodySafari` (legal): Safari on an iPhone or iPad tab.
+ *     Safari can clear the records if ParkProof isn't opened for a while,
+ *     with no number of days: WebKit counts 7 days of Safari use, not of the
+ *     calendar, so "after 7 days" could be wrong either way.
+ *   - `backupPrompt.bodyOther` (legal): every other browser. No Safari: the
+ *     records are in this browser on this device only, and clearing the
+ *     browser's data deletes them.
+ *   - `backupPrompt.addToHomeScreen`: the button that opens the browser's
+ *     own install dialog, where the browser has offered it (Chrome on
+ *     Android), in place of the menu instruction. The words of each locale's
+ *     own Home Screen line (backupPrompt.homeScreenOther and homeScreenIos).
+ *   Each keeps the words of the locale's backup prompt for records, signed
+ *   photos and browser, and zh-CN its full-width punctuation.
+ *
  * Registers as the i18n rules set (CLAUDE.md): el εσύ, id kamu, zh-CN 你,
  * gender-neutral hi and pa. Terms from docs/legal-pdf-review-worksheet.md.
  * None of these keys is printed in a PDF, so the PDF fonts need no new
@@ -80,7 +99,7 @@ const REVIEW = argAfter('--review', join(ROOT, 'scripts', 't10-review'))
 export const LOCALES = ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa']
 
 /** Keys whose wording makes a claim a lawyer should read (docs/legal-review-queue.md). */
-export const LEGAL = new Set(['settings.deleteCopy'])
+export const LEGAL = new Set(['settings.deleteCopy', 'backupPrompt.bodySafari', 'backupPrompt.bodyOther'])
 
 // ── New keys (all 9 locales) ────────────────────────────────────────────
 // This script owns these keys, so a re-run rewrites them to the text below
@@ -97,6 +116,39 @@ export const ADDITIONS = {
     el: 'ΔΙΑΓΡΑΦΗ',
     hi: 'हटाएँ',
     pa: 'ਮਿਟਾਓ',
+  },
+  'backupPrompt.bodySafari': {
+    en: "Your records and their signed photos are kept only in this browser. Safari can clear them if you don't open ParkProof for a while.",
+    'zh-CN': '你的记录和已签名的照片只保存在这个浏览器里。如果你一段时间没有打开 ParkProof，Safari 可能会清除它们。',
+    vi: 'Các bản ghi và ảnh đã ký của bạn chỉ được lưu trong trình duyệt này. Safari có thể xóa chúng nếu bạn không mở ParkProof trong một thời gian.',
+    id: 'Catatan dan foto bertanda tanganmu hanya disimpan di browser ini. Safari bisa menghapusnya kalau kamu tidak membuka ParkProof selama beberapa waktu.',
+    ko: '기록과 서명된 사진은 이 브라우저에만 저장됩니다. 한동안 ParkProof를 열지 않으면 Safari가 이를 지울 수 있습니다.',
+    it: "I tuoi record e le relative foto firmate sono salvati solo in questo browser. Safari può cancellarli se non apri ParkProof per un po' di tempo.",
+    el: 'Οι εγγραφές σου και οι υπογεγραμμένες φωτογραφίες τους φυλάσσονται μόνο σε αυτόν τον browser. Το Safari μπορεί να τις διαγράψει αν δεν ανοίξεις το ParkProof για κάποιο διάστημα.',
+    hi: 'आपके रिकॉर्ड और उनकी हस्ताक्षरित फोटो सिर्फ़ इसी ब्राउज़र में रखी हैं। अगर आप कुछ समय तक ParkProof नहीं खोलते, तो Safari उन्हें मिटा सकता है।',
+    pa: 'ਤੁਹਾਡੇ ਰਿਕਾਰਡ ਅਤੇ ਉਨ੍ਹਾਂ ਦੀਆਂ ਹਸਤਾਖਰਿਤ ਫੋਟੋਆਂ ਸਿਰਫ਼ ਇਸੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਰੱਖੀਆਂ ਹਨ। ਜੇ ਤੁਸੀਂ ਕੁਝ ਸਮੇਂ ਲਈ ParkProof ਨਹੀਂ ਖੋਲ੍ਹਦੇ, ਤਾਂ Safari ਉਨ੍ਹਾਂ ਨੂੰ ਮਿਟਾ ਸਕਦਾ ਹੈ।',
+  },
+  'backupPrompt.bodyOther': {
+    en: "Your records and their signed photos are kept only in this browser, on this device. Clearing the browser's data deletes them.",
+    'zh-CN': '你的记录和已签名的照片只保存在这台设备的这个浏览器里。清除浏览器数据会删除它们。',
+    vi: 'Các bản ghi và ảnh đã ký của bạn chỉ được lưu trong trình duyệt này, trên thiết bị này. Xóa dữ liệu của trình duyệt sẽ xóa cả chúng.',
+    id: 'Catatan dan foto bertanda tanganmu hanya disimpan di browser ini, di perangkat ini. Menghapus data browser juga akan menghapusnya.',
+    ko: '기록과 서명된 사진은 이 기기의 이 브라우저에만 저장됩니다. 브라우저 데이터를 지우면 함께 삭제됩니다.',
+    it: 'I tuoi record e le relative foto firmate sono salvati solo in questo browser, su questo dispositivo. Cancellare i dati del browser li elimina.',
+    el: 'Οι εγγραφές σου και οι υπογεγραμμένες φωτογραφίες τους φυλάσσονται μόνο σε αυτόν τον browser, σε αυτή τη συσκευή. Αν διαγράψεις τα δεδομένα του browser, διαγράφονται κι αυτές.',
+    hi: 'आपके रिकॉर्ड और उनकी हस्ताक्षरित फोटो सिर्फ़ इस डिवाइस के इसी ब्राउज़र में रखी हैं। ब्राउज़र का डेटा मिटाने पर वे भी मिट जाती हैं।',
+    pa: 'ਤੁਹਾਡੇ ਰਿਕਾਰਡ ਅਤੇ ਉਨ੍ਹਾਂ ਦੀਆਂ ਹਸਤਾਖਰਿਤ ਫੋਟੋਆਂ ਸਿਰਫ਼ ਇਸ ਡਿਵਾਈਸ ਦੇ ਇਸੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਰੱਖੀਆਂ ਹਨ। ਬ੍ਰਾਊਜ਼ਰ ਦਾ ਡੇਟਾ ਮਿਟਾਉਣ ਨਾਲ ਉਹ ਵੀ ਮਿਟ ਜਾਂਦੀਆਂ ਹਨ।',
+  },
+  'backupPrompt.addToHomeScreen': {
+    en: 'Add to Home Screen',
+    'zh-CN': '添加到主屏幕',
+    vi: 'Thêm vào Màn hình chính',
+    id: 'Tambahkan ke Layar Utama',
+    ko: '홈 화면에 추가',
+    it: 'Aggiungi alla schermata Home',
+    el: 'Προσθήκη στην αρχική οθόνη',
+    hi: 'होम स्क्रीन पर जोड़ें',
+    pa: "ਹੋਮ ਸਕਰੀਨ 'ਤੇ ਜੋੜੋ",
   },
 }
 
@@ -219,6 +271,14 @@ const KEY_RULES = {
   'settings.deleteConfirmLabel': (s, locale) => [s.includes('{{word}}') ? null : `${locale}: the label leaves out {{word}}`],
   'settings.deleteTypoError': (s, locale) => [s.includes('{{word}}') ? null : `${locale}: the typo line leaves out {{word}}`],
   'settings.deleteCopy': (s, locale) => [/S3/.test(s) ? `${locale}: the delete warning names S3` : null],
+  // Safari's line names Safari and no number of days; the other names neither.
+  'backupPrompt.bodySafari': (s, locale) => [
+    s.includes('Safari') ? null : `${locale}: Safari's line must name Safari`,
+    /\d/.test(s) ? `${locale}: Safari's line gives no number of days` : null,
+  ],
+  'backupPrompt.bodyOther': (s, locale) => [
+    /Safari|\d/.test(s) ? `${locale}: the line for other browsers names no Safari and no days` : null,
+  ],
 }
 
 function validate(all) {
