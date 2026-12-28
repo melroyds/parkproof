@@ -3,6 +3,7 @@ import type { ParkingSession } from '../types'
 import { formatCountdownLocalized, formatElapsedLocalized } from '../lib/countdown'
 import { useNow } from '../lib/use-now'
 import { formatExpiryAbsolute } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import Icon from './Icon'
@@ -41,6 +42,8 @@ const URGENCY_STYLES = {
  */
 export default function ActiveSessionsList({ sessions, onBack, onOpen }: Props) {
   const { t } = useTranslation()
+  // Times in the app's language (design audit F25).
+  const language = useAppLanguage()
   const now = useNow(30_000)
 
   return (
@@ -83,6 +86,7 @@ export default function ActiveSessionsList({ sessions, onBack, onOpen }: Props) 
             ? formatExpiryAbsolute(session.expires_at as string, {
                 now: new Date(now),
                 timeZone,
+                language,
               })
             : null
           // Same wording as the home card for a record past its expiry that

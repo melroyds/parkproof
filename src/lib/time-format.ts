@@ -30,11 +30,48 @@ export function formatRelativeLocalized(ms: number, t: TFunction): string {
 
 const DEFAULT_TZ = 'Australia/Melbourne'
 
-/**
- * "10:00 am" in the target timezone.
+/*
+ * Times on screen and times that leave the app (design audit F25).
+ *
+ * Every formatter here writes en-AU by default: "Sun 25 Oct, 1:55 pm AEDT".
+ * That is how every PDF, the evidence file, the appeal drafter's times,
+ * calendar files and notifications write them, in every app language, and
+ * they never pass a language (record-times.ts evidenceTime is the evidence
+ * side's one entry point). A screen passes the app's language (`language`,
+ * useAppLanguage): English keeps the en-AU output byte for byte, and any
+ * other language gets Intl's own words and order for it ("Κυρ 25 Οκτ, 1:55
+ * μ.μ. AEDT", "10月25日周日 13:55 AEDT"), with the zone's short name kept in
+ * English, as it reads on every other screen.
  */
-function formatTime(d: Date, timeZone: string): string {
-  return d.toLocaleTimeString('en-AU', {
+
+/**
+ * The Intl locale a time on screen is written in: null for English (and
+ * for no language, or one Intl doesn't know), whose times keep the app's
+ * own en-AU forms, else the language itself.
+ */
+function screenLocale(language: string | null | undefined): string | null {
+  if (!language || language.toLowerCase().split(/[-_]/)[0] === 'en') return null
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf([language]).length > 0 ? language : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The locale for a date a screen writes with toLocaleString and the like:
+ * en-AU for English, the app's language otherwise (see screenLocale).
+ */
+export function dateLocaleFor(language: string | null | undefined): string {
+  return screenLocale(language) ?? 'en-AU'
+}
+
+/**
+ * "10:00 am" in the target timezone ("10:00 π.μ.", "14:04" on a screen in
+ * another language).
+ */
+function formatTime(d: Date, timeZone: string, language?: string | null): string {
+  return d.toLocaleTimeString(dateLocaleFor(language), {
     hour: 'numeric',
     minute: '2-digit',
     timeZone,
@@ -46,8 +83,14 @@ function formatTime(d: Date, timeZone: string): string {
  * We compose manually because Intl.DateTimeFormat with weekday + numeric
  * date emits different separators on different runtimes ("Mon, 18/05/2026"
  * on some, "Mon., 18/05/2026" on others). Manual avoids the inconsistency.
+ * On a screen in another language, the language's own weekday and numeric
+ * date, in its order ("Δευ 18/5/2026", "2026/5/18周一").
  */
-function formatDayDate(d: Date, timeZone: string): string {
+function formatDayDate(d: Date, timeZone: string, language?: string | null): string {
+  const locale = screenLocale(language)
+  if (locale) {
+    return d.toLocaleDateString(locale, { timeZone, weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' })
+  }
   const weekday = d.toLocaleDateString('en-AU', { timeZone, weekday: 'short' })
   const numeric = d.toLocaleDateString('en-AU', { timeZone })
   return `${weekday} ${numeric}`
@@ -83,18 +126,31 @@ export interface FormattedExpiry {
  */
 export function formatExpiryAbsolute(
   isoOrDate: string | Date,
-  options: { timeZone?: string; now?: Date } = {},
+  options: { timeZone?: string; now?: Date; language?: string | null } = {},
 ): FormattedExpiry {
   const tz = options.timeZone ?? DEFAULT_TZ
   const now = options.now ?? new Date()
   const expires = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate
 
-  const time = formatTime(expires, tz)
+  const time = formatTime(expires, tz, options.language)
   if (isSameDay(expires, now, tz)) {
     return { time, dayDate: null, combined: time }
   }
-  const dayDate = formatDayDate(expires, tz)
-  return { time, dayDate, combined: `${time}, ${dayDate}` }
+  const dayDate = formatDayDate(expires, tz, options.language)
+  const locale = screenLocale(options.language)
+  // Another language puts its day and time in its own order, from Intl.
+  const combined = locale
+    ? expires.toLocaleString(locale, {
+        timeZone: tz,
+        weekday: 'short',
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : `${time}, ${dayDate}`
+  return { time, dayDate, combined }
 }
 
 /**
@@ -123,6 +179,14 @@ export interface FormatInZoneOptions {
    * ("1:55 pm AEDT"), for a line whose day is already shown next to it.
    */
   withDate?: boolean
+  /**
+   * The app's language, for a time shown on screen (design audit F25):
+   * Intl's words and order for it, the zone's short name still in English.
+   * English, or none, is the en-AU form below. Never for what leaves the app
+   * (a PDF, the evidence file, the appeal drafter, a calendar file, a
+   * notification): those stay en-AU in every language.
+   */
+  language?: string | null
 }
 
 /**
@@ -145,6 +209,25 @@ export function formatInZone(
   const withYear = withDate && options.withYear === true
   const date = value instanceof Date ? value : new Date(value)
   if (!Number.isFinite(date.getTime())) return String(value)
+  const locale = screenLocale(options.language)
+  if (locale) {
+    let text: string
+    try {
+      text = new Intl.DateTimeFormat(locale, {
+        timeZone,
+        weekday: withDate ? 'short' : undefined,
+        day: withDate ? 'numeric' : undefined,
+        month: withDate ? 'short' : undefined,
+        year: withYear ? 'numeric' : undefined,
+        hour: 'numeric',
+        minute: '2-digit',
+      }).format(date)
+    } catch {
+      return timeZone === DEFAULT_TZ ? date.toISOString() : formatInZone(date, DEFAULT_TZ, options)
+    }
+    const zone = withZone ? zoneNameInZone(date, timeZone) : ''
+    return zone ? `${text} ${zone}` : text
+  }
   let parts: Intl.DateTimeFormatPart[]
   try {
     parts = new Intl.DateTimeFormat('en-AU', {
@@ -275,21 +358,22 @@ export function hourInZone(value: string | number | Date, timeZone: string): num
  */
 export function formatReminderTimesLine(
   fireAtList: Date[],
-  options: { timeZone?: string; now?: Date; t?: TFunction } = {},
+  options: { timeZone?: string; now?: Date; t?: TFunction; language?: string | null } = {},
 ): string {
   const tz = options.timeZone ?? DEFAULT_TZ
   const now = options.now ?? new Date()
+  const language = options.language
   if (fireAtList.length === 0) return ''
 
   const sameDayAcrossAll = fireAtList.every((d, _i, all) => isSameDay(d, all[0], tz))
   if (sameDayAcrossAll) {
-    const timeList = fireAtList.map((d) => formatTime(d, tz)).join(', ')
+    const timeList = fireAtList.map((d) => formatTime(d, tz, language)).join(', ')
     if (isSameDay(fireAtList[0], now, tz)) return timeList
-    const day = formatDayDate(fireAtList[0], tz)
+    const day = formatDayDate(fireAtList[0], tz, language)
     return options.t ? options.t('reminders.timesOnDay', { times: timeList, day }) : `${timeList} on ${day}`
   }
   // Cross-day reminder bundle — annotate each with its day-date for clarity.
   return fireAtList
-    .map((d) => `${formatTime(d, tz)} (${formatDayDate(d, tz)})`)
+    .map((d) => `${formatTime(d, tz, language)} (${formatDayDate(d, tz, language)})`)
     .join(', ')
 }

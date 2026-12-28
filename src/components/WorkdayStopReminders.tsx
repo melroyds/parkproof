@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import type { ParkingSession } from '../types'
 import type { RemindMeSummary } from '../lib/remind-me'
 import { formatReminderTimesLine } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { workdayLegPlan } from '../lib/workday-reminders'
 import type { WorkdayReadiness } from '../lib/workday-flow'
 import WorkdayReadinessNote, { WorkdayCalendarButton } from './WorkdayReadinessNote'
@@ -40,6 +41,7 @@ interface Props {
  */
 export default function WorkdayStopReminders({ leg, legs, readiness, summary, booking = false, onRetry, onAllow, timeZone, now }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const plan = workdayLegPlan(leg, legs, now)
   const ahead = (d: Date) => Number.isFinite(d.getTime()) && d.getTime() > now
   // The push times the server booked, from the record; or, before the record
@@ -50,7 +52,7 @@ export default function WorkdayStopReminders({ leg, legs, readiness, summary, bo
   )
   const planned = plan.reminders.length > 0 || booked.length > 0
   const strong = { strong: <span className="font-semibold text-paper-50" /> }
-  const times = (list: Date[]) => formatReminderTimesLine(list, { now: new Date(now), timeZone, t })
+  const times = (list: Date[]) => formatReminderTimesLine(list, { now: new Date(now), timeZone, t, language })
   // Notifications work here, but none of this stop's reminders is booked to
   // reach the phone while ParkProof is closed: the booking failed, only the
   // in-tab copies were set, or it was never tried (notifications were turned

@@ -39,7 +39,8 @@ import { useAuth } from '../lib/use-auth'
 import { mirrorSessionToCloud, mirrorSessionUpdateToCloud } from '../lib/sync'
 import { verifyUrlForLocale } from '../lib/verify-url'
 import { signedTimeOf } from '../lib/chain-view'
-import { formatInZone } from '../lib/time-format'
+import { dateLocaleFor, formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { RECORD_STATUS_ID, firstFocusTarget } from '../lib/focus-targets'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { canHandOver, handoverParts, type HandoverPart } from '../lib/handover'
@@ -114,8 +115,16 @@ interface Props {
   onSheetOpenChange?: (open: boolean) => void
 }
 
-function fmtLocal(iso: string, timeZone: string): string {
-  return new Date(iso).toLocaleString('en-AU', {
+/** The AI's confidence as the result screen names it, in the app's language (design audit F25). */
+const CONFIDENCE_KEYS: Record<string, string> = {
+  low: 'common.lowConfidence',
+  medium: 'common.mediumConfidence',
+  high: 'common.highConfidence',
+}
+
+/** "18 May, 3:15 pm" in the record's zone, in the app's language (design audit F25). */
+function fmtLocal(iso: string, timeZone: string, language: string): string {
+  return new Date(iso).toLocaleString(dateLocaleFor(language), {
     timeZone,
     day: 'numeric',
     month: 'short',
@@ -134,6 +143,8 @@ export default function SessionDetail({
   onSheetOpenChange,
 }: Props) {
   const { t, i18n } = useTranslation()
+  // Dates and times in the app's language (design audit F25).
+  const language = useAppLanguage()
   const { user } = useAuth()
   const now = useNow()
   // Live copy: background signing, a cloud pull or the end-session path
@@ -183,7 +194,7 @@ export default function SessionDetail({
   useEffect(() => () => sheetOpenChange.current?.(false), [])
   const timeZone = useMemo(() => sessionTimezone(session.location), [session.location])
   // "Ended 5:23 pm AEDT" on the status line (the I've left tap time).
-  const endedTime = isEnded ? endedStatusTime(session, timeZone) : null
+  const endedTime = isEnded ? endedStatusTime(session, timeZone, language) : null
   // Locale-aware link to the plain-English /verify walkthrough — surfaced at
   // the point the user exports evidence, the moment they most want to know how
   // a council actually verifies the tamper-proof claim.
@@ -397,7 +408,7 @@ export default function SessionDetail({
           zone with its name (field-test fix list, item 6). Prominent, so two
           records from the same afternoon can't be mixed up. */}
       <p className="text-base font-semibold text-paper-50 mb-3 leading-snug tnum">
-        {t('session.arrived', { when: formatInZone(session.arrived_at, timeZone, { withYear: true }) })}
+        {t('session.arrived', { when: formatInZone(session.arrived_at, timeZone, { withYear: true, language }) })}
       </p>
 
       {/* Register A — the signed-record vault panel. The cryptographic proof
@@ -432,7 +443,7 @@ export default function SessionDetail({
                   {/* ParkProof's signing time from the signed payload, in the
                       record's zone with its name: the same as the chain
                       panel's arrival part below. */}
-                  {formatInZone(signedTimeOf(session.signature) ?? session.signature.signed_at, timeZone)}
+                  {formatInZone(signedTimeOf(session.signature) ?? session.signature.signed_at, timeZone, { language })}
                 </span>
               </p>
             </div>
@@ -505,7 +516,7 @@ export default function SessionDetail({
                   ? isExpired
                     ? t('history.expired')
                     : t('session.active', {
-                        when: fmtLocal(session.expires_at, timeZone),
+                        when: fmtLocal(session.expires_at, timeZone, language),
                       })
                   : t('session.noExpiryRecorded')}
             </dd>
@@ -547,7 +558,7 @@ export default function SessionDetail({
               </dt>
               {handovers.map((h) => {
                 const unsigned = HANDOVER_SIGNING_KEYS[h.state]
-                const time = formatInZone(h.handed_over_at, timeZone)
+                const time = formatInZone(h.handed_over_at, timeZone, { language })
                 return (
                   <dd key={h.addendum_id} className="mt-1 text-ink-900 break-words">
                     {/* What the record says, worded as the driver's own statement. */}
@@ -645,7 +656,11 @@ export default function SessionDetail({
               <dt className="text-xs uppercase tracking-widest font-semibold text-ink-600">
                 {t('session.aiConfidence')}
               </dt>
-              <dd className="mt-1 text-ink-900 capitalize">{session.confidence}</dd>
+              {/* The translated label, as on the result screen: the stored
+                  value ("high") printed as "High" in every language. */}
+              <dd className="mt-1 text-ink-900">
+                {Object.hasOwn(CONFIDENCE_KEYS, session.confidence) ? t(CONFIDENCE_KEYS[session.confidence]) : session.confidence}
+              </dd>
             </div>
           )}
         </dl>

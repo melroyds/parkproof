@@ -103,7 +103,9 @@ export function deviceRecordContext(sessionId: string, now: number = Date.now())
 /**
  * A time as every PDF and the appeal draft show it (N5): in the record's
  * zone, with the year and the zone's short name, e.g. "Sun 25 Oct 2026,
- * 1:55 pm AEDT".
+ * 1:55 pm AEDT". Always en-AU, in every app language: this is the
+ * evidence side's one entry point, and it never takes the app's language
+ * (screens pass theirs to formatInZone instead, design audit F25).
  */
 export function evidenceTime(value: string | number | Date, timeZone: string): string {
   return formatInZone(value, timeZone, { withYear: true })

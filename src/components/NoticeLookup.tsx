@@ -8,6 +8,7 @@ import { NOTICE_READING_STAGES, readNoticeSnapshot, type NoticeSnapshot } from '
 import { deviceRecordContext, recordTimes } from '../lib/record-times'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { useScreenTitleFocus } from '../lib/use-focus-after-change'
 import { useLiveRecords } from '../lib/use-records-version'
 import { useNow } from '../lib/use-now'
@@ -435,9 +436,11 @@ function MatchCard({
   onExportPdf,
 }: MatchCardProps) {
   const { t } = useTranslation()
+  // Dates and times in the app's language (design audit F25).
+  const language = useAppLanguage()
   const context = deviceRecordContext(session.id, now)
   const arrived = recordTimes(session, context).arrived_at
-  const lines = selected ? noticeComparison(session, match, context) : []
+  const lines = selected ? noticeComparison(session, match, context, language) : []
   const headingId = `notice-match-${match.session_id}`
   const comparisonHeading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -450,7 +453,7 @@ function MatchCard({
   return (
     <Card pad="sm" as="div" className={selected ? 'ring-2 ring-[#7BE3A4]' : ''}>
       <p id={headingId} className="font-medium text-ink-900">
-        {formatInZone(arrived, match.zone)}
+        {formatInZone(arrived, match.zone, { language })}
       </p>
       {session.location?.address && <p className="text-xs text-ink-700 mt-0.5 break-words">{session.location.address}</p>}
       {/* The sign's rules are the reader's English (audit A11Y-06). */}
@@ -480,7 +483,7 @@ function MatchCard({
           {match.time_status !== 'normal' && (
             <p className="text-xs text-ink-700 mt-3 leading-relaxed">
               {t(match.time_status === 'repeated' ? 'notice.match.repeatedHour' : 'notice.match.skippedHour', {
-                time: formatInZone(match.notice_at, match.zone),
+                time: formatInZone(match.notice_at, match.zone, { language }),
               })}
             </p>
           )}

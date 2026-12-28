@@ -34,6 +34,7 @@ import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { useNow } from '../lib/use-now'
 import { formatCountdownLocalized } from '../lib/countdown'
 import { formatExpiryAbsolute, hourInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { timezoneForCoords } from '../lib/timezone'
 import { hasWeeklyRestriction, isUnclearSign, signIssuesOf, signReadingTelemetry, signStatusOf } from '../lib/sign-result'
 import { isWholeSign, plainDashes, scopeLabel } from '../lib/model-text'
@@ -180,14 +181,15 @@ function ScopeHeading({ scope }: { scope: string }) {
   )
 }
 
-function formatUntil(iso: string | null, timeZone: string): string | null {
+function formatUntil(iso: string | null, timeZone: string, language: string): string | null {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
   // Returns "10:00 am" when expiry is today, "10:00 am, Mon 18/05/2026"
   // when it's a future day — disambiguates 33h-away signs (until 10am
   // could be tomorrow OR Monday, the user shouldn't have to do the math).
-  return formatExpiryAbsolute(d, { timeZone }).combined
+  // In the app's language (design audit F25).
+  return formatExpiryAbsolute(d, { timeZone, language }).combined
 }
 
 const URGENCY_STYLE = {
@@ -319,6 +321,7 @@ export default function ParkingResult({
   parkingState = null,
 }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const [verified, setVerified] = useState(false)
   // T4 items 4 and 5: the one saved permit this park may use (or none), the
   // driver's answer to its question, and the later permit time they may
@@ -422,7 +425,7 @@ export default function ParkingResult({
   const saveBlocked = blockedByPayGate || blockedByPermitGate || blockedByPermitZoneGate
   const paymentActions = resolvePaymentActions(payment_methods, mustPay)
   const timeZone = timezoneForCoords(coords?.lat, coords?.lng)
-  const untilLabel = formatUntil(until, timeZone)
+  const untilLabel = formatUntil(until, timeZone, language)
   // The sign prints an exception for the permit: its answer shows apart
   // from the answer card, whose can_park_now and until never change for
   // permits.
@@ -540,7 +543,7 @@ export default function ParkingResult({
             {permitTime && (
               <p role="status" className="text-sm text-ink-900 mt-2 leading-relaxed">
                 {permitUntilPreview
-                  ? t('result.permit.timeSet', { time: formatUntil(permitUntilPreview.toISOString(), timeZone) })
+                  ? t('result.permit.timeSet', { time: formatUntil(permitUntilPreview.toISOString(), timeZone, language) })
                   : t('result.permit.timeNotLater')}
               </p>
             )}
@@ -576,7 +579,7 @@ export default function ParkingResult({
     if (!Number.isFinite(whenMs)) return null
     const minutesAway = Math.round((whenMs - now) / 60_000)
     if (minutesAway <= 0 || minutesAway > 180) return null
-    return formatUntil(next_transition.when, timeZone)
+    return formatUntil(next_transition.when, timeZone, language)
   })()
 
   // The 80 px circle over the headline: the go tick, the stop warning, an

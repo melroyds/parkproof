@@ -130,6 +130,7 @@ import { clearDeepLinkParams, parseDeepLink } from './lib/deep-link'
 import { useBackNavigation } from './lib/use-back-nav'
 import { useScreenScroll } from './lib/use-screen-scroll'
 import { useScreenTitleFocus } from './lib/use-focus-after-change'
+import { useAppLanguage } from './lib/use-app-language'
 import { isWorkdayEnabled } from './lib/features'
 import {
   firstStopOffer,
@@ -576,6 +577,8 @@ function App() {
   const [syncError, setSyncError] = useState(false)
   const auth = useAuth()
   const { t } = useTranslation()
+  // Home's dates and times in the app's language (design audit F25).
+  const appLanguage = useAppLanguage()
 
   // Any write that only fitted after quota recovery stripped photos from or
   // deleted older records tells the driver, including the background
@@ -2298,7 +2301,7 @@ function App() {
           onOpenWeeklyReminders={
             !firstVisit || recurringRules.length > 0 ? () => setView({ name: 'recurring' }) : undefined
           }
-          weeklyRemindersNext={recurringHomeNext(recurringRules, now, t)}
+          weeklyRemindersNext={recurringHomeNext(recurringRules, now, t, appLanguage)}
           weeklyRemindersDetail={recurringHomeCount(recurringRules, t)}
           onOpenSettings={() => setView({ name: 'settings' })}
           syncAvailable={auth.configured}

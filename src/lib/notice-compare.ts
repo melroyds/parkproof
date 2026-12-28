@@ -17,7 +17,9 @@
 //   the lines say "Your record says", never that ParkProof confirmed
 //   anything.
 // - Every time is formatted with formatInZone in the zone the notice time
-//   was read in for this record (NoticeMatch.zone), with the zone's name.
+//   was read in for this record (NoticeMatch.zone), with the zone's name,
+//   in the app's language when the screen passes it (design audit F25):
+//   these lines are only ever shown, never sent or printed.
 //
 // Lines are returned as i18n keys plus variables; renderComparisonLine
 // turns one into text with `t`. Durations are kept as minutes until then,
@@ -215,10 +217,11 @@ export function noticeComparison(
   session: ParkingSession,
   match: Pick<NoticeMatch, 'notice_at' | 'zone'> & Partial<Pick<NoticeMatch, 'candidates'>>,
   context: RecordTimesContext = {},
+  language?: string | null,
 ): ComparisonLine[] {
   const zone = match.zone
   const noticeMs = msOf(match.notice_at)
-  const fmt = (ms: number) => formatInZone(ms, zone)
+  const fmt = (ms: number) => formatInZone(ms, zone, { language })
   const times = recordTimes(session, context)
   const lines: ComparisonLine[] = []
   if (noticeMs === null) return lines

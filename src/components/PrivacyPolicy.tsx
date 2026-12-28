@@ -18,8 +18,9 @@ interface Props {
 export default function PrivacyPolicy({ onBack }: Props) {
   const { t, i18n } = useTranslation()
   const verifyHref = verifyUrlForLocale(i18n.language)
-  // The day the policy's text last changed, never today's date.
-  const formattedDate = privacyLastUpdatedLabel()
+  // The day the policy's text last changed, never today's date, in the
+  // app's language (design audit F25).
+  const formattedDate = privacyLastUpdatedLabel(i18n.resolvedLanguage ?? i18n.language)
 
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-2xl mx-auto w-full">

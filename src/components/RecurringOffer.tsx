@@ -101,7 +101,7 @@ export default function RecurringOffer({ session, className = 'mb-3' }: Props) {
           return (
             <li key={rule.id}>
               <p className="text-sm text-ink-900 leading-relaxed mb-2">
-                {t('recurring.offer.line', { what, summary: ruleSummary(rule, t, i18n.language) })}
+                {t('recurring.offer.line', { what, summary: ruleSummary(rule, t, i18n.language, i18n.resolvedLanguage ?? i18n.language) })}
               </p>
               {done ? (
                 <>

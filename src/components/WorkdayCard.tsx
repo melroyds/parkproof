@@ -3,6 +3,7 @@ import type { ParkingSession } from '../types'
 import { formatCountdownLocalized } from '../lib/countdown'
 import { useNow } from '../lib/use-now'
 import { formatExpiryAbsolute, formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { navigationUrl } from '../lib/walk-back'
 import { WORKDAY_SCAN_ID } from '../lib/focus-targets'
@@ -70,6 +71,7 @@ export default function WorkdayCard({
   onAllowReminders,
 }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const now = useNow(30_000)
   const leg = home.currentLeg
   const parked = home.phase === 'parked' && leg !== null
@@ -79,7 +81,7 @@ export default function WorkdayCard({
   const expiresMs = parked && leg.expires_at ? Date.parse(leg.expires_at) : NaN
   const hasExpiry = Number.isFinite(expiresMs)
   const countdown = hasExpiry ? formatCountdownLocalized(expiresMs - now, t) : null
-  const expiry = hasExpiry ? formatExpiryAbsolute(leg!.expires_at as string, { now: new Date(now), timeZone }) : null
+  const expiry = hasExpiry ? formatExpiryAbsolute(leg!.expires_at as string, { now: new Date(now), timeZone, language }) : null
   const isExpired = countdown?.urgency === 'expired'
   const urgent = countdown && countdown.urgency !== 'normal'
   const surface = isExpired ? 'bg-ink-900' : countdown?.urgency === 'urgent' ? 'bg-red-700' : countdown?.urgency === 'warning' ? 'bg-amber-700' : ''
@@ -96,7 +98,7 @@ export default function WorkdayCard({
     : home.stops === 0
       ? t('workday.card.noStops')
       : leg?.ended_at && number !== null
-        ? t('workday.card.moved', { number, time: formatInZone(leg.ended_at, timeZone, { withDate: false }) })
+        ? t('workday.card.moved', { number, time: formatInZone(leg.ended_at, timeZone, { withDate: false, language }) })
         : null
   const mapsUrl = parked ? navigationUrl(leg) : null
 

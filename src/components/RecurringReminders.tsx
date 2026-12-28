@@ -182,10 +182,10 @@ export default function RecurringReminders({ onBack }: Props) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-display font-bold text-ink-900 break-words">{what}</h3>
-                    <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">{ruleSummary(rule, t, i18n.language)}</p>
+                    <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">{ruleSummary(rule, t, i18n.language, i18n.resolvedLanguage ?? i18n.language)}</p>
                     {rule.address && <p className="text-xs text-ink-600 mt-0.5 break-words">{rule.address}</p>}
                     <p className={`text-xs font-semibold mt-1 ${rule.paused ? 'text-ink-600' : 'text-brand-700'}`}>
-                      {ruleStatusText(rule, now, t)}
+                      {ruleStatusText(rule, now, t, i18n.resolvedLanguage ?? i18n.language)}
                     </p>
                     {reachLine && (
                       <p

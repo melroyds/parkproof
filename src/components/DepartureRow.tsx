@@ -4,6 +4,7 @@ import { departureSummary } from '../lib/chain-view'
 import { farFromArrival } from '../lib/departure'
 import { isEndedOnThisDevice } from '../lib/signing'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { formatDistance } from '../lib/walk-back'
 
 interface Props {
@@ -29,9 +30,10 @@ interface Props {
  */
 export default function DepartureRow({ session, timeZone, now }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const summary = departureSummary(session, { now, endedHere: isEndedOnThisDevice(session.id) })
   if (!summary) return null
-  const when = (iso: string | null) => (iso ? formatInZone(iso, timeZone) : '')
+  const when = (iso: string | null) => (iso ? formatInZone(iso, timeZone, { language }) : '')
   const signing = summary.signing
   const signingText =
     signing.state === 'signed'

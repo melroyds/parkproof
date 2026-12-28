@@ -13,6 +13,7 @@ import { updateSession } from '../lib/storage'
 import { useAuth } from '../lib/use-auth'
 import { mirrorSessionUpdateToCloud } from '../lib/sync'
 import { formatExpiryAbsolute, formatReminderTimesLine } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { reminderCopy } from '../lib/reminder-copy'
 import { MAX_PUSH_REMINDERS, permitAdjustedUntil, reminderFireTimes } from '../lib/permit-answer'
 import { sessionLink } from '../lib/deep-link'
@@ -179,6 +180,9 @@ function ReminderFrame({ session, onDone, children }: Props & { children: ReactN
 
 export default function ReminderOptions({ session, onDone }: Props) {
   const { t } = useTranslation()
+  // Times on this screen in the app's language (design audit F25); the
+  // notifications and the calendar file keep theirs (reminderCopy, ics.ts).
+  const language = useAppLanguage()
   const { user } = useAuth()
   const [icsState, setIcsState] = useState<'idle' | 'downloaded' | 'error' | 'empty'>('idle')
   const [busy, setBusy] = useState(false)
@@ -224,18 +228,18 @@ export default function ReminderOptions({ session, onDone }: Props) {
       // "3:45 pm" for today's expiry; "10:00 am, Mon 18/05/2026" for a
       // multi-day-future one. Same rule as the result screen so both
       // surfaces stay consistent. TZ is anchored to the parking spot.
-      expiresLabel: formatExpiryAbsolute(expires, { now: nowDate, timeZone }).combined,
+      expiresLabel: formatExpiryAbsolute(expires, { now: nowDate, timeZone, language }).combined,
       anyFireable: offsets.some((o) => !o.isPast),
     }
-  }, [anchor, now, timeZone])
+  }, [anchor, now, timeZone, language])
 
   // The extra reminder at the standard limit, while it is still to come.
   const standardEnd = useMemo(() => {
     if (!permitUntil || !session.expires_at) return null
     const at = new Date(session.expires_at)
     if (at.getTime() - now < SAFETY_MARGIN_MS) return null
-    return { at, label: formatExpiryAbsolute(at, { now: new Date(now), timeZone }).combined }
-  }, [permitUntil, session.expires_at, now, timeZone])
+    return { at, label: formatExpiryAbsolute(at, { now: new Date(now), timeZone, language }).combined }
+  }, [permitUntil, session.expires_at, now, timeZone, language])
 
   const [selected, setSelected] = useState<Set<Offset>>(() =>
     pickDefaults(offsets.filter((o) => !o.isPast)),
@@ -270,8 +274,8 @@ export default function ReminderOptions({ session, onDone }: Props) {
     () =>
       selectedFireAtList.length === 0
         ? null
-        : formatReminderTimesLine(selectedFireAtList, { now: new Date(now), timeZone, t }),
-    [selectedFireAtList, now, timeZone, t],
+        : formatReminderTimesLine(selectedFireAtList, { now: new Date(now), timeZone, t, language }),
+    [selectedFireAtList, now, timeZone, t, language],
   )
 
   // Every fire time this screen schedules: the picked ones, plus the
@@ -419,7 +423,7 @@ export default function ReminderOptions({ session, onDone }: Props) {
           const tip = isPast
             ? t('reminders.chipPast')
             : t('reminders.chipFiresAt', {
-                when: formatExpiryAbsolute(fireAt, { now: new Date(now), timeZone }).combined,
+                when: formatExpiryAbsolute(fireAt, { now: new Date(now), timeZone, language }).combined,
               })
           return (
             <button
@@ -489,6 +493,7 @@ type NoSignDurationMin = (typeof NOSIGN_DURATIONS_MIN)[number]
 
 function NoSignReminderPicker({ session, onDone }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const { user } = useAuth()
   const [selected, setSelected] = useState<Set<NoSignDurationMin>>(
     () => new Set<NoSignDurationMin>([60]),
@@ -522,8 +527,8 @@ function NoSignReminderPicker({ session, onDone }: Props) {
     () =>
       selectedFireAtList.length === 0
         ? null
-        : formatReminderTimesLine(selectedFireAtList, { now: new Date(now), timeZone, t }),
-    [selectedFireAtList, now, timeZone, t],
+        : formatReminderTimesLine(selectedFireAtList, { now: new Date(now), timeZone, t, language }),
+    [selectedFireAtList, now, timeZone, t, language],
   )
 
   const handleIcs = async () => {
