@@ -196,6 +196,34 @@ describe('a park in a permit zone with a saved resident permit', () => {
     expect(JSON.stringify(link1)).not.toContain('Area 25')
   })
 
+  // A zone whose sign excepts accessible permit holders: the accessible permit's Yes meets the zone's condition, so
+  // the driver never ticks "I hold a valid permit for Permit Area 25", and link 1 signs no such claim.
+  it('a zone that excepts accessible permits: the accessible Yes saves, and link 1 signs permit_zone false with the commitment', async () => {
+    saveProfile({ driver_name: null, permits: [{ id: 'p-acc', type: 'accessible', state: 'VIC', area: null, expires_on: null }] })
+    mocks.translateSign.mockResolvedValueOnce({
+      ...PERMIT_ZONE,
+      permit_exception: [{ applies: true, permit_type: 'accessible', text: 'DISABLED PERMIT HOLDERS EXCEPTED' }],
+    })
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Fake start scan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fake capture' }))
+
+    const accessibleCard = await screen.findByRole('region', { name: 'Accessible parking permit' })
+    fireEvent.click(within(within(accessibleCard).getByRole('group')).getByRole('radio', { name: 'Yes' }))
+    expect(screen.queryByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('result.logCta') }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fake save' }))
+    await waitFor(() => expect(mocks.signNewRecord).toHaveBeenCalledTimes(1))
+
+    const saved = getSession('rec-permit')!
+    expect(saved.gate_acks).toEqual({ meter_ticket: null, permit_zone: false, accessible_permit: null })
+    expect(saved.permit_context).toMatchObject({ type: 'accessible', holder_present: true, sign_exception_applies: true })
+    const [, draft, extras] = mocks.signNewRecord.mock.calls[0]
+    const link1 = buildArrivalContext(saved, draft, extras)
+    expect(link1.gate_acks).toEqual({ meter_ticket: null, permit_zone: false, accessible_permit: null })
+    expect(link1.permit_commitment).toBe(await sha256HexUtf8(saved.permit_salt + canonicalize(saved.permit_context)))
+  })
+
   it('saves no permit when the driver has none saved', async () => {
     mocks.translateSign.mockResolvedValueOnce(PERMIT_ZONE)
     renderApp()

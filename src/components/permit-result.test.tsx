@@ -288,6 +288,105 @@ describe('the permit-zone gate', () => {
   })
 })
 
+// At a permit zone whose sign excepts accessible permit holders, a driver with a saved accessible permit answered
+// its question Yes in the "With your permit" card, and Save stayed locked behind the zone's tick box ("Yes, I hold a
+// valid permit for Permit Area 25"): to save they had to tick a statement that wasn't true, and it was signed as
+// gate_acks.permit_zone. The accessible answer already records itself (permit_context, signed as its commitment).
+describe('a permit zone whose sign excepts accessible permit holders', () => {
+  const EXCEPTED = (over: Partial<ParkingRules> = {}) =>
+    answer({
+      is_permit_zone: true,
+      permit_area: '25',
+      permit_exception: [{ applies: true, permit_type: 'accessible', text: 'DISABLED PERMIT HOLDERS EXCEPTED' }],
+      ...over,
+    })
+  const zoneTick = () => screen.queryByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) })
+  const accessibleCard = () => screen.getByRole('region', { name: 'Accessible parking permit' })
+  const answerIn = (where: HTMLElement, choice: 'Yes' | 'No') =>
+    fireEvent.click(within(within(where).getByRole('group', { name: SAFEGUARD })).getByRole('radio', { name: choice }))
+
+  it('Yes to the accessible question opens Save with no zone tick, and the signed gate answers make no permit zone claim', () => {
+    const { onLogSession } = renderResult(EXCEPTED(), [ACCESSIBLE])
+    expect(zoneTick()).not.toBeNull()
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
+    answerIn(accessibleCard(), 'Yes')
+    // Not needed now, so not shown: nobody ticks it only to save.
+    expect(zoneTick()).toBeNull()
+    const save = screen.getByRole('button', { name: SAVE }) as HTMLButtonElement
+    expect(save.disabled).toBe(false)
+    fireEvent.click(save)
+    expect(onLogSession.mock.calls[0][0]).toEqual({
+      gate_acks: { meter_ticket: null, permit_zone: false, accessible_permit: null },
+      permit_context: {
+        type: 'accessible',
+        area: null,
+        holder_present: true,
+        sign_exception_applies: true,
+        standard_until: expect.stringMatching(/Z$/),
+        permit_until: null,
+        note: null,
+      },
+    })
+  })
+
+  it('the answer card stays on the red line: the time there is the zone permit holders\', the exception\'s terms the sign\'s', () => {
+    renderResult(EXCEPTED(), [ACCESSIBLE])
+    answerIn(accessibleCard(), 'Yes')
+    const card = screen.getByRole('region', { name: 'Permit Area 25 holders only' })
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(card).queryByText(/Until/)).toBeNull()
+    expect(within(accessibleCard()).getByText('DISABLED PERMIT HOLDERS EXCEPTED')).toBeTruthy()
+  })
+
+  it('No brings the zone tick back, unticked and needed again', () => {
+    const { onLogSession } = renderResult(EXCEPTED(), [ACCESSIBLE])
+    answerIn(accessibleCard(), 'Yes')
+    answerIn(accessibleCard(), 'No')
+    const tick = zoneTick() as HTMLInputElement
+    expect(tick.checked).toBe(false)
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(tick)
+    fireEvent.click(screen.getByRole('button', { name: SAVE }))
+    expect(onLogSession.mock.calls[0][0]).toEqual({
+      gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
+      permit_context: null,
+    })
+  })
+
+  it('a zone tick the driver gave before the Yes stays, with its tick, and is saved as given', () => {
+    const { onLogSession } = renderResult(EXCEPTED(), [ACCESSIBLE])
+    fireEvent.click(zoneTick()!)
+    answerIn(accessibleCard(), 'Yes')
+    expect((zoneTick() as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: SAVE }))
+    expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
+  })
+
+  it('every other permit zone still needs its tick', () => {
+    // No accessible exception on the sign: the accessible permit has no question here at all.
+    renderResult(answer({ is_permit_zone: true, permit_area: '25' }), [ACCESSIBLE])
+    expect(screen.queryByRole('group', { name: SAFEGUARD })).toBeNull()
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
+    expect(zoneTick()).not.toBeNull()
+    cleanup()
+
+    // The exception, but no saved accessible permit: nothing asks, and the zone's tick is needed.
+    renderResult(EXCEPTED(), [{ ...RESIDENT, area: 'Area 12' }])
+    expect(screen.queryByRole('group', { name: SAFEGUARD })).toBeNull()
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
+    expect(zoneTick()).not.toBeNull()
+    cleanup()
+
+    // An accessible bay in that zone: its gate asks the question in the answer card, and the zone keeps its tick
+    // box (T4: one permit per park; the exception there may be the bay's own symbol).
+    renderResult(EXCEPTED({ requires_disabled_permit: true }), [ACCESSIBLE])
+    const card = screen.getByRole('region', { name: i18n.t('result.answer.accessibleOnly') })
+    answerIn(card, 'Yes')
+    expect(zoneTick()).not.toBeNull()
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
 describe('a permit exception printed on the sign', () => {
   const PRINTED: PermitException[] = [{ applies: true, permit_type: 'accessible', text: 'DISABLED PERMIT HOLDERS 4P' }]
 

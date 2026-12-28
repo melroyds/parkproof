@@ -408,14 +408,33 @@ export default function ParkingResult({
   // answer (and only there) for another valid permit; no permit is recorded.
   const zoneQuestion = permitAnswer?.gate === 'permit_zone'
   const zoneNo = zoneQuestion && permitCheck === 'no'
-  const zoneTickShows = (!zoneQuestion || permitAnswer?.areaMatch !== 'match') && !zoneNo
+  // At a permit zone whose sign excepts accessible permit holders, Yes to
+  // the saved accessible permit's question (asked in its "With your permit"
+  // card, no gate showing) meets the zone's condition: Save needs no zone
+  // tick, and the tick box goes, so nobody ticks "I hold a valid permit for
+  // Permit Area 25" only to save, which was then signed as gate_acks
+  // .permit_zone. A box already ticked stays, with its tick: the driver's
+  // own statement, which they can still take back. Only where no gate asks:
+  // at an accessible bay in a zone, the accessible exception may be the
+  // bay's own symbol, and the zone keeps its tick box (T4: one permit per
+  // park).
+  const accessibleMeetsZone =
+    isPermitZone &&
+    permitAnswer !== null &&
+    permitAnswer.gate === null &&
+    permitAnswer.permit.type === 'accessible' &&
+    permitAnswer.exception !== null &&
+    permitCheck === 'yes'
+  const zoneTickShows =
+    (!zoneQuestion || permitAnswer?.areaMatch !== 'match') && !zoneNo && (!accessibleMeetsZone || permitZoneAcknowledged)
   // The zone's tick box, ticked where it shows: the driver's statement that
   // they hold a valid permit for this zone, which makes them a holder on the
   // answer card where the app can't check the area (answer-state.ts).
   const zoneTicked = zoneNo ? otherZonePermitAcknowledged : zoneTickShows && permitZoneAcknowledged
   const accessibleAck = permitAnswer?.gate === 'accessible' ? permitCheck === 'yes' : disabledAcknowledged
   // What the zone's gate saves and signs (gate_acks.permit_zone): true only
-  // for a tick the driver gave, or a matched permit they said Yes to.
+  // for a tick the driver gave, or a matched permit they said Yes to. A box
+  // hidden under the accessible Yes is never ticked (it stays while ticked).
   const permitZoneAck = !zoneQuestion
     ? permitZoneAcknowledged
     : zoneNo
@@ -423,7 +442,7 @@ export default function ParkingResult({
       : permitCheck === 'yes' && (permitAnswer?.areaMatch === 'match' || permitZoneAcknowledged)
   const blockedByPayGate = mustPay && !ticketAcknowledged
   const blockedByPermitGate = mustHavePermit && !accessibleAck
-  const blockedByPermitZoneGate = isPermitZone && !permitZoneAck
+  const blockedByPermitZoneGate = isPermitZone && !permitZoneAck && !accessibleMeetsZone
   const saveBlocked = blockedByPayGate || blockedByPermitGate || blockedByPermitZoneGate
   const paymentActions = resolvePaymentActions(payment_methods, mustPay)
   const timeZone = timezoneForCoords(coords?.lat, coords?.lng)
@@ -729,7 +748,9 @@ export default function ParkingResult({
    * tick box stays. After "No" the tick box shows below the answer,
    * unticked, for another valid permit the driver may hold. A tick, where
    * the app can't check the area, puts the holder's answer and time in the
-   * card above (answer-state.ts).
+   * card above (answer-state.ts). Yes to the accessible permit's question,
+   * at a zone whose sign excepts accessible permit holders, takes the tick
+   * box away while it is unticked (accessibleMeetsZone).
    */
   const zoneBlock = (primary: boolean) => {
     const copy = permit_area ? t('result.permitZone.copyWithArea', { area: permit_area }) : t('result.permitZone.copy')
