@@ -7,8 +7,9 @@
 // one that doesn't and one that can't be compared, an accessible bay in a
 // permit zone (accessible wins the headline), paying with each condition, a
 // re-check's answer and an answer from a server older than T3; then the
-// driver's answer to the permit's question, and a holder's time that is also
-// the reading's heads-up.
+// driver's answer to the permit's question, a holder's time that is also
+// the reading's heads-up, and the zone's tick box where the app can't check
+// the area (the owner's rule after the fourth review).
 import { describe, expect, it } from 'vitest'
 import type { ParkingRules, ParkingSession, PermitException, SavedPermit } from '../types'
 import { accessibleGateShows, permitZoneGateShows } from './permit-answer'
@@ -74,6 +75,7 @@ const state = (over: Partial<AnswerState>): AnswerState => ({
   conditions: [],
   unsure: null,
   holder: null,
+  holderPermit: null,
   time: 'pill',
   withoutPermitKicker: false,
   ...over,
@@ -124,21 +126,21 @@ const ROWS: Row[] = [
     name: '2 accessible bay, a saved accessible permit, a time: only on the holder line',
     result: answer({ requires_disabled_permit: true }),
     permits: [ACCESSIBLE],
-    want: state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', time: 'holderLine' }),
+    want: state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', holderPermit: ACCESSIBLE, time: 'holderLine' }),
     headline: 'result.answer.accessibleOnly',
   },
   {
     name: '2 accessible bay at all times (no time): no time anywhere',
     result: answer({ requires_disabled_permit: true, until: null, duration_minutes: null }),
     permits: [ACCESSIBLE, RESIDENT_25],
-    want: state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', time: 'none' }),
+    want: state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', holderPermit: ACCESSIBLE, time: 'none' }),
     headline: 'result.answer.accessibleOnly',
   },
   {
     name: '2 accessible bay that prints its own exception: no "Without a permit" kicker over a permit condition',
     result: answer({ requires_disabled_permit: true, until: null, permit_exception: [exception('accessible', 'ONLY')] }),
     permits: [ACCESSIBLE],
-    want: state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', time: 'none' }),
+    want: state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', holderPermit: ACCESSIBLE, time: 'none' }),
     headline: 'result.answer.accessibleOnly',
   },
 
@@ -163,7 +165,7 @@ const ROWS: Row[] = [
     name: '4 permit zone Area 25, a saved permit for Area 25 (match): the area in the headline',
     result: answer({ is_permit_zone: true, permit_area: '25', until: null, duration_minutes: null }),
     permits: [RESIDENT_25],
-    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'none' }),
+    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', holderPermit: RESIDENT_25, time: 'none' }),
     headline: 'result.answer.permitAreaOnly',
     area: '25',
   },
@@ -171,7 +173,7 @@ const ROWS: Row[] = [
     name: '4 permit zone Area 25 with a time, a saved permit for Zone 25: the time on the holder line',
     result: answer({ is_permit_zone: true, permit_area: '25' }),
     permits: [BUSINESS_25],
-    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'holderLine' }),
+    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', holderPermit: BUSINESS_25, time: 'holderLine' }),
     headline: 'result.answer.permitAreaOnly',
     area: '25',
   },
@@ -179,7 +181,7 @@ const ROWS: Row[] = [
     name: '4 permit zone, one permit for another area and one that matches: the match is the holder',
     result: answer({ is_permit_zone: true, permit_area: '25' }),
     permits: [RESIDENT_12, RESIDENT_25],
-    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'holderLine' }),
+    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', holderPermit: RESIDENT_25, time: 'holderLine' }),
     headline: 'result.answer.permitAreaOnly',
     area: '25',
   },
@@ -231,7 +233,13 @@ const ROWS: Row[] = [
     name: '2 with a zone: an accessible permit and a resident one, accessible is the headline and the holder',
     result: answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25' }),
     permits: [ACCESSIBLE, RESIDENT_25],
-    want: state({ kind: 'condition', conditions: ['accessible', 'permitZone'], holder: 'accessible', time: 'holderLine' }),
+    want: state({
+      kind: 'condition',
+      conditions: ['accessible', 'permitZone'],
+      holder: 'accessible',
+      holderPermit: ACCESSIBLE,
+      time: 'holderLine',
+    }),
     headline: 'result.answer.accessibleOnly',
   },
   {
@@ -247,7 +255,7 @@ const ROWS: Row[] = [
     name: '2 with pay: accessible first, paying after it',
     result: answer({ requires_disabled_permit: true, requires_ticket: true, payment_methods: ['meter'] }),
     permits: [ACCESSIBLE],
-    want: state({ kind: 'condition', conditions: ['accessible', 'pay'], holder: 'accessible', time: 'holderLine' }),
+    want: state({ kind: 'condition', conditions: ['accessible', 'pay'], holder: 'accessible', holderPermit: ACCESSIBLE, time: 'holderLine' }),
     headline: 'result.answer.accessibleOnly',
   },
   {
@@ -374,7 +382,14 @@ const ROWS: Row[] = [
     name: '9 = 2 unsure: the holder line keeps its time, with the reason',
     result: answer({ requires_disabled_permit: true, sign_status: 'partially_obscured' }),
     permits: [ACCESSIBLE],
-    want: state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', unsure: 'obscured', time: 'holderLine' }),
+    want: state({
+      kind: 'condition',
+      conditions: ['accessible'],
+      holder: 'accessible',
+      holderPermit: ACCESSIBLE,
+      unsure: 'obscured',
+      time: 'holderLine',
+    }),
     headline: 'result.answer.accessibleOnly',
   },
   {
@@ -388,7 +403,14 @@ const ROWS: Row[] = [
     name: '9 = 4 unsure',
     result: answer({ is_permit_zone: true, permit_area: '25', sign_status: 'contradictory' }),
     permits: [RESIDENT_25],
-    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', unsure: 'contradictory', time: 'holderLine' }),
+    want: state({
+      kind: 'condition',
+      conditions: ['permitZone'],
+      holder: 'permitZone',
+      holderPermit: RESIDENT_25,
+      unsure: 'contradictory',
+      time: 'holderLine',
+    }),
     headline: 'result.answer.permitAreaOnly',
     area: '25',
   },
@@ -433,7 +455,7 @@ const ROWS: Row[] = [
     name: 'pre-T3 permit zone with a saved permit: the gate still finds the holder',
     result: preT3({ is_permit_zone: true, permit_area: '25' }),
     permits: [RESIDENT_25],
-    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'holderLine' }),
+    want: state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', holderPermit: RESIDENT_25, time: 'holderLine' }),
     headline: 'result.answer.permitAreaOnly',
     area: '25',
   },
@@ -489,7 +511,7 @@ describe('the leave-by time in a permit condition (F1)', () => {
       next_transition: { when: UNTIL, change: 'Clearway starts, tow-away area' },
     }
     expect(answerStateFor(answer({ ...clearway, is_permit_zone: true, permit_area: '25' }), [RESIDENT_25])).toEqual(
-      state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'holderLine' }),
+      state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', holderPermit: RESIDENT_25, time: 'holderLine' }),
     )
     expect(holderLine({ ...clearway, requires_disabled_permit: true }, [ACCESSIBLE])).toBe('holderLine')
     // The same moment written with another offset, and the window's own end: the time stays too.
@@ -519,7 +541,7 @@ describe("the driver's answer to the permit's question", () => {
   it('Yes, or no answer yet, keeps the holder and the time on their line', () => {
     for (const check of [null, 'yes'] as const) {
       expect(answerStateFor(zone, [RESIDENT_25], check)).toEqual(
-        state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'holderLine' }),
+        state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', holderPermit: RESIDENT_25, time: 'holderLine' }),
       )
       expect(answerStateFor(bay, [ACCESSIBLE], check).holder).toBe('accessible')
     }
@@ -529,6 +551,71 @@ describe("the driver's answer to the permit's question", () => {
     const excepted = answer({ permit_exception: [exception('resident')] })
     expect(answerStateFor(excepted, [RESIDENT_25], 'no')).toEqual(answerStateFor(excepted, [RESIDENT_25]))
     expect(answerStateFor(answer({ requires_ticket: true }), [], 'no').time).toBe('pill')
+  })
+})
+
+// The owner's rule after the fourth review (R4-UI-2): the zone's tick box is the driver's own statement that they
+// hold a valid permit for the zone. Where the app can't check the area, it makes them a holder, as a matched area
+// does; where every saved zone permit is for another area, it doesn't. answerStateFor's fourth argument is the tick
+// where it shows (ParkingResult's zoneTicked: above the permit's question, or under its No for another permit).
+describe("the zone's tick box (the owner's rule)", () => {
+  const zone = (over: Partial<ParkingRules> = {}) => answer({ is_permit_zone: true, permit_area: '25', ...over })
+  const holder = (permit: SavedPermit | null) =>
+    state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', holderPermit: permit, time: 'holderLine' })
+  const noHolder = state({ kind: 'condition', conditions: ['permitZone'], time: 'none' })
+
+  it('a saved permit with no area: the tick makes a holder with the time, naming the permit; no tick, none', () => {
+    expect(answerStateFor(zone(), [RESIDENT_NO_AREA])).toEqual(noHolder)
+    expect(answerStateFor(zone(), [RESIDENT_NO_AREA], null, true)).toEqual(holder(RESIDENT_NO_AREA))
+    expect(answerStateFor(zone(), [RESIDENT_NO_AREA], 'yes', true)).toEqual(holder(RESIDENT_NO_AREA))
+    expect(answerStateFor(zone(), [RESIDENT_NO_AREA], 'yes')).toEqual(noHolder)
+  })
+
+  it("a sign whose area wasn't read: the saved permit can't be compared, so the tick makes a holder", () => {
+    const unread = zone({ permit_area: null })
+    expect(answerStateFor(unread, [RESIDENT_25])).toEqual(noHolder)
+    expect(answerStateFor(unread, [RESIDENT_25], null, true)).toEqual(holder(RESIDENT_25))
+  })
+
+  it('no zone permit saved, or only an accessible one: the tick makes a holder whose line names no permit', () => {
+    expect(answerStateFor(zone(), [], null, true)).toEqual(holder(null))
+    expect(answerStateFor(zone(), [ACCESSIBLE], null, true)).toEqual(holder(null))
+    expect(answerStateFor(zone({ permit_area: null }), [], null, true)).toEqual(holder(null))
+  })
+
+  it('every saved zone permit for another area: the tick makes no holder', () => {
+    expect(answerStateFor(zone(), [RESIDENT_12], null, true)).toEqual(noHolder)
+    expect(answerStateFor(zone(), [RESIDENT_12, { ...RESIDENT_12, id: 'p-bus-9', type: 'business', area: 'Zone 9' }], null, true)).toEqual(noHolder)
+    // One for another area and one with no area: the gate asks about the second, which the tick makes a holder.
+    expect(answerStateFor(zone(), [RESIDENT_12, RESIDENT_NO_AREA], null, true)).toEqual(holder(RESIDENT_NO_AREA))
+  })
+
+  it("No takes the saved permit away; the tick under it, for another permit, makes a holder naming none", () => {
+    // ParkingResult hides the tick above the question after No, so it passes the tick under the answer.
+    expect(answerStateFor(zone(), [RESIDENT_NO_AREA], 'no', false)).toEqual(noHolder)
+    expect(answerStateFor(zone(), [RESIDENT_NO_AREA], 'no', true)).toEqual(holder(null))
+    expect(answerStateFor(zone(), [RESIDENT_25], 'no', false)).toEqual(noHolder)
+    expect(answerStateFor(zone(), [RESIDENT_25], 'no', true)).toEqual(holder(null))
+  })
+
+  it('a matched area needs no tick, and a permit zone without a time keeps no time', () => {
+    expect(answerStateFor(zone(), [RESIDENT_25], null, false)).toEqual(holder(RESIDENT_25))
+    expect(answerStateFor(zone({ until: null, duration_minutes: null }), [], null, true)).toEqual(
+      state({ kind: 'condition', conditions: ['permitZone'], holder: 'permitZone', time: 'none' }),
+    )
+  })
+
+  it("the accessible permit's Yes at a zone that excepts it makes no holder: the exception's terms are the sign's words", () => {
+    const excepted = zone({ permit_exception: [exception('accessible', 'DISABLED PERMIT HOLDERS 2P')] })
+    expect(answerStateFor(excepted, [ACCESSIBLE], 'yes')).toEqual(noHolder)
+  })
+
+  it('changes nothing outside a permit zone headline', () => {
+    const bayInZone = answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25' })
+    expect(answerStateFor(bayInZone, [RESIDENT_NO_AREA], null, true)).toEqual(answerStateFor(bayInZone, [RESIDENT_NO_AREA]))
+    for (const result of [answer(), answer({ requires_ticket: true }), answer({ can_park_now: false, until: null })]) {
+      expect(answerStateFor(result, [], null, true)).toEqual(answerStateFor(result, []))
+    }
   })
 })
 

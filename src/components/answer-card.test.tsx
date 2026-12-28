@@ -401,22 +401,25 @@ describe('who the card tells "With your permit: You can park here"', () => {
     expect(within(question).getByRole('alert').textContent).toBe(t('result.permit.accessibleNo'))
   })
 
-  // The code review's R3: a permit saved with no area was told it may park at Permit Area 25.
-  it('a resident permit saved with no area, at Permit Area 25: the red line, and the zone still asks', () => {
+  // The code review's R3: a permit saved with no area was told it may park at Permit Area 25. Until its driver
+  // ticks the zone's box (the owner's rule, tested below), it still isn't: Yes to its question says only that the
+  // permit is for this car.
+  it('a resident permit saved with no area, at Permit Area 25: the red line until the zone is ticked, and the zone still asks', () => {
     const { onLogSession } = show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_NO_AREA])
     const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
     expectRedLine(c)
+    // No "may allow more time" under a card that says not to park without a permit.
+    expect(mayAllowMore()).toBeNull()
     // The gate is as it was: the tick box for Area 25 and the permit's question, both needed.
     const tick = within(c).getByRole('checkbox', { name: t('result.permitZone.ackWithArea', { area: '25' }) })
     const question = within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })
     fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    expectRedLine(c)
     expect(save().disabled).toBe(true)
     fireEvent.click(tick)
     fireEvent.click(save())
     expect(onLogSession.mock.calls[0][0].gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
     expect(onLogSession.mock.calls[0][0].permit_context?.type).toBe('resident')
-    // No "may allow more time" under a card that says not to park without a permit.
-    expect(mayAllowMore()).toBeNull()
   })
 
   it('a zone that names no area, with a saved permit for Zone 25: nothing to compare, so the red line', () => {
@@ -511,6 +514,175 @@ describe('who the card tells "With your permit: You can park here"', () => {
     const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
     fireEvent.click(within(within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })).getByRole('radio', { name: 'No' }))
     expect(mayAllowMore()).toBeNull()
+  })
+})
+
+// The owner's rule after the fourth review (R4-UI-2): the zone's tick box ("Yes, I hold a valid permit for Permit
+// Area 25") is the driver's own statement that they hold a valid permit for the zone. Where the app can't check the
+// area itself (the saved permit names none, the sign's area wasn't read, or no zone permit is saved), the tick makes
+// them a holder, with the holder's answer and time, exactly as a matched area does. Before, a resident permit saved
+// with no area stayed on "Don't park here without a permit." after the tick, with no time on the screen at all
+// when the heads-up was more than three hours out: only the reminder screen showed it, after Save. Where every saved
+// zone permit is for another area, the tick changes nothing. What is signed stays what the driver ticked and said.
+describe("the zone's tick box, where the app can't check the area", () => {
+  const RESIDENT_NO_AREA: SavedPermit = { ...RESIDENT_25, id: 'p-res-x', area: null }
+  const mayAllowMore = () => screen.queryByText(/^Your permit may allow more time/)
+  const zoneTick = (c: HTMLElement, area: string | null = '25') =>
+    within(c).getByRole('checkbox', {
+      name: area ? t('result.permitZone.ackWithArea', { area }) : t('result.permitZone.ack'),
+    }) as HTMLInputElement
+
+  /** A clearway four hours out: until is its start, too far off for the heads-up banner (180 minutes at most). */
+  function farClearway(): Partial<ParkingRules> {
+    const at = new Date(Date.now() + 240 * 60_000).toISOString()
+    return { until: at, duration_minutes: 240, next_transition: { when: at, change: 'Clearway starts' } }
+  }
+
+  /** The red line, and no time anywhere in the card. */
+  function expectRedLine(c: HTMLElement) {
+    expect(within(c).getByText(t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(c).queryByText(t('result.permit.kicker'))).toBeNull()
+    expect(within(c).queryByText(/Until/)).toBeNull()
+    expect(within(c).queryByText(COUNTDOWN)).toBeNull()
+  }
+
+  /** The two labelled answers, the holder's line naming `permit` (or no permit), the time and countdown there only. */
+  function expectHolder(c: HTMLElement, permit: string | null) {
+    const groups = c.querySelectorAll('dl > div')
+    expect(groups).toHaveLength(2)
+    expect(groups[0].textContent).toBe(t('result.answer.withoutPermit') + t('result.cantPark'))
+    const line = groups[1] as HTMLElement
+    expect(line.querySelector('dt')!.textContent).toBe(t('result.permit.kicker') + (permit ?? ''))
+    expect(within(line).getByText(t('result.canPark'))).toBeTruthy()
+    expect(within(line).getByText(/^Until /)).toBeTruthy()
+    expect(within(line).getByText(COUNTDOWN)).toBeTruthy()
+    expect(within(c).getAllByText(/^Until /)).toHaveLength(1)
+    expect(within(c).queryByText(t('result.answer.noPermitDontPark'))).toBeNull()
+  }
+
+  it("a resident permit saved with no area: the tick brings the holder's answer and time, Yes keeps them, No takes them away", () => {
+    show(answer({ is_permit_zone: true, permit_area: '25', ...farClearway() }), [RESIDENT_NO_AREA])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expectRedLine(c)
+    // No time anywhere on the screen: the heads-up is too far off for its banner.
+    expect(screen.queryAllByText(/Until/)).toEqual([])
+    expect(screen.queryByText('Clearway starts')).toBeNull()
+
+    fireEvent.click(zoneTick(c))
+    expectHolder(c, t('prefs.permitType.resident'))
+    // Read with the headline.
+    expect(description()!.textContent).toContain(t('result.canPark'))
+    const question = within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })
+    fireEvent.click(within(question).getByRole('radio', { name: 'Yes' }))
+    expectHolder(c, t('prefs.permitType.resident'))
+
+    // No: the saved permit isn't for this car, and the tick given for it goes with it.
+    fireEvent.click(within(question).getByRole('radio', { name: 'No' }))
+    expectRedLine(c)
+    // Under the No, the zone's box again, unticked, for another valid permit. Its tick is the same statement, about a
+    // permit the app hasn't saved, so the line names none.
+    const other = zoneTick(c)
+    expect(other.checked).toBe(false)
+    fireEvent.click(other)
+    expectHolder(c, null)
+    fireEvent.click(other)
+    expectRedLine(c)
+  })
+
+  it("a sign whose area wasn't read, with a saved permit for Area 25: the tick makes a holder, the permit named", () => {
+    show(answer({ is_permit_zone: true, permit_area: null }), [RESIDENT_25])
+    const c = card(t('result.answer.permitHoldersOnly'))
+    expectRedLine(c)
+    fireEvent.click(zoneTick(c, null))
+    expectHolder(c, `${t('prefs.permitType.resident')} · Area 25`)
+  })
+
+  it('no zone permit saved, or only an accessible one: the tick makes a holder, and the line names no permit', () => {
+    for (const permits of [[], [ACCESSIBLE]]) {
+      const { onLogSession } = show(answer({ is_permit_zone: true, permit_area: '25' }), permits)
+      const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+      expectRedLine(c)
+      fireEvent.click(zoneTick(c))
+      expectHolder(c, null)
+      // Signed as before: the tick, and no permit.
+      fireEvent.click(save())
+      expect(onLogSession.mock.calls[0][0]).toEqual({
+        gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
+        permit_context: null,
+      })
+      cleanup()
+    }
+  })
+
+  it('a saved permit for another area: the tick changes nothing, as before', () => {
+    const { onLogSession } = show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_12])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expect(within(c).getByText(t('result.permit.areaMismatch', { area: 'Area 12', zone: '25' }))).toBeTruthy()
+    fireEvent.click(zoneTick(c))
+    expectRedLine(c)
+    expect(mayAllowMore()).toBeNull()
+    // The tick still opens Save, and is saved as the driver gave it.
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0]).toEqual({
+      gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
+      permit_context: null,
+    })
+  })
+
+  it('"Your permit may allow more time" comes with the holder, and goes with the tick', () => {
+    show(answer({ is_permit_zone: true, permit_area: '25' }), [RESIDENT_NO_AREA])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expect(mayAllowMore()).toBeNull()
+    fireEvent.click(zoneTick(c))
+    expect(mayAllowMore()).not.toBeNull()
+    fireEvent.click(zoneTick(c))
+    expect(mayAllowMore()).toBeNull()
+  })
+
+  it('the "With your permit" card quoting the sign comes with the holder, and goes again after No', () => {
+    show(
+      answer({
+        is_permit_zone: true,
+        permit_area: '25',
+        permit_exception: [{ applies: true, permit_type: 'resident', text: 'PERMIT ZONE AREA 25 AT ALL TIMES' }],
+      }),
+      [RESIDENT_NO_AREA],
+    )
+    const residentCard = () => screen.queryByRole('region', { name: t('prefs.permitType.resident') })
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    expect(residentCard()).toBeNull()
+    fireEvent.click(zoneTick(c))
+    expect(residentCard()).not.toBeNull()
+    expect(within(residentCard()!).getByText('PERMIT ZONE AREA 25 AT ALL TIMES')).toBeTruthy()
+    // It asks nothing: the zone's gate asks the permit's question, in the answer card.
+    expect(within(residentCard()!).queryByRole('group')).toBeNull()
+    fireEvent.click(within(within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })).getByRole('radio', { name: 'No' }))
+    expect(residentCard()).toBeNull()
+  })
+
+  it('what is saved and signed is still what the driver ticked and answered', () => {
+    const { onLogSession } = show(answer({ is_permit_zone: true, permit_area: '25', until: null, duration_minutes: null }), [
+      RESIDENT_NO_AREA,
+    ])
+    const c = card(t('result.answer.permitAreaOnly', { area: '25' }))
+    fireEvent.click(zoneTick(c))
+    // A holder, but Save still waits for the permit's question.
+    expect(within(c).getByText(t('result.permit.kicker'))).toBeTruthy()
+    expect(save().disabled).toBe(true)
+    fireEvent.click(within(within(c).getByRole('group', { name: t('result.permit.forThisCarQuestion') })).getByRole('radio', { name: 'Yes' }))
+    fireEvent.click(save())
+    expect(onLogSession.mock.calls[0][0]).toEqual({
+      gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
+      permit_context: {
+        type: 'resident',
+        area: null,
+        holder_present: null,
+        sign_exception_applies: false,
+        standard_until: null,
+        permit_until: null,
+        note: null,
+      },
+    })
   })
 })
 

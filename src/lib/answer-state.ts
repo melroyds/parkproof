@@ -44,18 +44,44 @@
 // 2026, D1).
 //
 // A holder is a driver the card can say "With your permit: You can park
-// here" to (the reviews of December 2026): their saved permit is the one
-// the headline's gate asks about, a zone permit's area is the sign's (the
-// code compared the two labels; an area it couldn't compare, because the
-// sign or the saved permit names none, is no match), and they haven't
-// answered No to the permit's question. Anyone else gets "Don't park here
-// without a permit." The gate itself still asks its question and ticks
-// nothing, and Save waits on the same answers.
+// here" to (the reviews of December 2026, and the owner's rule after the
+// fourth review): at an accessible bay, the saved accessible permit the
+// gate asks about. At a permit zone, either a saved zone permit whose area
+// the code matched to the sign's, or the driver's own word: the zone's tick
+// box ("Yes, I hold a valid permit for Permit Area 25") is their statement
+// that they hold a valid permit for this zone, and where the app can't
+// check the area itself (the saved permit names none, the sign's area
+// wasn't read, or no zone permit is saved at all) that tick makes them a
+// holder, exactly as a matched area does. Where every saved zone permit is
+// for another area, the tick doesn't: the app can see the permit it knows
+// isn't for this zone. No to the permit's question takes its permit away
+// (it isn't for this car, or the holder isn't here). Under that No the
+// zone's tick box shows again for another valid permit, and a tick there is
+// the same statement about a permit the app hasn't saved, so the line names
+// no permit. Anyone else gets "Don't park here without a permit." The gate
+// itself still asks its question and ticks nothing, and Save waits on the
+// same answers. Before the owner's rule, a resident permit saved with no
+// area was never a holder, so ticking the zone's box left that driver on
+// the red line with no time anywhere, the reminder screen aside (the fourth
+// review, R4-UI-2).
+//
+// The accessible permit's Yes at a zone whose sign excepts accessible
+// permit holders meets the zone's condition (ParkingResult then needs no
+// zone tick for Save), but it doesn't make a holder here: the answer's
+// until is the zone permit holders' time, and what the exception allows an
+// accessible permit holder ("DISABLED PERMIT HOLDERS 2P", say) is only in
+// the sign's own words, which the "With your permit" card below quotes.
 //
 // Nothing here changes what is saved or signed: the gates, gate_acks,
 // permit_context, expires_at (until) and the reminders stay as they were.
 import type { ParkingRules, SavedPermit } from '../types'
-import { permitAnswerFor, printedExceptions, type PermitAnswer, type PermitCheck } from './permit-answer'
+import {
+  matchPermitArea,
+  permitAnswerFor,
+  printedExceptions,
+  type PermitAnswer,
+  type PermitCheck,
+} from './permit-answer'
 import { signStatusOf } from './sign-result'
 
 export type AnswerKind = 'stop' | 'go' | 'unsure' | 'condition'
@@ -83,11 +109,21 @@ export interface AnswerState {
   unsure: UnsureReason | null
   /**
    * The headline's permit condition has a holder: a usable saved permit
-   * whose question the gate asks (permitAnswerFor), for a zone one whose
-   * area matches the sign's, and no "No" to that question. Null otherwise,
-   * and for any headline that isn't a permit condition.
+   * whose question the gate asks (permitAnswerFor) and no "No" to it, at a
+   * zone one whose area matches the sign's or one the driver ticked the
+   * zone's box for; or, at a zone, the driver's tick for a permit the app
+   * hasn't saved (see the top of this file). Null otherwise, and for any
+   * headline that isn't a permit condition.
    */
   holder: 'accessible' | 'permitZone' | null
+  /**
+   * The saved permit the holder's line names ("Resident parking permit ·
+   * Area 25"): the one the gate asks about, when the holder came through
+   * it. Null for a holder whose tick is for a permit the app hasn't saved
+   * (none saved, or the tick under No to the saved one's question), and
+   * whenever holder is null.
+   */
+  holderPermit: SavedPermit | null
   time: AnswerTime
   /**
    * "Without a permit" above the headline, which replaces "Standard
@@ -146,38 +182,68 @@ function hasLeaveByTime(until: unknown): boolean {
   return typeof until === 'string' && Number.isFinite(Date.parse(until))
 }
 
+const NO_HOLDER: Pick<AnswerState, 'holder' | 'holderPermit'> = { holder: null, holderPermit: null }
+
 /**
- * Who the headline's permit condition has as a holder: the saved permit
- * the condition's gate asks about, a zone permit only when its area
- * matches the sign's, and nobody once the driver has answered No to that
- * permit's question (it isn't for this car, or the holder isn't here).
- * Without these two checks, a resident permit saved with no area was told
- * "You can park here" at a Permit Area 25 zone, and after No the card kept
- * saying it, with the red answer to No below the fold.
+ * Every saved resident or business permit is for another area than the
+ * sign's, as the code compared the two labels (at least one is saved, and
+ * none matches or names no area). The app can then see the zone permit it
+ * knows isn't for this zone, so the zone's tick box makes no holder.
+ */
+function zonePermitsAllOtherArea(result: Pick<ParkingRules, 'permit_area'>, permits: readonly SavedPermit[]): boolean {
+  const zone = permits.filter((p) => p.type !== 'accessible')
+  return zone.length > 0 && zone.every((p) => matchPermitArea(p.area, result.permit_area) === 'mismatch')
+}
+
+/**
+ * Who the headline's permit condition has as a holder, and the saved
+ * permit their line names (see the top of this file):
+ * - an accessible bay: the saved accessible permit its gate asks about,
+ *   unless the driver answered No to its question;
+ * - a permit zone: the saved zone permit its gate asks about, unless the
+ *   driver answered No to its question, when its area matches the sign's
+ *   or the driver ticked the zone's box (an area the code couldn't compare);
+ *   else the zone's tick box alone, for a permit the app hasn't saved,
+ *   unless every saved zone permit is for another area.
+ * Without the area check, a resident permit saved with no area was told
+ * "You can park here" at a Permit Area 25 zone before its driver said
+ * anything about the zone; without the No, the card kept saying it after
+ * No, with the red answer to No below the fold.
  */
 function holderFor(
   condition: 'accessible' | 'permitZone',
   answer: PermitAnswer | null,
   check: PermitCheck,
-): AnswerState['holder'] {
-  if (!answer || check === 'no') return null
-  if (condition === 'accessible') return answer.gate === 'accessible' ? 'accessible' : null
-  return answer.gate === 'permit_zone' && answer.areaMatch === 'match' ? 'permitZone' : null
+  zone: { ticked: boolean; allOtherArea: boolean },
+): Pick<AnswerState, 'holder' | 'holderPermit'> {
+  if (condition === 'accessible') {
+    return answer?.gate === 'accessible' && check !== 'no' ? { holder: 'accessible', holderPermit: answer.permit } : NO_HOLDER
+  }
+  if (answer?.gate === 'permit_zone' && check !== 'no' && (answer.areaMatch === 'match' || zone.ticked)) {
+    return { holder: 'permitZone', holderPermit: answer.permit }
+  }
+  return zone.ticked && !zone.allOtherArea ? { holder: 'permitZone', holderPermit: null } : NO_HOLDER
 }
 
 /**
  * The answer card's state for an answer, the driver's usable saved permits
- * (in saved order) and their answer so far to the permit's question (null
- * until they answer). Every row of the state table in the audit plan:
+ * (in saved order), their answer so far to the permit's question (null
+ * until they answer) and whether the zone's own tick box is ticked where it
+ * shows (ParkingResult's: above the saved permit's question, or under its
+ * No for another valid permit; false when it doesn't show). Every row of the
+ * state table in the audit plan, with the owner's rule for the zone's tick:
  *
  * | When                                           | kind      | time                  |
  * |------------------------------------------------|-----------|-----------------------|
  * | can_park_now false                             | stop      | none                  |
  * | accessible bay, a holder                       | condition | holderLine with until |
  * | accessible bay, no holder                      | condition | none                  |
- * | permit zone (no accessible), a holder          | condition | holderLine with until |
- * | permit zone, no holder (no permit, wrong or    | condition | none                  |
- * |   unchecked area, or No to its question)       |           |                       |
+ * | permit zone (no accessible), a holder: a       | condition | holderLine with until |
+ * |   matched area, or the zone's tick where the   |           |                       |
+ * |   app can't check the area                     |           |                       |
+ * | permit zone, no holder (no tick and no match,  | condition | none                  |
+ * |   every saved permit for another area, or No   |           |                       |
+ * |   to its question with no tick under it)       |           |                       |
  * | pay only                                       | condition | pill (probably)       |
  * | nothing else, unsure                           | unsure    | probably with until   |
  * | nothing else, sure                             | go        | pill with until       |
@@ -191,23 +257,27 @@ export function answerStateFor(
   result: ParkingRules,
   permits: readonly SavedPermit[],
   check: PermitCheck = null,
+  zoneTicked = false,
 ): AnswerState {
   const exceptions = printedExceptions(result, permits).length > 0
   if (!result.can_park_now) {
-    return { kind: 'stop', conditions: [], unsure: null, holder: null, time: 'none', withoutPermitKicker: exceptions }
+    return { kind: 'stop', conditions: [], unsure: null, ...NO_HOLDER, time: 'none', withoutPermitKicker: exceptions }
   }
   const unsure = unsureReasonOf(result)
   const timed = hasLeaveByTime(result.until)
   const conditions = answerConditionsOf(result)
   const headline = conditions[0]
   if (headline === 'accessible' || headline === 'permitZone') {
-    const holder = holderFor(headline, permitAnswerFor(result, permits), check)
+    const holder = holderFor(headline, permitAnswerFor(result, permits), check, {
+      ticked: zoneTicked,
+      allOtherArea: zonePermitsAllOtherArea(result, permits),
+    })
     return {
       kind: 'condition',
       conditions,
       unsure,
-      holder,
-      time: holder !== null && timed ? 'holderLine' : 'none',
+      ...holder,
+      time: holder.holder !== null && timed ? 'holderLine' : 'none',
       withoutPermitKicker: false,
     }
   }
@@ -216,15 +286,15 @@ export function answerStateFor(
       kind: 'condition',
       conditions,
       unsure,
-      holder: null,
+      ...NO_HOLDER,
       time: timed ? (unsure ? 'probably' : 'pill') : 'none',
       withoutPermitKicker: exceptions,
     }
   }
   if (unsure) {
-    return { kind: 'unsure', conditions: [], unsure, holder: null, time: timed ? 'probably' : 'none', withoutPermitKicker: exceptions }
+    return { kind: 'unsure', conditions: [], unsure, ...NO_HOLDER, time: timed ? 'probably' : 'none', withoutPermitKicker: exceptions }
   }
-  return { kind: 'go', conditions: [], unsure: null, holder: null, time: timed ? 'pill' : 'none', withoutPermitKicker: exceptions }
+  return { kind: 'go', conditions: [], unsure: null, ...NO_HOLDER, time: timed ? 'pill' : 'none', withoutPermitKicker: exceptions }
 }
 
 /**
@@ -262,8 +332,9 @@ export function answerHeadlineFor(state: AnswerState, result: Pick<ParkingRules,
  * driver's saved permit gets them more time ("Your permit may allow more
  * time"): it can't meet the condition in force (a resident permit at an
  * accessible bay, an accessible permit at a permit zone, a zone permit
- * whose area isn't the sign's or couldn't be compared), or they have just
- * said it can't be used here.
+ * whose area isn't the sign's, or one whose area couldn't be compared and
+ * whose driver hasn't ticked the zone's box), or they have just said it
+ * can't be used here.
  */
 export function permitConditionWithoutHolder(state: Pick<AnswerState, 'conditions' | 'holder'>): boolean {
   const first = state.conditions[0]

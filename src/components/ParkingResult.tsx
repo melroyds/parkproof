@@ -409,7 +409,13 @@ export default function ParkingResult({
   const zoneQuestion = permitAnswer?.gate === 'permit_zone'
   const zoneNo = zoneQuestion && permitCheck === 'no'
   const zoneTickShows = (!zoneQuestion || permitAnswer?.areaMatch !== 'match') && !zoneNo
+  // The zone's tick box, ticked where it shows: the driver's statement that
+  // they hold a valid permit for this zone, which makes them a holder on the
+  // answer card where the app can't check the area (answer-state.ts).
+  const zoneTicked = zoneNo ? otherZonePermitAcknowledged : zoneTickShows && permitZoneAcknowledged
   const accessibleAck = permitAnswer?.gate === 'accessible' ? permitCheck === 'yes' : disabledAcknowledged
+  // What the zone's gate saves and signs (gate_acks.permit_zone): true only
+  // for a tick the driver gave, or a matched permit they said Yes to.
   const permitZoneAck = !zoneQuestion
     ? permitZoneAcknowledged
     : zoneNo
@@ -435,14 +441,21 @@ export default function ParkingResult({
   // above read the same flags, so a condition's block shows exactly when
   // its gate asks; the gates and what they hand the logger are unchanged.
   // The driver's answer to the permit's question goes in too: after No,
-  // the card no longer says "With your permit: You can park here".
-  const answerState = useMemo(() => answerStateFor(result, permits, permitCheck), [result, permits, permitCheck])
+  // the card no longer says "With your permit: You can park here". So does
+  // the zone's tick: where the app can't check the area, it makes the
+  // driver a holder, with the holder's answer and time (the owner's rule).
+  const answerState = useMemo(
+    () => answerStateFor(result, permits, permitCheck, zoneTicked),
+    [result, permits, permitCheck, zoneTicked],
+  )
   // The card says "Don't park here without a permit." (answer-state.ts,
-  // permitConditionWithoutHolder): no saved permit it checked, or No to the
-  // permit's question. Then nothing below may read as leave to park with the
-  // driver's permit: no "Your permit may allow more time", and no "With your
-  // permit" card quoting the sign's exception, unless that card holds the
-  // permit's own question (its permit has no gate in the card to ask it).
+  // permitConditionWithoutHolder): no holder, neither a saved permit it
+  // checked nor the zone's tick where it can't check, or No to the permit's
+  // question with no tick under it. Then nothing below may read as leave to
+  // park with the driver's permit: no "Your permit may allow more time", and
+  // no "With your permit" card quoting the sign's exception, unless that card
+  // holds the permit's own question (its permit has no gate in the card to
+  // ask it).
   const redLine = permitConditionWithoutHolder(answerState)
   const mayAllowMore = showsMayAllowMore(result, permits) && !redLine
   const headline = answerHeadlineFor(answerState, result)
@@ -452,8 +465,9 @@ export default function ParkingResult({
   // or heading of its own; a second or third condition keeps both.
   const primaryCondition = answerState.conditions[0] ?? null
   // The saved permit on the "With your permit" line: the one the headline's
-  // gate asks about.
-  const holderPermit = answerState.holder !== null ? (permitAnswer?.permit ?? null) : null
+  // gate asks about, when the holder came through it. None for a holder
+  // whose tick is for a permit the app hasn't saved.
+  const holderPermit = answerState.holderPermit
 
   /**
    * Log the park, handing the logging draft what was answered here: the gate
@@ -610,15 +624,18 @@ export default function ParkingResult({
   })()
 
   // Under the headline. In a permit condition: with a holder (the gate's
-  // saved permit, for a zone permit one whose area matches the sign's, and
-  // no No to its question), the two answers labelled with whom each is for
-  // (audit F2: this replaces "Standard answer"), the time only on the
-  // holder's line; without one, the red line and no time anywhere. So No
-  // turns the labelled answers into the red line. Otherwise the time pill,
-  // as "Probably until" with a dashed line when the answer is unsure.
+  // saved permit, for a zone permit one whose area matches the sign's or
+  // one the driver ticked the zone's box for, and no No to its question; or
+  // the zone's tick alone, for a permit the app hasn't saved), the two
+  // answers labelled with whom each is for (audit F2: this replaces
+  // "Standard answer"), the time only on the holder's line, which names the
+  // saved permit when there is one; without one, the red line and no time
+  // anywhere. So No turns the labelled answers into the red line, and the
+  // zone's tick turns the red line into them. Otherwise the time pill, as
+  // "Probably until" with a dashed line when the answer is unsure.
   const permitHeadline = primaryCondition === 'accessible' || primaryCondition === 'permitZone'
   const answerLines: ReactNode = permitHeadline ? (
-    holderPermit ? (
+    answerState.holder !== null ? (
       <dl className="mt-4 space-y-3">
         <div>
           <dt className="text-xs font-semibold uppercase tracking-widest text-ink-600">{t('result.answer.withoutPermit')}</dt>
@@ -629,10 +646,12 @@ export default function ParkingResult({
             <span className="block text-xs font-semibold uppercase tracking-widest text-brand-700">
               {t('result.permit.kicker')}
             </span>
-            <span className="block mt-0.5 text-sm font-semibold text-ink-700">
-              {t(PERMIT_TYPE_KEYS[holderPermit.type])}
-              {holderPermit.area ? ` · ${holderPermit.area}` : ''}
-            </span>
+            {holderPermit && (
+              <span className="block mt-0.5 text-sm font-semibold text-ink-700">
+                {t(PERMIT_TYPE_KEYS[holderPermit.type])}
+                {holderPermit.area ? ` · ${holderPermit.area}` : ''}
+              </span>
+            )}
           </dt>
           <dd className="mt-0.5 font-display text-xl font-bold text-ink-900">
             {answerState.conditions.includes('pay') ? t('result.answer.payToPark') : t('result.canPark')}
@@ -708,7 +727,9 @@ export default function ParkingResult({
    * and the question whether the permit is for this car (T4 items 4 and 5).
    * A permit for another area is never offered: the line says so and the
    * tick box stays. After "No" the tick box shows below the answer,
-   * unticked, for another valid permit the driver may hold.
+   * unticked, for another valid permit the driver may hold. A tick, where
+   * the app can't check the area, puts the holder's answer and time in the
+   * card above (answer-state.ts).
    */
   const zoneBlock = (primary: boolean) => {
     const copy = permit_area ? t('result.permitZone.copyWithArea', { area: permit_area }) : t('result.permitZone.copy')
@@ -914,9 +935,9 @@ export default function ParkingResult({
           out. With no gate showing, its question is asked here; a gate in
           the answer card asks it there instead. Under the card's red line
           only a card that asks stays: after No, or for a permit the card
-          couldn't check (a resident permit saved with no area), "With your
-          permit" over the sign's exception read as leave to park (the
-          delta review's UI-S1). */}
+          couldn't check (a resident permit saved with no area, before its
+          driver ticks the zone's box), "With your permit" over the sign's
+          exception read as leave to park (the delta review's UI-S1). */}
       {exceptions.map(({ type, exception }) => {
         const asks = permitAnswer !== null && permitAnswer.gate === null && permitAnswer.permit.type === type
         if (redLine && !asks) return null
