@@ -4,7 +4,13 @@
 // lambda/cloud-sync.js), so a test sees what the server would store.
 // /sessions/list hydrates legacy photos the way the server does (a URL for
 // every per-role object that exists, never for a role with a ref).
-import { mergeSessionRows, readIncomingSession } from '../../../lambda/cloud-sync.js'
+//
+// A delete keeps a tombstone, as the server does ("Deleted records" in
+// lambda/cloud-sync.js): the listing names it in `deleted`, an upload or a
+// presign of it is refused with 409 ERR_RECORD_DELETED (after the record's
+// photos are swept again), and materialize finds nothing for it. Set
+// `keepsTombstones` to false for a server from before tombstones.
+import { ERR_RECORD_DELETED, mergeSessionRows, readIncomingSession } from '../../../lambda/cloud-sync.js'
 import { decodeDataUrl, encodeDataUrl } from '../hash'
 
 export interface FakeCall {
@@ -30,6 +36,10 @@ export interface FakeCloud {
   userId: string
   /** Stored rows by record id, as the server stores them (without pk/sk). */
   rows: Map<string, Row>
+  /** The tombstones of deleted records: when each was deleted, by record id. */
+  deleted: Map<string, string>
+  /** True (the default): a delete keeps a tombstone. False: a server from before tombstones. */
+  keepsTombstones: boolean
   /** Evidence bucket objects by key. */
   objects: Map<string, { type: string; bytes: Uint8Array }>
   calls: FakeCall[]
@@ -54,6 +64,8 @@ export function createFakeCloud(userId = 'user-1'): FakeCloud {
   const cloud: FakeCloud = {
     userId,
     rows: new Map(),
+    deleted: new Map(),
+    keepsTombstones: true,
     objects: new Map(),
     calls: [],
     failPut: new Set(),
@@ -81,6 +93,15 @@ export function createFakeCloud(userId = 'user-1'): FakeCloud {
     typeof body.sha256 === 'string' ? refKey(String(body.session_id), body.sha256) : legacyKey(String(body.session_id), String(body.role))
   const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
+  const sweep = (sid: string) => {
+    for (const key of [...cloud.objects.keys()]) if (key.startsWith(`${userId}/${sid}/`)) cloud.objects.delete(key)
+  }
+  /** A deleted record's upload or presign: its photos swept again, then 409 ERR_RECORD_DELETED. */
+  const refuseDeleted = (sid: string) => {
+    sweep(sid)
+    return json({ error: ERR_RECORD_DELETED }, 409)
+  }
+  const isDeleted = (sid: string) => cloud.keepsTombstones && cloud.deleted.has(sid)
 
   cloud.fetch = async (input: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET'
@@ -116,6 +137,7 @@ export function createFakeCloud(userId = 'user-1'): FakeCloud {
         return json({ error: (err as Error).message }, 400)
       }
       const id = String(incoming.id)
+      if (isDeleted(id)) return refuseDeleted(id)
       cloud.rows.set(id, structuredClone(mergeSessionRows(cloud.rows.get(id) ?? null, incoming)))
       return json({ ok: true, session_id: id })
     }
@@ -131,20 +153,26 @@ export function createFakeCloud(userId = 'user-1'): FakeCloud {
         }
         return out
       })
-      return json({ sessions })
+      if (!cloud.keepsTombstones) return json({ sessions })
+      const deleted = [...cloud.deleted].map(([id, deleted_at]) => ({ id, deleted_at }))
+      return json({ sessions, deleted })
     }
     if (input.endsWith('/sessions/delete')) {
       const id = String(b.session_id)
       cloud.rows.delete(id)
-      for (const key of [...cloud.objects.keys()]) if (key.startsWith(`${userId}/${id}/`)) cloud.objects.delete(key)
+      // A record deleted before keeps its first tombstone.
+      if (cloud.keepsTombstones && !cloud.deleted.has(id)) cloud.deleted.set(id, new Date().toISOString())
+      sweep(id)
       return json({ ok: true })
     }
     if (input.endsWith('/photos/presign')) {
+      if (isDeleted(String(b.session_id))) return refuseDeleted(String(b.session_id))
       const key = targetKey(b)
       if (typeof b.sha256 === 'string' && cloud.objects.has(key)) return json({ exists: true, key, bucket: 'b' })
       return json({ url: `https://s3.test/put/${key}`, key, bucket: 'b' })
     }
     if (input.endsWith('/photos/materialize')) {
+      if (isDeleted(String(b.session_id))) return json({ data_url: null })
       return json({ data_url: cloud.objectDataUrl(targetKey(b)) })
     }
     return new Response('not found', { status: 404 })

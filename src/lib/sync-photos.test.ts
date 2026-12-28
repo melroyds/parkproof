@@ -194,7 +194,10 @@ describe('photo_sync_failed stays on the device that set it', () => {
   })
 })
 
-describe('a record the cloud no longer has (deleted on another device)', () => {
+// No row and no tombstone: a server from before tombstones deleted it (one
+// that keeps them names the record, and it goes from here:
+// sync-record-deleted.test.ts), or its row never landed.
+describe('a record the cloud has no row for, and no tombstone', () => {
   it('goes back up with its photos: the delete swept them, so the markers no longer hold', async () => {
     const sha = await putPhoto(ID, jpeg('swept'))
     saveSession(record({ photos: [ref('sign', sha)] }))

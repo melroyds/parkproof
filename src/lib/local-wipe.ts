@@ -13,12 +13,12 @@
 // (Settings says so: "Saved in this browser only, not in your account"): the
 // name and saved permits, weekly reminders, the language, and this device's
 // push registration.
-import type { ParkingSession } from '../types'
 import { deleteAllPhotos } from './photo-store'
 import { cancelInTabReminders } from './notifications'
 import { cancelPushReminders } from './push'
+import { pushMayStillFire } from './record-removal'
 import { forgetSigningState } from './signing'
-import { clearAllRecords, isActiveRecord, loadSessions } from './storage'
+import { clearAllRecords, loadSessions } from './storage'
 import { noteLocalRecordsWiped } from './sync'
 
 export interface LocalWipeResult {
@@ -28,20 +28,6 @@ export interface LocalWipeResult {
   photos: number | null
   /** The push cancels started (one per record whose push reminders may still fire), for callers that wait on them. */
   pushCancels: Promise<unknown>[]
-}
-
-/**
- * Could a push reminder booked for this record still fire? Decided from the
- * record, not only from its `push_reminders` cache, which is wrong both
- * ways: a booking whose answer was lost never writes it, and reminders that
- * have fired stay in it. So every active record (it may have reminders
- * booked with nothing cached), and any other whose cache holds a time still
- * ahead. A shared copy never books reminders (T7).
- */
-function pushMayStillFire(record: ParkingSession, now: number): boolean {
-  if (record.shared_from) return false
-  if (isActiveRecord(record, now)) return true
-  return Array.isArray(record.push_reminders) && record.push_reminders.some((r) => Date.parse(r?.fire_at) > now)
 }
 
 /**

@@ -121,6 +121,15 @@ export function forgetSigningState(): void {
   }
 }
 
+/**
+ * Forget one record's signing state, once the record itself is gone from
+ * this device because it was deleted on another device
+ * (removeRecordDeletedElsewhere in record-removal.ts).
+ */
+export function forgetRecordSigningState(sessionId: string): void {
+  updateSigningState(sessionId, () => null)
+}
+
 /** The code the server gave when it refused this record's link 0, or null. */
 export function arrivalSigningRejection(sessionId: string): string | null {
   return loadSigningState()[sessionId]?.link0_rejected?.code ?? null
