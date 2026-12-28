@@ -143,7 +143,7 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 **Partly obscured (iPhone, 3 min)**
 1. Scan, **From library**, photo 2 (thumb over the sign), Translate.
    - Expected: the answer card still answers, using the strictest reading. Where that reading lets you park, the headline says "You can probably park here", the time shows as "Probably until 5:06 pm" with a dashed underline, and the card says why ("Part of this sign is hard to read") and "Check the end time on the sign before you leave the car." (with no time: "Check the sign before you leave the car."). A "Don't park here" answer stays as it is.
-   - Expected banner under the card: "Part of this sign is hard to read", "The answer above uses the most restrictive reading. Check the sign yourself before you leave the car.", what the AI noticed was hidden as a list, and "A sign that can't be read clearly is worth keeping a record of."
+   - Expected banner under the card: "The answer above uses the most restrictive reading. Check the sign yourself before you leave the car.", what the AI noticed was hidden as a list, and "A sign that can't be read clearly is worth keeping a record of." Where the card says "probably", the banner doesn't repeat "Part of this sign is hard to read": the card has just said it. Under a "Don't park here" answer the banner starts with that line as its title.
    - Expected: the "On the sign" text describes the sign only, not the AI's complaints.
    - If the AI calls it readable, cover more and try once more. Then move on.
 2. **Scan another sign**. Don't save this one.
@@ -182,10 +182,10 @@ Makes: **Record N** (Android 2), **Record P** (iPhone), **Record W** and a weekl
 15. Compare the days and times with photo 5. Fix anything wrong (note what). **Save**.
     - Expected: "Weekly reminder saved." The offer now says "You already have a weekly reminder for this."
 
-**Optional (2 min): accessible bay.** Only if you kept the accessible permit and there's a bay nearby. Scan it. Expected: the headline "Accessible permit holders only", then "Without a permit: Don't park here" and "With your permit, Accessible parking permit: You can park here". Expected question, in the card: "The permit holder is in the car with me and getting out here, and their permit is displayed." Answer No. Expected: "Then the permit can't be used for this park. Don't park in the accessible bay." and the two answers turn into "Don't park here without a permit."
+**Optional (2 min): accessible bay.** Only if you kept the accessible permit and there's a bay nearby. Scan it. Expected: the headline "Accessible permit holders only", then "Without a permit: Don't park here" and "With your permit, Accessible parking permit: You can park here". Expected in the card, in Victoria: "...is an offence. In Victoria the fine is $400 or more, and the bay is reserved for people who need it..." (outside Victoria, or near a border, the same warning says "You can be fined", with no amount). Expected question, in the card: "The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed." Answer No. Expected: "Then the permit can't be used for this park. Don't park in the accessible bay." and the two answers turn into "Don't park here without a permit."
 
 **Pass**
-- [ ] Obscured banner shown, answer still the strictest one, saying "probably" with the reason where it lets you park
+- [ ] Obscured banner shown, answer still the strictest one, saying "probably" with the reason where it lets you park, and the reason said once
 - [ ] No-readable-sign screen, Retake, and Log without a sign all work; Record N saved with its caption
 - [ ] Backup prompt once on Android 2, never on the iPhone or Samsung
 - [ ] Permit zone headline "Permit Area 25 holders only" with the two labelled answers; area match line, permit question not pre-ticked; "No" turns the card to "Don't park here without a permit." and blocks the save
