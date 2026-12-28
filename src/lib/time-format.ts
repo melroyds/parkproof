@@ -44,18 +44,34 @@ const DEFAULT_TZ = 'Australia/Melbourne'
  * English, as it reads on every other screen.
  */
 
+/** Per language: whether this browser's Intl writes dates in it (screenLocale). */
+const writesDatesIn = new Map<string, boolean>()
+
 /**
  * The Intl locale a time on screen is written in: null for English (and
  * for no language, or one Intl doesn't know), whose times keep the app's
  * own en-AU forms, else the language itself.
+ *
+ * Also null for a language Intl claims but has no month names for: Chromium
+ * 148 supports 'pa' and writes its months "M12", the root pattern, so
+ * Punjabi History rows read "M12 28, Mon" (review R3-03). Its dates stay
+ * en-AU, as they were before screens took the language. Checked once per
+ * language.
  */
 function screenLocale(language: string | null | undefined): string | null {
   if (!language || language.toLowerCase().split(/[-_]/)[0] === 'en') return null
-  try {
-    return Intl.DateTimeFormat.supportedLocalesOf([language]).length > 0 ? language : null
-  } catch {
-    return null
+  let writes = writesDatesIn.get(language)
+  if (writes === undefined) {
+    try {
+      writes =
+        Intl.DateTimeFormat.supportedLocalesOf([language]).length > 0 &&
+        !/^M\d+$/.test(new Intl.DateTimeFormat(language, { month: 'short', timeZone: 'UTC' }).format(Date.UTC(2026, 11, 15)))
+    } catch {
+      writes = false
+    }
+    writesDatesIn.set(language, writes)
   }
+  return writes ? language : null
 }
 
 /**
