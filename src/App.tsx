@@ -79,6 +79,7 @@ import { useRecurringInTabReminders, useRecurringRules } from './lib/use-recurri
 import { recurringHomeCount, recurringHomeNext } from './lib/recurring-copy'
 import { useRecurringPushSync } from './lib/use-recurring-push'
 import {
+  forgetRecordSigningState,
   holdAddendumSigning,
   installSigningTriggers,
   permitCommitmentFor,
@@ -89,6 +90,7 @@ import {
   setSignedRecordListener,
   signNewRecord,
 } from './lib/signing'
+import { notePendingDelete } from './lib/pending-deletes'
 import { applyLogDraftDefaults } from './lib/evidence-chain'
 import { logDraftFromProfile, signReaderExtras, usablePermits } from './lib/profile'
 import { withResultAnswers } from './lib/permit-answer'
@@ -1556,9 +1558,10 @@ function App() {
 
   /**
    * The ONE delete path. The record screen only asks (after its confirm);
-   * this deletes the record and its photo-store photos, mirrors the delete
-   * to the cloud when signed in, cancels push and in-tab reminders, and
-   * goes back to History.
+   * this deletes the record and its photo-store photos, keeps the delete
+   * until the server confirms it, mirrors it to the cloud when signed in,
+   * forgets the record's signing state, cancels push and in-tab reminders,
+   * and goes back to History.
    */
   const handleDeleteRecord = (session: ParkingSession) => {
     try {
@@ -1574,12 +1577,18 @@ function App() {
       setView({ name: 'history' })
       return
     }
+    // Signed in or out: a delete the server hasn't confirmed is sent by the
+    // next sync after a sign-in or a reconnect, so the record can't come
+    // back from the cloud (pending-deletes.ts).
+    notePendingDelete(session.id)
     // Fire-and-forget; the local delete is authoritative for this device.
     if (auth.user) {
       void deleteCloudSession(session.id).catch((err) => {
         console.warn('[sync] cloud delete failed:', err)
       })
     }
+    // As for a record deleted on another device (record-removal.ts).
+    forgetRecordSigningState(session.id)
     // Stale pushes or in-tab alerts for a record the driver has thrown away
     // would be jarring. Best-effort, as on the end path.
     void cancelPushReminders(session.id)

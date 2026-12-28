@@ -7,7 +7,8 @@
 // photos (the whole photo store, orphans included), the reminders booked for
 // them (the in-tab timers here and, best-effort, the push schedules this
 // device booked on the server), and the device state that only exists for
-// records (the signing state, the upload markers, the workday state).
+// records (the signing state, the upload markers, the deletes still to send,
+// the workday state).
 //
 // What stays: this browser's own settings, which were never in the account
 // (Settings says so: "Saved in this browser only, not in your account"): the
@@ -20,6 +21,7 @@ import { pushMayStillFire } from './record-removal'
 import { forgetSigningState } from './signing'
 import { clearAllRecords, loadSessions } from './storage'
 import { noteLocalRecordsWiped } from './sync'
+import { clearPendingDeletes } from './pending-deletes'
 
 export interface LocalWipeResult {
   /** How many records were removed. */
@@ -60,6 +62,8 @@ export async function clearLocalRecords(): Promise<LocalWipeResult> {
 
   const removed = clearAllRecords()
   forgetSigningState()
+  // The account is gone, and with it every row a delete still to send was for.
+  clearPendingDeletes()
 
   let photos: number | null = null
   try {
