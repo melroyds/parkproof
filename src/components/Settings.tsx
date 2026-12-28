@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/use-auth'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { isStorageFullError, loadProfile, saveProfile } from '../lib/storage'
 import {
   DRIVER_NAME_MAX,
@@ -89,6 +90,28 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
     const target = permitsAction.current?.querySelector<HTMLElement>('button') ?? permitsHeading.current
     target?.focus()
   }, [form])
+  // "Add a permit" gives way to the form: focus goes to its first choice,
+  // the permit's type (audit A11Y-05).
+  useFocusAfterChange(form !== null, (wasOpen) =>
+    wasOpen ? null : permitsAction.current?.querySelector<HTMLElement>('input[type="radio"]'),
+  )
+  // A permit's Delete goes with its permit: focus goes to the next permit's
+  // Delete, which moves up into its place, else the one before it, else
+  // "Add a permit", as for a removed reminder (audit A11Y-05).
+  const permitList = useRef<HTMLUListElement>(null)
+  const deleted = useRef<{ from: SavedPermit[]; at: number } | null>(null)
+  useFocusAfterChange(profile.permits, (before) => {
+    const gone = deleted.current
+    if (!gone || gone.from !== before) return null
+    deleted.current = null
+    const deletes = [...(permitList.current?.querySelectorAll<HTMLElement>('li button') ?? [])]
+    return (
+      deletes[gone.at] ??
+      deletes[gone.at - 1] ??
+      permitsAction.current?.querySelector<HTMLElement>('button') ??
+      permitsHeading.current
+    )
+  })
 
   const errorText = (err: unknown) => (isStorageFullError(err) ? t('errors.storageFull') : t('prefs.saveFailed'))
 
@@ -144,10 +167,13 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
   }
 
   const deletePermit = (id: string) => {
+    deleted.current = { from: profile.permits, at: profile.permits.findIndex((p) => p.id === id) }
     try {
       store((current) => ({ ...current, permits: current.permits.filter((p) => p.id !== id) }))
       setPermitError(null)
     } catch (err) {
+      // Nothing was deleted: Delete is still there, with focus.
+      deleted.current = null
       console.warn('[settings] could not delete the permit:', err)
       setPermitError(errorText(err))
     }
@@ -190,7 +216,15 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
           }}
         />
         <div className="flex items-center gap-3 mt-3">
-          <Button variant="secondary" size="sm" className="px-4 min-h-[44px]" onClick={saveName} disabled={!nameChanged}>
+          {/* Off once saved, as aria-disabled: a tap that saves keeps focus
+              here, where "Saved" beside it is read out (audit A11Y-05). */}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="px-4 min-h-[44px]"
+            onClick={nameChanged ? saveName : undefined}
+            aria-disabled={!nameChanged}
+          >
             {t('prefs.saveName')}
           </Button>
           <p role="status" aria-live="polite" className="text-xs text-ink-600">
@@ -209,7 +243,7 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
         {profile.permits.length === 0 && !form && <p className="text-sm text-ink-700 mb-3">{t('prefs.permitsEmpty')}</p>}
 
         {profile.permits.length > 0 && (
-          <ul className="space-y-2 mb-3">
+          <ul ref={permitList} className="space-y-2 mb-3">
             {profile.permits.map((p) => {
               const expired = isPermitExpired(p)
               const details = permitSummary(p)

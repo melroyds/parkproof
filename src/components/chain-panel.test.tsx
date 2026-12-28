@@ -450,7 +450,7 @@ describe('Check signatures', () => {
     expect(await screen.findByText(i18n.t('chain.checkUnavailable'))).toBeTruthy()
   })
 
-  it('is disabled while checking; once the chain changes the old result gives way to "check again"', async () => {
+  it('is off while checking, keeping focus; once the chain changes the old result gives way to "check again"', async () => {
     let finish: (v: RecordVerification) => void = () => {}
     mocks.verifyRecord.mockReturnValue(new Promise<RecordVerification>((resolve) => (finish = resolve)))
     const session = makeSession({ addenda: [] })
@@ -458,7 +458,9 @@ describe('Check signatures', () => {
     expand()
     check()
     const button = screen.getByRole('button', { name: i18n.t('chain.checking') }) as HTMLButtonElement
-    expect(button.disabled).toBe(true)
+    // aria-disabled, not disabled: a disabled button loses focus (audit A11Y-05).
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.disabled).toBe(false)
     await act(async () => finish(verification([link({})])))
     expect(screen.getByText(/^1 signature is valid/)).toBeTruthy()
     expect(screen.queryByText(i18n.t('chain.checkChanged'))).toBeNull()

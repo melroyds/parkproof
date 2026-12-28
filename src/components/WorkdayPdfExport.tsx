@@ -194,7 +194,15 @@ function WorkdayPdfDialog({ legs, workday, onClose }: Props & { onClose: () => v
         )}
 
         <div className="mt-4 flex flex-col gap-2">
-          <Button type="button" onClick={handleExport} disabled={busy || picked.length === 0} className="w-full min-h-[44px]">
+          {/* Off with no leg ticked. While it builds, aria-disabled instead:
+              it keeps focus, in the sheet, and handleExport ignores the tap. */}
+          <Button
+            type="button"
+            onClick={handleExport}
+            disabled={!busy && picked.length === 0}
+            aria-disabled={busy}
+            className="w-full min-h-[44px]"
+          >
             {busy ? t('session.buildingPdf') : t('session.exportAsPdf')}
           </Button>
           <button

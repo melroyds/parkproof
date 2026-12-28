@@ -139,7 +139,8 @@ describe('the evidence file on the record screen', () => {
 
     fireEvent.click(tick)
     expect(tick.checked).toBe(true)
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Download evidence file' }) as HTMLButtonElement).disabled).toBe(false))
+    // The first download has finished: busy, the button is aria-disabled (it keeps focus) and ignores a tap.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download evidence file' }).getAttribute('aria-disabled')).toBe('false'))
     fireEvent.click(screen.getByRole('button', { name: 'Download evidence file' }))
     await waitFor(() => expect(saved.length).toBe(2))
     const withPermit = await lastFile()
@@ -216,7 +217,8 @@ describe('the evidence file on the record screen', () => {
     expect(without.about_signatures).toMatch(/doesn't show that they are true, who was driving, where the car was/)
 
     fireEvent.click(tick)
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Download evidence file' }) as HTMLButtonElement).disabled).toBe(false))
+    // The first download has finished: busy, the button is aria-disabled (it keeps focus) and ignores a tap.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download evidence file' }).getAttribute('aria-disabled')).toBe('false'))
     fireEvent.click(screen.getByRole('button', { name: 'Download evidence file' }))
     await waitFor(() => expect(saved.length).toBe(2))
     const withPermit = await lastFile()

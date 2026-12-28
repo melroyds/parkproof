@@ -268,10 +268,12 @@ export default function AppealFlow({ session, onBack, initialNotice = null, noti
               offered when there is one. The standalone path (no session) keeps
               copy-to-clipboard as the way out. */}
           {session && (
+            // aria-disabled, not disabled, while it builds: it keeps focus,
+            // so a failure below is read out from where the driver is (audit A11Y-05).
             <button
-              onClick={handleDownloadPdf}
-              disabled={pdfBusy}
-              className="bg-white border border-paper-300 hover:border-brand-500 hover:text-brand-700 disabled:opacity-60 text-ink-900 font-medium py-3.5 rounded-xl transition-colors"
+              onClick={pdfBusy ? undefined : handleDownloadPdf}
+              aria-disabled={pdfBusy}
+              className="bg-white border border-paper-300 hover:border-brand-500 hover:text-brand-700 aria-disabled:opacity-60 text-ink-900 font-medium py-3.5 rounded-xl transition-colors"
             >
               {pdfBusy ? t('appeal.downloadingPdf') : t('appeal.downloadPdf')}
             </button>

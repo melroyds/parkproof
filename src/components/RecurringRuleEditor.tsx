@@ -18,6 +18,7 @@ import { dayName, zonePlace } from '../lib/recurring-copy'
 import { ensureReminderPermission, type ReminderPermission } from '../lib/recurring-reminders'
 import { registerForRecurringPush } from '../lib/recurring-push'
 import { isStorageFullError, saveRecurringRule } from '../lib/storage'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import Button from './ui/Button'
 import Input from './ui/Input'
 
@@ -88,6 +89,12 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // "Delete reminder" gives way to its question, and the question's Cancel
+  // gives it back: focus goes to the question, so it is read before Cancel
+  // and Delete, or back to "Delete reminder" (audit A11Y-05).
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const deleteQuestionRef = useRef<HTMLParagraphElement>(null)
+  useFocusAfterChange(confirmDelete, (wasAsking) => (wasAsking ? deleteRef : deleteQuestionRef).current)
   const saving = useRef(false)
   const dirty = busy || changedFrom(draft, initial)
   useEffect(() => {
@@ -355,7 +362,10 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
       )}
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" disabled={busy} className="w-full min-h-[44px]">
+        {/* aria-disabled, not disabled, while it saves (asking for
+            notifications can take a while): it keeps focus, and submit
+            ignores the tap (audit A11Y-05). */}
+        <Button type="submit" aria-disabled={busy} className="w-full min-h-[44px]">
           {t('common.save')}
         </Button>
         <button
@@ -371,7 +381,7 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
         <div className="border-t border-paper-200 pt-4">
           {confirmDelete ? (
             <div role="group" aria-labelledby={`${uid}-delete-q`} className="flex flex-col gap-2">
-              <p id={`${uid}-delete-q`} className="text-sm text-ink-900 leading-relaxed">
+              <p ref={deleteQuestionRef} id={`${uid}-delete-q`} tabIndex={-1} className="text-sm text-ink-900 leading-relaxed outline-none">
                 {t('recurring.deleteConfirm')}
               </p>
               <div className="flex gap-2">
@@ -385,6 +395,7 @@ export default function RecurringRuleEditor({ initial, isNew, intro, onSaved, on
             </div>
           ) : (
             <button
+              ref={deleteRef}
               type="button"
               onClick={() => setConfirmDelete(true)}
               className="w-full min-h-[44px] text-sm font-semibold text-accent-700 hover:text-accent-800 underline"

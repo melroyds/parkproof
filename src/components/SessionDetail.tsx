@@ -41,6 +41,7 @@ import { verifyUrlForLocale } from '../lib/verify-url'
 import { signedTimeOf } from '../lib/chain-view'
 import { formatInZone } from '../lib/time-format'
 import { RECORD_STATUS_ID, firstFocusTarget } from '../lib/focus-targets'
+import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { isNoSignReadRecord } from '../lib/sign-result'
 import { canHandOver, handoverParts, type HandoverPart } from '../lib/handover'
 import { recordDriver, type RecordDriver } from '../lib/notice-compare'
@@ -192,6 +193,11 @@ export default function SessionDetail({
   // the PDF. Offer a retry (signed-in only — the only state a mirror runs in).
   // Read from the live record, so a flag set after save shows up here too.
   const photoSyncFailed = !!session.photo_sync_failed
+  // A Retry that worked takes its line away, Retry with it: focus goes to the
+  // record's status, the first line of the card that moves up into its
+  // place (audit A11Y-05). A line that goes for any other reason (another
+  // device's upload, say) moves nothing: focus wasn't on its Retry.
+  useFocusAfterChange(photoSyncFailed, (wasFailed) => (wasFailed ? firstFocusTarget(RECORD_STATUS_ID) : null))
   const [retryingPhoto, setRetryingPhoto] = useState(false)
   // #9 — an older record pulled from the cloud shows its legacy photos from
   // HTTPS URLs. Since T0b4 the list mints a fresh URL only for a photo that
@@ -349,6 +355,11 @@ export default function SessionDetail({
   const [noteEditing, setNoteEditing] = useState(false)
   const [noteDraft, setNoteDraft] = useState(currentNote)
   const [noteError, setNoteError] = useState<string | null>(null)
+  // The field takes focus itself as it opens. Save and Cancel go with it,
+  // so focus goes back to the heading's Edit or Add note, which opened it
+  // and takes their place (audit A11Y-05).
+  const noteEditRef = useRef<HTMLButtonElement>(null)
+  useFocusAfterChange(noteEditing, (wasEditing) => (wasEditing ? noteEditRef.current : null))
 
   const startNoteEdit = () => {
     setNoteDraft(currentNote)
@@ -466,10 +477,11 @@ export default function SessionDetail({
                 <Icon name="warning" className="w-4 h-4 shrink-0" />
                 <span>{t('session.photoSyncFailed')}</span>
               </span>
+              {/* aria-disabled, not disabled, while it uploads: it keeps focus. */}
               <button
-                onClick={retryPhotoSync}
-                disabled={retryingPhoto}
-                className="text-xs font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 disabled:opacity-60 min-h-[44px] inline-flex items-center -my-1.5"
+                onClick={retryingPhoto ? undefined : retryPhotoSync}
+                aria-disabled={retryingPhoto}
+                className="text-xs font-semibold text-brand-700 hover:text-brand-800 underline shrink-0 aria-disabled:opacity-60 min-h-[44px] inline-flex items-center -my-1.5"
               >
                 {t('session.photoSyncRetry')}
               </button>
@@ -719,6 +731,7 @@ export default function SessionDetail({
               the focus ring's corner. The text stays where it was. */}
           {!noteEditing && (
             <button
+              ref={noteEditRef}
               onClick={startNoteEdit}
               className="text-xs font-medium text-brand-700 hover:text-brand-800 underline min-h-[44px] inline-flex items-center -my-1.5 pl-5 -ml-5 pr-1 -mr-1"
             >
@@ -921,7 +934,10 @@ export default function SessionDetail({
       )}
 
       <div className="mt-6 flex flex-col gap-2">
-        <Button onClick={handleExportPdf} disabled={pdfBusy}>
+        {/* aria-disabled, not disabled, while it builds the PDF: it keeps
+            focus, so a failure below is read out from where the driver is
+            (audit A11Y-05). The same for the evidence file. */}
+        <Button onClick={pdfBusy ? undefined : handleExportPdf} aria-disabled={pdfBusy}>
           {pdfBusy ? t('session.buildingPdf') : t('session.exportAsPdf')}
         </Button>
         {/* The export's failure, in an alert region that is here before it
@@ -966,7 +982,12 @@ export default function SessionDetail({
                 </span>
               </label>
             )}
-            <Button variant="outline" onClick={handleEvidenceFile} disabled={fileBusy} aria-describedby="evidence-file-help">
+            <Button
+              variant="outline"
+              onClick={fileBusy ? undefined : handleEvidenceFile}
+              aria-disabled={fileBusy}
+              aria-describedby="evidence-file-help"
+            >
               {fileBusy ? t('evidenceFile.busy') : t('evidenceFile.download')}
             </Button>
             <p id="evidence-file-help" className="text-xs leading-relaxed px-1" style={{ color: '#A9CFBE' }}>

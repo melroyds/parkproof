@@ -495,7 +495,8 @@ function MatchCard({
           </ul>
           <div className="flex flex-col gap-2 mt-4">
             <Button onClick={onDraftAppeal}>{t('notice.actions.draftAppeal')}</Button>
-            <Button variant="outline" onClick={onExportPdf} disabled={pdfBusy}>
+            {/* aria-disabled, not disabled, while it builds: it keeps focus (audit A11Y-05). */}
+            <Button variant="outline" onClick={pdfBusy ? undefined : onExportPdf} aria-disabled={pdfBusy}>
               {pdfBusy ? t('session.buildingPdf') : t('notice.actions.exportPdf')}
             </Button>
           </div>

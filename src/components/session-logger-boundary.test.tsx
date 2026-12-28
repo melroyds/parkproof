@@ -276,9 +276,14 @@ describe('the boundary question', () => {
     const { onComplete } = renderLogger()
     await waitFor(() => expect(question()).not.toBeNull())
     fireEvent.click(screen.getByRole('radio', { name: "I'm not sure" }))
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: SPEC.saveAnyway }))
-    })
+    const saveAnyway = screen.getByRole('button', { name: SPEC.saveAnyway }) as HTMLButtonElement
+    saveAnyway.focus()
+    fireEvent.click(saveAnyway)
+    // While it saves it keeps focus: aria-disabled, not disabled (audit A11Y-05).
+    expect(saveAnyway.getAttribute('aria-disabled')).toBe('true')
+    expect(saveAnyway.disabled).toBe(false)
+    expect(document.activeElement).toBe(saveAnyway)
+    await act(async () => {})
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
     expect(onComplete.mock.calls[0][0].boundary).toMatchObject({ answer: 'not_sure' })
   })
