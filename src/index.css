@@ -165,6 +165,32 @@ h1, h2, h3, h4, .font-display {
   letter-spacing: -0.02em;
 }
 
+/* ─── Line breaking (audit RESP-06) ─────────────────────────────────
+   Headings break into lines of even length, so a Chinese title no longer
+   leaves one character and a full stop alone ("就这么简 / 单。"), and
+   paragraphs keep a lone word off their last line. In @layer base, so a
+   component's own utilities still win: the answer card's headline keeps its
+   text-wrap: pretty and break-words (PR #18). A browser without text-wrap
+   wraps as before. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :where(p, li, dd, dt, figcaption, blockquote) {
+    text-wrap: pretty;
+  }
+}
+/* Korean writes spaces between its words, so it breaks lines at them, as
+   English does: "여기 주차 가 / 능합니다" read like "possi / ble". A word
+   too long for any line still breaks. On <html>, so a component's own
+   word-break or overflow-wrap (a fingerprint's break-all) still wins. */
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 /* Tabular figures for countdowns / timestamps so numbers feel measured. */
 .tnum { font-variant-numeric: tabular-nums; }
 
