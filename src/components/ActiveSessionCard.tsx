@@ -274,15 +274,14 @@ export default function ActiveSessionCard({
           </div>
           <div className={`flex-1 min-w-0 ${headingPad}`}>
             <p className="text-xs font-semibold uppercase tracking-widest text-white inline-flex items-center gap-1.5">
-              {/* Pulsing live-indicator dot, matched to the urgency colour
-                  via white-on-gradient. The card is the most-glanced surface
-                  for a parked user — a static "CURRENTLY PARKED" reads as
-                  stale even when the countdown below is ticking. The dot's
-                  ping animation says "this is a live session, the data
-                  underneath is moving." Reduced-motion users get the
-                  static dot via the global media query in index.css. */}
+              {/* The live dot, in the urgency's colour. A still "CURRENTLY
+                  PARKED" can read as stale while the countdown below
+                  ticks, so the dot pings three times as the card appears,
+                  4.5 s in all, then stays still: hours of motion on the
+                  most-glanced screen were too much (audit A11Y-17, WCAG
+                  2.2.2). With reduced motion it never pings. */}
               <span className="relative flex w-2 h-2">
-                <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-[ping_1.8s_cubic-bezier(0,0,0.2,1)_infinite] ${style.glass ? 'bg-[#7BE3A4]' : 'bg-white'}`} />
+                <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 motion-safe:animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_3] ${style.glass ? 'bg-[#7BE3A4]' : 'bg-white'}`} />
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${style.glass ? 'bg-[#7BE3A4]' : 'bg-white'}`} />
               </span>
               {t('active.currentlyParked')}
