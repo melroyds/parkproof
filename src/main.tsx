@@ -31,13 +31,8 @@ listenForSwUpdate()
  * navigation per deploy window per device, but the alternative is a
  * permanently-broken Export PDF button until the user manually clears
  * cache. The reload is preferable.
- *
- * Not for a language's chunk on a first visit: lib/i18n.ts calls the reload
- * off while one downloads on a page no service worker controls yet (a
- * reload with the connection gone is the browser's error page).
  */
-window.addEventListener('vite:preloadError', (event) => {
-  if (event.defaultPrevented) return
+window.addEventListener('vite:preloadError', () => {
   // Pass a cache-busting query so HTTP caches between the user and S3
   // also miss; the SW takeover handles the rest.
   window.location.reload()
@@ -48,7 +43,7 @@ window.addEventListener('vite:preloadError', (event) => {
  * it isn't English (English is in the main chunk). The app saved on the
  * phone has every language and answers in milliseconds; on a first visit a
  * language is about 40 kB more to download. Past this the app opens in
- * English and switches when the language lands, so a slow chunk can't keep
+ * English and switches when the language lands, so a slow download can't keep
  * the screen blank (design audit PERF-02).
  */
 const STARTUP_LANGUAGE_WAIT_MS = 2000

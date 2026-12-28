@@ -545,6 +545,25 @@ function workdayChunks(): Plugin {
   }
 }
 
+/**
+ * The language files go out minified (src/lib/i18n.ts fetches them): the
+ * sources are indented, and CRLF on a Windows checkout, about a tenth more
+ * to download and precache. The only JSON the build emits is theirs.
+ */
+function minifyJsonAssets(): Plugin {
+  return {
+    name: 'parkproof-minify-json-assets',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'asset' || !file.fileName.endsWith('.json')) continue
+        const text = typeof file.source === 'string' ? file.source : new TextDecoder().decode(file.source)
+        file.source = JSON.stringify(JSON.parse(text))
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // Two-app cutover (2026-05-26): the React PWA now ships under /app/
@@ -588,6 +607,7 @@ export default defineConfig({
     tailwindcss(),
     signTranslateApi(),
     workdayChunks(),
+    minifyJsonAssets(),
     VitePWA({
       registerType: 'autoUpdate',
       // No includeAssets: VitePWA adds what it names on top of the glob
@@ -602,7 +622,7 @@ export default defineConfig({
       filename: 'service-worker.ts',
       injectManifest: {
         // What a phone downloads to open with no connection, less what the
-        // app never shows (src/lib/precache-rules.ts). Every language chunk
+        // app never shows (src/lib/precache-rules.ts). Every language file
         // is in it, so switching language works offline once the app is saved.
         globPatterns: PRECACHE_GLOB_PATTERNS,
         globIgnores: PRECACHE_IGNORES,

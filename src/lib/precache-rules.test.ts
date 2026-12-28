@@ -10,6 +10,8 @@
 //   fetches its own from the network when the app is added to the Home
 //   Screen) and SVGs nothing uses. workbox-build, which makes the real
 //   precache, applies the rules here to public/ itself.
+// - Every language file (src/lib/i18n.ts), so switching language works with
+//   no connection once the app is saved on the phone. The build minifies them.
 // - Nothing twice: VitePWA's includeAssets adds what it names on top of the
 //   glob, which already had the favicon and the touch icon.
 // - Workday mode's chunks while the flag is off: found by walking the
@@ -23,6 +25,10 @@ import leftOut from './jspdf-optional-stub'
 
 interface Fs {
   readFileSync: (p: URL, enc: 'utf8') => string
+  mkdtempSync: (prefix: string) => string
+  mkdirSync: (p: string) => void
+  writeFileSync: (p: string, data: string) => void
+  rmSync: (p: string, options: { recursive: boolean; force: boolean }) => void
 }
 interface Manifest {
   manifestEntries: { url: string }[]
@@ -30,6 +36,8 @@ interface Manifest {
 // node:fs and workbox-build through dynamic imports, so the browser tsconfig needs no types for them.
 const fs = (await import('node:fs' as string)) as Fs
 const { fileURLToPath } = (await import('node:url' as string)) as { fileURLToPath: (u: URL) => string }
+const { join } = (await import('node:path' as string)) as { join: (...parts: string[]) => string }
+const { tmpdir } = (await import('node:os' as string)) as { tmpdir: () => string }
 const { getManifest } = (await import('workbox-build' as string)) as {
   getManifest: (options: { globDirectory: string; globPatterns: string[]; globIgnores?: string[] }) => Promise<Manifest>
 }
@@ -128,6 +136,27 @@ describe('the precache takes from public/ what the app shows or uses', () => {
       expect(withoutIt.length, rule).toBeGreaterThan(withIt.length)
       expect(all.length).toBeGreaterThanOrEqual(withoutIt.length)
     }
+  })
+
+  it('it takes every language file, so switching works with no connection once the app is saved', async () => {
+    // A built app's folder, as the language files come out of the build: assets/<code>-<hash>.json.
+    const dir = fs.mkdtempSync(join(tmpdir(), 'pp-precache-'))
+    try {
+      fs.mkdirSync(join(dir, 'assets'))
+      const built = ['assets/index-Ab1.js', 'assets/hi-DHR5hpMd.json', 'assets/zh-CN-yigjLX4a.json', 'assets/pa-Buh9ffD_.json']
+      for (const file of built) fs.writeFileSync(join(dir, file), '{}')
+      const { manifestEntries } = await getManifest({ globDirectory: dir, globPatterns: PRECACHE_GLOB_PATTERNS, globIgnores: PRECACHE_IGNORES })
+      expect(manifestEntries.map((e) => e.url).sort()).toEqual([...built].sort())
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('the build minifies the language files: the sources are indented, and CRLF on a Windows checkout', () => {
+    const code = codeOnly(text('vite.config.ts'))
+    expect(code).toMatch(/^\s+minifyJsonAssets\(\),$/m)
+    expect(code).toMatch(/if \(file\.type !== 'asset' \|\| !file\.fileName\.endsWith\('\.json'\)\) continue/)
+    expect(code).toMatch(/file\.source = JSON\.stringify\(JSON\.parse\(text\)\)/)
   })
 
   it('nothing twice: vite.config.ts names no includeAssets, which VitePWA adds on top of the glob', () => {

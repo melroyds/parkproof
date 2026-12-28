@@ -3,12 +3,20 @@ import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
 import { BUNDLED_LOCALES, type LocaleMessages } from './bundled-locales'
+import zhCNFile from '../locales/zh-CN.json?url'
+import viFile from '../locales/vi.json?url'
+import idFile from '../locales/id.json?url'
+import koFile from '../locales/ko.json?url'
+import itFile from '../locales/it.json?url'
+import elFile from '../locales/el.json?url'
+import hiFile from '../locales/hi.json?url'
+import paFile from '../locales/pa.json?url'
 
 /**
  * Supported languages — the source of truth that the LanguageSelector
  * iterates over and that i18next initialises resources for. Adding a new
  * language is: drop the locale JSON, append the entry here, and give it a
- * chunk in LANGUAGE_CHUNKS below (TypeScript asks for one).
+ * file in LANGUAGE_FILES below (TypeScript asks for one).
  *
  * Picks based on the 2021 ABS Census for the City of Melbourne LGA, top
  * non-English languages spoken at home:
@@ -77,19 +85,25 @@ const SAVED_LANGUAGE_KEY = 'parkproof.language'
 
 /**
  * The eight languages that aren't in the main chunk (BUNDLED_LOCALES has only
- * English), a chunk each, downloaded when needed (design audit PERF-02). The
- * service worker precaches all eight, so once the app is saved on the phone,
- * switching works with no connection.
+ * English): a file each, downloaded when needed (design audit PERF-02), and
+ * minified by the build (vite.config.ts). The service worker precaches all
+ * eight, so once the app is saved on the phone, switching works with no
+ * connection.
+ *
+ * Fetched, never import()ed: a browser keeps a failed import() for the rest
+ * of the page's life without asking again (Chromium did, 28 Dec 2026), so
+ * after a dropped connection a second try could never download. A fetch
+ * tries again, and a failed one fires no vite:preloadError reload.
  */
-const LANGUAGE_CHUNKS: Record<Exclude<LanguageCode, 'en'>, () => Promise<{ default: LocaleMessages }>> = {
-  'zh-CN': () => import('../locales/zh-CN.json'),
-  vi: () => import('../locales/vi.json'),
-  id: () => import('../locales/id.json'),
-  ko: () => import('../locales/ko.json'),
-  it: () => import('../locales/it.json'),
-  el: () => import('../locales/el.json'),
-  hi: () => import('../locales/hi.json'),
-  pa: () => import('../locales/pa.json'),
+const LANGUAGE_FILES: Record<Exclude<LanguageCode, 'en'>, string> = {
+  'zh-CN': zhCNFile,
+  vi: viFile,
+  id: idFile,
+  ko: koFile,
+  it: itFile,
+  el: elFile,
+  hi: hiFile,
+  pa: paFile,
 }
 
 void i18n
@@ -145,36 +159,23 @@ function saveLanguage(code: LanguageCode): void {
 /** Downloads under way, by language, so a second ask waits for the same one. */
 const loading = new Map<LanguageCode, Promise<void>>()
 
-// A chunk that fails to load makes Vite fire vite:preloadError, and main.tsx
-// reloads the page on it, to pick up a new deploy's chunks. On a page no
-// service worker controls yet (a first visit), a language chunk comes from
-// the network and fails when the connection drops, and a reload then would
-// put the browser's error page where the app was. So there, while a language
-// downloads, this calls the reload off and the app stays in the language it
-// shows. A page the worker controls has every language precached: a chunk
-// that fails there means the page is older than the worker, and the reload
-// is what fixes it. Registered before the first download starts.
-if (typeof window !== 'undefined') {
-  window.addEventListener('vite:preloadError', (event) => {
-    if (loading.size > 0 && !navigator.serviceWorker?.controller) event.preventDefault()
-  })
-}
-
 /**
- * Downloads a language's chunk and adds its strings, unless they are here.
- * Rejects when the chunk can't be fetched; the next call tries again.
+ * Downloads a language's file and adds its strings, unless they are here.
+ * Rejects when the file can't be fetched or read; the next call tries again.
  */
 export function loadLanguage(lng: string): Promise<void> {
   const code = supportedLanguageFor(lng)
   if (code === 'en' || isLanguageLoaded(code)) return Promise.resolve()
   let load = loading.get(code)
   if (!load) {
-    load = LANGUAGE_CHUNKS[code]()
-      .then((chunk) => {
-        // With the reload called off, Vite hands back nothing for a chunk
-        // that failed.
-        if (!chunk?.default) throw new Error('ERR_LANGUAGE_LOAD')
-        i18n.addResourceBundle(code, 'translation', chunk.default, true, true, { silent: false, skipCopy: true })
+    load = fetch(LANGUAGE_FILES[code])
+      .then((response) => {
+        if (!response.ok) throw new Error('ERR_LANGUAGE_LOAD')
+        return response.json() as Promise<unknown>
+      })
+      .then((messages) => {
+        if (!messages || typeof messages !== 'object') throw new Error('ERR_LANGUAGE_LOAD')
+        i18n.addResourceBundle(code, 'translation', messages as LocaleMessages, true, true, { silent: false, skipCopy: true })
       })
       .finally(() => loading.delete(code))
     loading.set(code, load)
@@ -184,7 +185,7 @@ export function loadLanguage(lng: string): Promise<void> {
 
 /**
  * The language the driver wants: the one found at startup, then each pick.
- * It runs ahead of the one on screen while its chunk downloads.
+ * It runs ahead of the one on screen while its file downloads.
  */
 let wanted: LanguageCode = supportedLanguageFor(i18n.language)
 saveLanguage(wanted)
@@ -212,10 +213,10 @@ const startupLanguage: Promise<void> = loadLanguage(startupCode).then(
 
 /**
  * Resolves once the language found at startup is on screen, or after `ms`,
- * whichever is first, so a slow chunk can't keep the screen blank (main.tsx
- * renders after it). A later chunk still switches the app over when it
+ * whichever is first, so a slow download can't keep the screen blank (main.tsx
+ * renders after it). A later file still switches the app over when it
  * lands, unless the driver has picked a language by then. Never rejects: a
- * chunk that fails leaves the app in English, and the choice kept for the
+ * download that fails leaves the app in English, and the choice kept for the
  * next start.
  */
 export function waitForStartupLanguage(ms: number): Promise<void> {
@@ -230,7 +231,7 @@ export function waitForStartupLanguage(ms: number): Promise<void> {
  * The driver's pick. A language that is here switches at once, as it always
  * has; one that isn't downloads first, and the app stays as it is meanwhile.
  * Saves the choice for the next start. Rejects, changing nothing, when the
- * chunk can't be fetched, and resolves without switching when a later pick
+ * file can't be fetched, and resolves without switching when a later pick
  * has taken its place.
  */
 export function switchLanguage(lng: string): Promise<void> {

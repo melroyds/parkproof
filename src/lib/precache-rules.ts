@@ -8,8 +8,12 @@
  * and costing metered data.
  */
 
-/** The built files the precache takes: the app's code, styles, page, images and icons. */
-export const PRECACHE_GLOB_PATTERNS = ['**/*.{js,css,html,svg,png,ico,woff2}']
+/**
+ * The built files the precache takes: the app's code, styles, page, images
+ * and icons, and the eight language files (src/lib/i18n.ts), so switching
+ * language works with no connection once the app is saved on the phone.
+ */
+export const PRECACHE_GLOB_PATTERNS = ['**/*.{js,css,html,svg,png,ico,woff2,json}']
 
 /**
  * Files from public/ the app never shows, left out of the precache. They
