@@ -305,7 +305,8 @@ for (const [code, expected] of [['hi', 1.4], ['pa', 1.3], ['vi', 1.2], ['en', 1.
     await app.choosePhotoWith(page.getByRole('button', { name: leading(lt(code, 'scanner.fromLibrary')) }).first(), photos.sign2p)
     const translate = [lt(code, 'scanner.translate'), lt(code, 'scanner.translateAnyway')].map(escapeRegExp).join('|')
     await page.getByRole('button', { name: new RegExp(`^\\s*(?:${translate})(?:\\s|$)`) }).click()
-    const headline = 'section[aria-labelledby] > h2'
+    // The headline is the result screen's title, its h1 (audit A11Y-16).
+    const headline = 'section[aria-labelledby] > h1'
     await expect(page.locator(headline)).toBeVisible({ timeout: 60_000 })
     const ratio = parseFloat(await styleOf(page, headline, 'line-height')) / parseFloat(await styleOf(page, headline, 'font-size'))
     expect(ratio).toBeCloseTo(expected, 2)
