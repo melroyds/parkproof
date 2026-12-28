@@ -14,6 +14,7 @@ import {
   logDraftFromProfile,
   normalizeProfile,
   normalizeSavedPermit,
+  permitsForParkingState,
   signReaderExtras,
   signReaderPermits,
   usablePermits,
@@ -182,6 +183,41 @@ describe('signReaderPermits', () => {
     const sent = signReaderPermits(awkward, NOW)
     expect(validateUserPermits(sent)).toHaveLength(3)
     expect(sent[1]).toEqual({ type: 'business' })
+  })
+})
+
+// The review's R1-05: a resident permit saved for New South Wales, "Area 25", matched a Victorian Permit Area 25 sign
+// by its label alone and made a holder with no tick. The result screen now leaves out a resident or business permit
+// whose saved state isn't the one the car is in.
+describe('permitsForParkingState: the saved permits the result screen may use', () => {
+  const nswResident = permit({ id: 'nsw-r', state: 'NSW' })
+  const nswBusiness = permit({ id: 'nsw-b', type: 'business', state: 'NSW', area: 'Zone 25' })
+  const vicResident = permit({ id: 'vic-r', state: 'VIC' })
+  const noState = permit({ id: 'none-r', state: null })
+  const nswAccessible = permit({ id: 'nsw-a', type: 'accessible', state: 'NSW', area: null })
+  const all = [nswResident, nswBusiness, vicResident, noState, nswAccessible]
+  const ids = (permits: SavedPermit[]) => permits.map((p) => p.id)
+
+  it('leaves out a resident or business permit saved for another state, in saved order otherwise', () => {
+    expect(ids(permitsForParkingState(all, 'VIC'))).toEqual(['vic-r', 'none-r', 'nsw-a'])
+    expect(ids(permitsForParkingState(all, 'NSW'))).toEqual(['nsw-r', 'nsw-b', 'none-r', 'nsw-a'])
+    expect(ids(permitsForParkingState(all, 'QLD'))).toEqual(['none-r', 'nsw-a'])
+  })
+
+  it('keeps every accessible permit (recognised in every state), and every permit saved with no state', () => {
+    expect(permitsForParkingState([nswAccessible, noState], 'TAS')).toEqual([nswAccessible, noState])
+  })
+
+  it('keeps everything when the state the car is in is not known', () => {
+    expect(permitsForParkingState(all, null)).toEqual(all)
+  })
+
+  it('leaves the sign reader request alone: it still names every usable permit', () => {
+    const profile: DriverProfile = { driver_name: null, permits: [nswResident, vicResident] }
+    expect(signReaderExtras(profile, 'VIC', NOW).user_permits).toEqual([
+      { type: 'resident', area: 'Area 25' },
+      { type: 'resident', area: 'Area 25' },
+    ])
   })
 })
 

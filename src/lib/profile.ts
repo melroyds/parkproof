@@ -125,6 +125,23 @@ export function usablePermits(profile: DriverProfile, now: Date = new Date()): S
 }
 
 /**
+ * The saved permits the result screen may use for a car parked in
+ * `parkingState` (parkingStateForCoords, which never guesses), in saved
+ * order: all of them, except a resident or business permit saved for
+ * another state. Area labels repeat across states, so a New South Wales
+ * permit for "Area 25" matched a Victorian Permit Area 25 sign by its label
+ * alone, and the card told its driver "Your saved permit for Area 25 matches
+ * this zone." and "With your permit: You can park here". Without it, the
+ * zone's tick decides, as with no permit saved. An accessible permit is
+ * recognised in every state, and a permit saved with no state, or a car
+ * whose state isn't known, can't be compared, so those stay. The sign
+ * reader is still told every usable permit (signReaderPermits).
+ */
+export function permitsForParkingState(permits: readonly SavedPermit[], parkingState: Jurisdiction | null): SavedPermit[] {
+  return permits.filter((p) => p.type === 'accessible' || !parkingState || p.state === null || p.state === parkingState)
+}
+
+/**
  * What the sign reader is told about the driver's permits: each usable
  * permit's type, and the area label of a resident or business permit, in
  * exactly the shape lambda/sign-reading.js validates (at most 3, `{ type }`

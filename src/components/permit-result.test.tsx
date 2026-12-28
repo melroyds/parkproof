@@ -19,6 +19,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import i18n from '../lib/i18n'
 import type { Jurisdiction, ParkingRules, PermitException, SavedPermit } from '../types'
 import type { ResultAnswers } from '../lib/permit-answer'
+import { permitsForParkingState } from '../lib/profile'
 import ParkingResult from './ParkingResult'
 
 vi.mock('../lib/feedback', () => ({ submitFeedback: vi.fn() }))
@@ -326,6 +327,38 @@ describe('the permit-zone gate', () => {
     expect(screen.getByText('Your saved permit for Area 25 matches this zone.')).toBeTruthy()
     // One permit per park: the zone keeps its tick box.
     expect(screen.getByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) })).toBeTruthy()
+  })
+
+  // The review's R1-05. App hands the screen permitsForParkingState(usablePermits(profile), parkingState), so a
+  // resident permit saved for another state never reaches it: the screen is then the one with no permit saved, and
+  // the zone's tick decides. A permit saved with no state can't be compared, so it is still offered.
+  it('a resident permit saved for another state is left out, so the zone tick decides as with none saved', () => {
+    const zone = answer({ is_permit_zone: true, permit_area: '25' })
+    const nsw: SavedPermit = { ...RESIDENT, id: 'p-res-nsw', state: 'NSW' }
+    const { onLogSession } = renderResult(zone, permitsForParkingState([nsw], 'VIC'))
+    const card = screen.getByRole('region', { name: i18n.t('result.answer.permitAreaOnly', { area: '25' }) })
+    expect(screen.queryByText('Your saved permit for Area 25 matches this zone.')).toBeNull()
+    expect(screen.queryByRole('group', { name: FOR_THIS_CAR })).toBeNull()
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(card).queryByText(/^Until /)).toBeNull()
+    // The tick: a holder whose line names no permit, with the time on it.
+    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) }))
+    const holderLine = within(card).getByText(/^Until /).closest('div')!
+    expect(holderLine.textContent).toContain(i18n.t('result.permit.kicker'))
+    expect(holderLine.textContent).not.toContain(i18n.t('prefs.permitType.resident'))
+    fireEvent.click(screen.getByRole('button', { name: SAVE }))
+    expect(onLogSession.mock.calls[0][0]).toEqual({
+      gate_acks: { meter_ticket: null, permit_zone: true, accessible_permit: null },
+      permit_context: null,
+      saved_answer: 'can_park',
+    })
+    cleanup()
+    // In New South Wales the same permit is offered; saved with no state, it is offered in Victoria too.
+    renderResult(zone, permitsForParkingState([nsw], 'NSW'), 'NSW')
+    expect(screen.getByText('Your saved permit for Area 25 matches this zone.')).toBeTruthy()
+    cleanup()
+    renderResult(zone, permitsForParkingState([{ ...nsw, state: null }], 'VIC'))
+    expect(screen.getByText('Your saved permit for Area 25 matches this zone.')).toBeTruthy()
   })
 })
 

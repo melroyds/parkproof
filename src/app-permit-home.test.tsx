@@ -6,6 +6,8 @@
 //   the permit is for this car, logs the park, and the saved record has the
 //   gate answers, the permit context and a permit salt, while link 1 is
 //   given only the commitment sha256(salt + canonicalize(permit_context));
+//   a resident permit saved for another state than the car's is left out
+//   of the result screen, so the zone's tick decides, as with none saved;
 // - a reading whose side question offers one position: that position's
 //   permit zone shows with its tick box, and the gate answer is saved
 //   (audit F1: the whole sign's flags are false in such a reading);
@@ -222,6 +224,45 @@ describe('a park in a permit zone with a saved resident permit', () => {
     const link1 = buildArrivalContext(saved, draft, extras)
     expect(link1.gate_acks).toEqual({ meter_ticket: null, permit_zone: false, accessible_permit: null })
     expect(link1.permit_commitment).toBe(await sha256HexUtf8(saved.permit_salt + canonicalize(saved.permit_context)))
+  })
+
+  // The review's R1-05: a resident permit saved for another state matched the sign's area by its label alone, and the
+  // card said "Your saved permit for Area 25 matches this zone." and "With your permit: You can park here" before any
+  // tick. The scan's coordinates put the car in Victoria, so a New South Wales "Area 25" permit is left out of the
+  // result screen, and the zone's tick decides, as with no permit saved (the next test).
+  it('leaves out a resident permit saved for another state: the zone tick decides, as with none saved', async () => {
+    saveProfile({ driver_name: null, permits: [{ id: 'p-nsw', type: 'resident', state: 'NSW', area: 'Area 25', expires_on: null }] })
+    mocks.translateSign.mockResolvedValueOnce(PERMIT_ZONE)
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Fake start scan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fake capture' }))
+
+    const tick = await screen.findByRole('checkbox', { name: i18n.t('result.permitZone.ackWithArea', { area: '25' }) })
+    const card = screen.getByRole('region', { name: 'Permit Area 25 holders only' })
+    const namedPermit = `${i18n.t('prefs.permitType.resident')} · Area 25`
+    expect(screen.queryByText('Your saved permit for Area 25 matches this zone.')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Is this permit for this car, and displayed or registered to it?' })).toBeNull()
+    expect(within(card).getByText(i18n.t('result.answer.noPermitDontPark'))).toBeTruthy()
+    expect(within(card).queryByText(namedPermit)).toBeNull()
+    // The sign's resident exception isn't quoted as this driver's permit either.
+    expect(screen.queryByRole('region', { name: i18n.t('prefs.permitType.resident') })).toBeNull()
+    // The tick makes a holder whose line names no permit, as with none saved.
+    fireEvent.click(tick)
+    expect(within(card).getByText(i18n.t('result.permit.kicker'))).toBeTruthy()
+    expect(within(card).queryByText(namedPermit)).toBeNull()
+    expect(within(card).queryByText(i18n.t('result.answer.noPermitDontPark'))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('result.logCta') }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fake save' }))
+    await waitFor(() => expect(mocks.signNewRecord).toHaveBeenCalledTimes(1))
+    const saved = getSession('rec-permit')!
+    expect('permit_context' in saved).toBe(false)
+    expect(saved.gate_acks).toEqual({ meter_ticket: null, permit_zone: true, accessible_permit: null })
+    expect(mocks.signNewRecord.mock.calls[0][2]).toEqual({ permit_commitment: null })
+    // The sign reader was still told about the permit: its request doesn't change.
+    expect((mocks.translateSign.mock.calls[0] as unknown[])[3]).toEqual({
+      user_permits: [{ type: 'resident', area: 'Area 25' }],
+      parking_state: 'VIC',
+    })
   })
 
   it('saves no permit when the driver has none saved', async () => {
