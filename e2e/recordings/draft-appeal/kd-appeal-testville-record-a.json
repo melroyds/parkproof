@@ -1,0 +1,20 @@
+{
+  "format": "parkproof-e2e-recording-v1",
+  "kind": "draft-appeal",
+  "name": "kd-appeal-testville-record-a",
+  "recorded_at": "2026-12-28T09:54:47.992Z",
+  "base_url": "https://www.parkproof.com.au",
+  "request": {
+    "media_type": "image/jpeg",
+    "image_kb": 112,
+    "has_session": true
+  },
+  "outcome": "result",
+  "result": {
+    "appeal_letter": "Testville City Council\n\nDear Sir or Madam,\n\nI am writing to appeal infringement notice TV-0000-1234, issued in respect of vehicle registration TEST00 for an alleged offence of parking for longer than indicated (2P) at 1 Example Street, Testville, at 9:04 pm on Monday 28 December 2026.\n\nI wish to bring the following evidence to the council's attention. I hold a ParkProof parking record for a park at Degraves Street Subway, Melbourne, Victoria, recorded via GPS on Monday 28 December 2026. The sign at that location reads \"2P\" applying at all times, in both directions. The sign's condition was assessed as readable at the time the record was created.\n\nMy record shows I logged the park at 8:54 pm AEDT on Monday 28 December 2026. ParkProof's server signed that part of the record at 8:54 pm AEDT on Monday 28 December 2026. My record also shows I tapped \"I've left\" at 8:54 pm AEDT on Monday 28 December 2026, and ParkProof's server signed that part of the record at 8:54 pm AEDT on Monday 28 December 2026.\n\nThe notice records the time of the alleged offence as 9:04 pm on Monday 28 December 2026. The time I tapped \"I've left\", as recorded in my ParkProof record, is 8:54 pm AEDT on Monday 28 December 2026, which is before the 9:04 pm on the notice.\n\nI respectfully ask the council to review this notice against the times set out above and its own records, and to withdraw it if that review supports doing so.\n\nI am happy to provide a copy of my ParkProof record or any other supporting material upon request.\n\nYours sincerely,\n[Your full name]",
+    "appeal_subject": "Appeal: Infringement Notice TV-0000-1234",
+    "evidence_strength": "moderate",
+    "notes": "The letter draws on your ParkProof arrival and departure records, both phone-clock and server-clock signed at 8:54 pm AEDT, and sets those against the 9:04 pm time on the notice. The time you tapped \"I've left\" is before the 9:04 pm on the notice. If you have a photo of the parking sign at the location, attaching it would support your account of what the sign said.",
+    "ticket_summary": "Infringement notice #TV-0000-1234 from Testville City Council, $0.00, for parking longer than indicated (2P) at 1 Example Street, Testville, with the alleged offence recorded at 9:04 pm on Monday 28 December 2026."
+  }
+}
