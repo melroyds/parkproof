@@ -8,7 +8,7 @@ import KR from 'country-flag-icons/react/3x2/KR'
 import IT from 'country-flag-icons/react/3x2/IT'
 import GR from 'country-flag-icons/react/3x2/GR'
 import IN from 'country-flag-icons/react/3x2/IN'
-import { SUPPORTED_LANGUAGES, type LanguageCode } from '../lib/i18n'
+import { SUPPORTED_LANGUAGES, isLanguageLoaded, switchLanguage, type LanguageCode } from '../lib/i18n'
 import { languageListPlacement, type ListPlacement } from '../lib/language-list-placement'
 import { useBackLayer } from '../lib/use-back-nav'
 import { TOAST_SPACE_VAR } from './Toast'
@@ -68,6 +68,14 @@ const FLAG_COMPONENTS: Record<string, typeof AU> = {
  * (the fourth review). lib/language-list-placement.ts decides; this measures
  * the button and the list as the list opens, again when the screen changes
  * size, and when a notice comes or goes while it is open.
+ *
+ * Only English is in the main chunk (design audit PERF-02). A language that
+ * isn't here yet downloads when picked: the list closes as always, the
+ * button says it's busy until the language is on screen, and when the
+ * download fails (no connection before the app is saved on the phone) a
+ * line under the button says so, read out from a region that is there
+ * before it. The language stays as it was. The line goes when the button
+ * opens the list again, or on a tap elsewhere.
  */
 export default function LanguageSelector({ align = 'center' }: { align?: 'center' | 'end' } = {}) {
   const { t, i18n } = useTranslation()
@@ -77,10 +85,16 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
   const ActiveFlag = FLAG_COMPONENTS[activeLang.country]
 
   const [open, setOpen] = useState(false)
+  // The language downloading for the latest pick, and whether that download failed.
+  const [downloading, setDownloading] = useState<LanguageCode | null>(null)
+  const [failed, setFailed] = useState(false)
+  const latestPick = useRef<LanguageCode | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const listId = useId()
+  // Where the list and the line under the button hang from, side to side.
+  const alignClass = align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'
 
   // Picking a language, Escape and system back close the list with this.
   // Closing it takes the options off the page, so when focus is on one of
@@ -98,17 +112,19 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
   useBackLayer(open, close)
 
   // Close on outside-click. Also close on Escape so keyboard users have a
-  // clean exit without having to find the trigger button again.
+  // clean exit without having to find the trigger button again. A tap
+  // outside also takes away the line that says a language didn't load.
   useEffect(() => {
-    if (!open) return
+    if (!open && !failed) return
     const handleDocClick = (e: MouseEvent) => {
       // Not close(): focus goes where the tap outside puts it.
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false)
+        setFailed(false)
       }
     }
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
+      if (open && e.key === 'Escape') close()
     }
     document.addEventListener('mousedown', handleDocClick)
     document.addEventListener('keydown', handleKey)
@@ -116,7 +132,7 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
       document.removeEventListener('mousedown', handleDocClick)
       document.removeEventListener('keydown', handleKey)
     }
-  }, [open, close])
+  }, [open, failed, close])
 
   // Where the open list goes and how tall it may be, measured as it opens,
   // before the browser paints it (see above).
@@ -152,8 +168,26 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
   const side = placement?.side ?? 'below'
 
   const handlePick = (code: LanguageCode) => {
-    void i18n.changeLanguage(code)
     close()
+    latestPick.current = code
+    setFailed(false)
+    // A language that is here switches at once, as before.
+    if (isLanguageLoaded(code)) {
+      setDownloading(null)
+      void switchLanguage(code)
+      return
+    }
+    setDownloading(code)
+    // Only the latest pick says what happened: a slower earlier one doesn't.
+    const settle = (didFail: boolean) => {
+      if (latestPick.current !== code) return
+      setDownloading(null)
+      setFailed(didFail)
+    }
+    switchLanguage(code).then(
+      () => settle(false),
+      () => settle(true),
+    )
   }
 
   return (
@@ -161,10 +195,14 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setFailed(false)
+          setOpen((o) => !o)
+        }}
         aria-expanded={open}
         // The list is on the page only while open.
         aria-controls={open ? listId : undefined}
+        aria-busy={downloading ? 'true' : undefined}
         className="inline-flex items-center gap-2 bg-white hover:bg-paper-50 border border-brand-900/10 rounded-full pl-1.5 pr-3 py-2.5 min-h-[44px] text-sm font-medium text-ink-900 transition-colors"
       >
         <ActiveFlag aria-hidden="true" className="block w-6 h-4 rounded-sm overflow-hidden" />
@@ -173,16 +211,37 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
             ("English Language"). The flex box doesn't draw it. */}
         {' '}
         <span className="sr-only">{t('language.title')}</span>
-        {/* Chevron: flips when open for affordance. */}
-        <svg
-          className={`w-3 h-3 text-ink-600 transition-transform ${open ? 'rotate-180' : ''}`}
-          viewBox="0 0 12 12"
-          fill="none"
-          aria-hidden
-        >
-          <path d="M3 4.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {downloading ? (
+          // A language downloading: a turning arc where the chevron was (it
+          // stands still under reduced motion, index.css).
+          <svg className="w-3 h-3 text-ink-600 animate-spin" viewBox="0 0 12 12" fill="none" aria-hidden>
+            <path d="M6 1.5a4.5 4.5 0 1 1-4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        ) : (
+          // Chevron: flips when open for affordance.
+          <svg
+            className={`w-3 h-3 text-ink-600 transition-transform ${open ? 'rotate-180' : ''}`}
+            viewBox="0 0 12 12"
+            fill="none"
+            aria-hidden
+          >
+            <path d="M3 4.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
       </button>
+
+      {/* A language that didn't download. The region comes with the list,
+          a tap before any pick, so it is on the page before its words and
+          they're read out. Empty, it has no box. */}
+      {(open || downloading || failed) && (
+        <div role="alert" className={`absolute ${alignClass} mt-2 z-20 w-56 max-w-[calc(100vw-3rem)]`}>
+          {failed && (
+            <p className="bg-white border border-brand-900/10 rounded-lg shadow-sm px-3 py-2.5 text-sm text-ink-800 leading-snug">
+              {t('language.loadFailed')}
+            </p>
+          )}
+        </div>
+      )}
 
       {open && (
         <ul
@@ -192,7 +251,7 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
           // Escape closes the list, so the storage notice leaves that Escape to it (Toast.tsx).
           data-closes-on-escape=""
           data-side={side}
-          className={`absolute ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} ${side === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'} z-20 w-56 max-w-[calc(100vw-3rem)] bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-y-auto overscroll-contain`}
+          className={`absolute ${alignClass} ${side === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'} z-20 w-56 max-w-[calc(100vw-3rem)] bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-y-auto overscroll-contain`}
           style={
             placement
               ? {

@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "언어",
-    "tooltipPrefix": "앱 언어 변경"
+    "tooltipPrefix": "앱 언어 변경",
+    "loadFailed": "이 언어를 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요."
   },
   "swUpdate": {
     "available": "새 버전 사용 가능",

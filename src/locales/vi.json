@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "Ngôn ngữ",
-    "tooltipPrefix": "Chuyển ngôn ngữ ứng dụng sang"
+    "tooltipPrefix": "Chuyển ngôn ngữ ứng dụng sang",
+    "loadFailed": "Không tải được ngôn ngữ này. Hãy kiểm tra kết nối rồi thử lại."
   },
   "swUpdate": {
     "available": "Đã có phiên bản mới",

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import './lib/i18n'
+import { waitForStartupLanguage } from './lib/i18n'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import { AuthProvider } from './lib/auth-context'
@@ -38,20 +38,34 @@ window.addEventListener('vite:preloadError', () => {
   window.location.reload()
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <AuthProvider>
-      {/* Top-level boundary: turns a full-tree render crash into a friendly,
-          reloadable fallback instead of a blank white screen. */}
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-      {/* Nothing floats over the screens from here. The update card
-          (SwUpdateBanner) and the install offers (InstallPromptBanner,
-          IosInstallHint) are on Home, in its own flow. Fixed here, they
-          covered every screen's bottom buttons until closed, and the update
-          pill's Refresh reloaded the page mid-flow, which lost the work on
-          screen (a scan result, a record being logged, an appeal draft). */}
-    </AuthProvider>
-  </StrictMode>,
-)
+/**
+ * How long the first render waits for the language found at startup, when
+ * it isn't English (English is in the main chunk). The app saved on the
+ * phone has every language and answers in milliseconds; on a first visit a
+ * language is about 40 kB more to download. Past this the app opens in
+ * English and switches when the language lands, so a slow download can't keep
+ * the screen blank (design audit PERF-02).
+ */
+const STARTUP_LANGUAGE_WAIT_MS = 2000
+
+void waitForStartupLanguage(STARTUP_LANGUAGE_WAIT_MS).then(renderApp)
+
+function renderApp() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <AuthProvider>
+        {/* Top-level boundary: turns a full-tree render crash into a friendly,
+            reloadable fallback instead of a blank white screen. */}
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+        {/* Nothing floats over the screens from here. The update card
+            (SwUpdateBanner) and the install offers (InstallPromptBanner,
+            IosInstallHint) are on Home, in its own flow. Fixed here, they
+            covered every screen's bottom buttons until closed, and the update
+            pill's Refresh reloaded the page mid-flow, which lost the work on
+            screen (a scan result, a record being logged, an appeal draft). */}
+      </AuthProvider>
+    </StrictMode>,
+  )
+}

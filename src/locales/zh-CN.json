@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "语言",
-    "tooltipPrefix": "切换应用语言为"
+    "tooltipPrefix": "切换应用语言为",
+    "loadFailed": "无法加载此语言。请检查网络连接后重试。"
   },
   "swUpdate": {
     "available": "有新版本",

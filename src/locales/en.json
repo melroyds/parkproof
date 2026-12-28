@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "Language",
-    "tooltipPrefix": "Switch app language to"
+    "tooltipPrefix": "Switch app language to",
+    "loadFailed": "Couldn't load this language. Check your connection and try again."
   },
   "swUpdate": {
     "available": "New version available",

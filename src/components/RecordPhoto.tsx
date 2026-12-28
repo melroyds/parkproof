@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { cloneElement, isValidElement, type ReactElement, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParkingSession, PhotoRole } from '../types'
+import { useNearViewport } from '../lib/use-near-viewport'
 import { useSessionPhoto } from '../lib/use-session-photo'
 import { hasSessionPhoto, shortFingerprint } from '../lib/session-photos'
 import Icon from './Icon'
@@ -43,6 +44,13 @@ export default function RecordPhoto({ session, role, alt, className, onRemoteLoa
  * screen shows it). Thumbnails never fetch from the cloud: a list of them
  * would queue one fetch per record ahead of the photos the driver opens.
  * They show bytes once another screen has kept them here.
+ *
+ * A thumbnail reads its photo only once its row comes near the screen
+ * (design audit PERF-06): History and the recent-scans list read every
+ * record's full photo from the device and drew it at once, a cost that grew
+ * with the list. `fallback` is what is watched until then, so it should be
+ * one element (it gets a ref); anything else reads at once. The image itself
+ * is lazy and decodes off the main thread.
  */
 export function RecordThumbnail({
   session,
@@ -56,9 +64,13 @@ export function RecordThumbnail({
   fallback: ReactNode
 }) {
   const role = roles.find((r) => hasSessionPhoto(session, r)) ?? roles[0]
-  const photo = useSessionPhoto(session, role, { remote: false })
-  if (photo.status !== 'available') return <>{fallback}</>
-  return <img src={photo.src} alt="" className={className} />
+  const [near, nearRef] = useNearViewport()
+  const watched = isValidElement(fallback)
+  const photo = useSessionPhoto(near || !watched ? session : null, role, { remote: false })
+  if (photo.status !== 'available') {
+    return watched ? cloneElement(fallback as ReactElement<{ ref?: Ref<Element> }>, { ref: nearRef }) : <>{fallback}</>
+  }
+  return <img src={photo.src} alt="" className={className} loading="lazy" decoding="async" />
 }
 
 /**

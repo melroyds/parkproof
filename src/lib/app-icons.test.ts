@@ -65,17 +65,16 @@ describe('app icons', () => {
     expect(icons.some((name) => (pngSize(bytes(name))?.width ?? 0) >= 192)).toBe(true)
   })
 
-  it('the files the precache, index.html and the reminders name are in public/', () => {
-    const config = text('vite.config.ts')
-    const include = config.match(/includeAssets:\s*\[([^\]]*)\]/)
-    expect(include).not.toBeNull()
-    const precached = [...(include?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
+  // The precache names no file any more: it takes these by its glob, less
+  // what the app never shows (design audit PERF-04; src/lib/precache-rules.test.ts
+  // checks every icon here is precached, and the favicon and touch icon are
+  // no longer listed twice in includeAssets).
+  it('the files index.html and the reminders name are in public/', () => {
     const html = [...text('index.html').matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="\/([\w.-]+)"/g)].map((m) => m[1])
     const reminders = [...text('src/service-worker.ts').matchAll(/(?:icon|badge):\s*'([\w.-]+\.png)'/g)].map((m) => m[1])
-    expect(precached.length).toBeGreaterThan(0)
-    expect(html.length).toBeGreaterThan(0)
+    expect(html).toEqual(expect.arrayContaining(['favicon.ico', 'apple-touch-icon-180x180.png']))
     expect(reminders.length).toBeGreaterThan(0)
-    for (const name of [...precached, ...html, ...reminders]) {
+    for (const name of [...html, ...reminders]) {
       expect(fs.existsSync(new URL(name, PUBLIC)), `${name} is named but not in public/`).toBe(true)
     }
   })
