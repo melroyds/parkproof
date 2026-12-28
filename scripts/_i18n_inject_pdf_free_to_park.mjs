@@ -1,8 +1,9 @@
 /**
- * PDF "Free to park" i18n: the first words of the guidance line that every
- * PDF showing a record draws (buildGuidance in src/lib/pdf.ts, through
- * sessionRows: the evidence PDF, the appeal letter PDF and the account
- * export PDF), when the record has no expiry or the PDF is made before it.
+ * PDF guidance line i18n ("You can park", once "Free to park"): the first
+ * words of the guidance line that every PDF showing a record draws
+ * (buildGuidance in src/lib/pdf.ts, through sessionRows and drawSessionBlock:
+ * the evidence PDF, the appeal letter PDF, the account export PDF and the
+ * workday PDF), when the record has no expiry or the PDF is made before it.
  * Idempotent: running it twice leaves the files byte-identical after the
  * first run.
  *
@@ -15,22 +16,31 @@
  * checked below before anything is written.
  *
  * REWRITES (keys that were already there), all 9 locales:
- *   - `pdf.evidence.guidanceFree`: "Free to park. Move by {{when}}."
- *   - `pdf.evidence.guidanceFreeNoExpiry`: "Free to park. No expiry shown on
+ *   - `pdf.evidence.guidanceFree`: "You can park. Move by {{when}}."
+ *   - `pdf.evidence.guidanceFreeNoExpiry`: "You can park. No expiry shown on
  *     the sign."
- * "Free to park" means parking is allowed. Since the Korean and Indonesian
- * locales were added (53a7604, 22 May 2026), ko said "주차 무료" and id said
- * "Bebas parkir", which read as "parking costs nothing": wrong on a paid
- * spot, in documents meant for a dispute. PDFs made before the fix keep the
- * old words. On screen both say it right
- * (ko result.canPark "여기 주차 가능합니다", id "Kamu bisa parkir di sini").
- * ko now says "주차 가능" (parking allowed, the screen's own words, short) and
- * id "Boleh parkir" (parking allowed). The other seven keep their words,
- * which already say parking is allowed. No native speaker has read the two
- * new ones yet.
+ * The line means parking is allowed. The script's name keeps the words it
+ * replaced: English said "Free to park", which also reads as "parking costs
+ * nothing", and since the Korean and Indonesian locales were added (53a7604,
+ * 22 May 2026) ko said "주차 무료" and id said "Bebas parkir", which read only
+ * that way: wrong on a paid spot, in documents meant for a dispute. PDFs made
+ * before the fix keep the old words.
+ * English (en) now says "You can park" (the owner's choice, 28 Dec 2026),
+ * the answer screen's own words (result.canPark "You can park here"). On
+ * screen Korean and Indonesian already said it right (ko result.canPark
+ * "여기 주차 가능합니다", id "Kamu bisa parkir di sini"):
+ * ko now says "주차 가능" (parking allowed, the screen's own words, short)
+ * and id "Boleh parkir" (parking allowed). Italian (it) keeps
+ * "Parcheggio consentito" and loses the "le" before {{when}}: {{when}} is
+ * evidenceTime (src/lib/record-times.ts), a whole date and time in every language
+ * ("Sun 25 Oct 2026, 1:55 pm AEDT"), and "entro le" fits only an hour
+ * ("entro le 13:55"). whenProblems keeps the article out. The other five
+ * (zh-CN, vi, el, hi, pa) keep their words, which already say parking is
+ * allowed. No native speaker has read the ko, id or it lines yet.
  * PDF text is plain, with straight quotes. The PDF fonts (public/fonts) are
  * cut to the characters the locale files use: 가 and 능 are already in use in
  * ko, so the Korean font needs no new cut (pdf-font-coverage.test.ts checks).
+ * The en and it lines are plain ASCII, which Helvetica draws.
  *
  * Writes nothing (exit 1) when:
  *   - a key has no text for one of the 9 locales, or isn't there to rewrite;
@@ -40,7 +50,8 @@
  *   - its text has an em-dash, a curly quote or a symbol, or the en text
  *     says "session" or uses banned wording;
  *   - a line has a word that CHARGE_WORDS lists as "free of charge" for its
- *     language (chargeProblems), such as 무료, bebas or gratis;
+ *     language (chargeProblems), such as free, 무료, bebas or gratis;
+ *   - the it line puts an article before {{when}} (whenProblems);
  *   - a copy-pass or T10 review file writes either key (running that pass
  *     again would overwrite it).
  *
@@ -76,21 +87,22 @@ const FREE_NO_EXPIRY = 'pdf.evidence.guidanceFreeNoExpiry'
 
 // ── Rewritten keys (all 9 locales) ──────────────────────────────────────
 // This script owns these keys, so a run rewrites each in place, and refuses
-// to add one a locale doesn't have. Only ko and id change.
+// to add one a locale doesn't have. en, ko and id changed both lines and it
+// the first one. zh-CN, vi, el, hi and pa kept their words.
 export const REWRITES = {
   [FREE]: {
-    en: 'Free to park. Move by {{when}}.',
+    en: 'You can park. Move by {{when}}.',
     'zh-CN': '可停车。请在 {{when}} 前离开。',
     vi: 'Được phép đỗ. Di chuyển trước {{when}}.',
     id: 'Boleh parkir. Pindahkan sebelum {{when}}.',
     ko: '주차 가능. {{when}}까지 이동.',
-    it: "Parcheggio consentito. Sposta l'auto entro le {{when}}.",
+    it: "Parcheggio consentito. Sposta l'auto entro {{when}}.",
     el: 'Επιτρέπεται η στάθμευση. Μετακίνηση έως τις {{when}}.',
     hi: 'पार्क करना ठीक है। {{when}} तक हटा लें।',
     pa: 'ਪਾਰਕ ਕਰਨਾ ਠੀਕ ਹੈ। {{when}} ਤੱਕ ਹਟਾ ਲਵੋ।',
   },
   [FREE_NO_EXPIRY]: {
-    en: 'Free to park. No expiry shown on the sign.',
+    en: 'You can park. No expiry shown on the sign.',
     'zh-CN': '可停车。标志上未显示到期时间。',
     vi: 'Được phép đỗ. Biển báo không ghi giờ hết hạn.',
     id: 'Boleh parkir. Tidak ada waktu berakhir di rambu.',
@@ -104,17 +116,21 @@ export const REWRITES = {
 
 /**
  * The usual words for "free of charge" or "free parking" in each language,
- * the way "주차 무료" and "Bebas parkir" went wrong. The line says parking is
- * allowed, and says nothing about cost. A word list can't catch every way of
- * saying it: this one stops the old words and the common ones coming back.
+ * the way "Free to park", "주차 무료" and "Bebas parkir" went wrong. The line
+ * says parking is allowed, and says nothing about cost. A word list can't
+ * catch every way of saying it: this one stops the old words and the common
+ * ones coming back. English bars "free" itself, since "Free to park" was read
+ * as "parking costs nothing" too. Italian bars "libero" and "libera" only
+ * next to the parking or the space they describe: "parcheggio libero" and
+ * "sosta libera" are free parking, while "libero" alone is also "vacant".
  */
 export const CHARGE_WORDS = {
-  en: /free of charge|free parking|no charge|no fee|at no cost|costs nothing/i,
+  en: /\bfree\b|no charge|no fee|without charge|at no cost|costs nothing|complimentary|gratis/i,
   'zh-CN': /免费|不收费|无需付费/,
   vi: /miễn phí|không (mất|thu|tính) phí/i,
   id: /\bbebas\b|\bgratis\b|cuma-cuma|tanpa biaya|dipungut biaya|\b(tidak|tak) berbayar\b/i,
   ko: /무료|공짜/,
-  it: /gratis|gratuit|sosta libera|parcheggio libero/i,
+  it: /gratis|gratuit|\b(?:sosta|parcheggio|posto)\s+(?:è\s+)?(?:libera|libero)\b|senza\s+(?:pagare|pagamento|costi|costo|spese)\b|nessun\s+costo|a\s+costo\s+zero|non\s+si\s+paga|non\s+(?:è\s+)?a\s+pagamento/i,
   el: /δωρεάν|ελεύθερη στάθμευση|ελεύθερης στάθμευσης/i,
   hi: /मुफ़्त|मुफ्त|निःशुल्क|निशुल्क|फ्री/,
   pa: /ਮੁਫ਼ਤ|ਮੁਫਤ|ਫ੍ਰੀ/,
@@ -131,6 +147,28 @@ export function chargeProblems(locale, text) {
   if (!words) return [`no charge words for ${locale}`]
   const nfc = text.normalize('NFC')
   return words.test(nfc) ? [`reads as "free of charge" (${nfc.match(words)[0]})`] : []
+}
+
+/**
+ * Articles that can't stand before {{when}}, by language. {{when}} is
+ * evidenceTime (src/lib/record-times.ts), a whole date and time in every
+ * language ("Sun 25 Oct 2026, 1:55 pm AEDT"). Italian puts "le" or "alle"
+ * before an hour ("entro le 13:55") and "il" before a date, and none of them
+ * fits before a weekday, so the line takes no article: "entro {{when}}".
+ * Greek's "έως τις {{when}}" stays: Greek puts τις before dates and hours
+ * alike, as most Greek lines with a time here do. The other locales put no
+ * article there.
+ */
+export const ARTICLE_BEFORE_WHEN = {
+  it: /(?:^|\s)(?:le|alle|dalle|il|al|dal|la|alla|lo|allo|i|ai|gli|agli)\s+\{\{when\}\}|(?:^|\s)(?:l|all|dall)'\s*\{\{when\}\}/i,
+}
+
+/** What is wrong with where `text`, the `locale` line, puts {{when}}: an article ARTICLE_BEFORE_WHEN lists. */
+export function whenProblems(locale, text) {
+  const article = ARTICLE_BEFORE_WHEN[locale]
+  if (!article) return []
+  const match = text.normalize('NFC').match(article)
+  return match ? [`puts an article before {{when}}, a whole date and time (${match[0].trim()})`] : []
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────
@@ -195,7 +233,8 @@ function validate(all) {
       }
     }
     for (const path of [FREE, FREE_NO_EXPIRY]) {
-      for (const p of chargeProblems(locale, String(flat[path] ?? ''))) problems.push(`${locale}: ${path} ${p}`)
+      const line = String(flat[path] ?? '')
+      for (const p of [...chargeProblems(locale, line), ...whenProblems(locale, line)]) problems.push(`${locale}: ${path} ${p}`)
     }
   }
   for (const [path, byLocale] of Object.entries(REWRITES)) {
