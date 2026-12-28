@@ -378,7 +378,7 @@ export function sessionRows(
     ...endedRows(session, timezone, t),
     ...departureRows(times, timezone, t),
     // A no-sign record without an expiry has no reading to give guidance
-    // from: "Free to park. No expiry shown on the sign." would be a verdict
+    // from: "You can park. No expiry shown on the sign." would be a verdict
     // about a sign nobody read (T3).
     [
       t('pdf.evidence.field.guidance'),

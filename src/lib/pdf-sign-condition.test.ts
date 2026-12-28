@@ -12,7 +12,7 @@
 //   the driver logged this park without one." instead of the driver saying
 //   there were no signs. Its surroundings photo (the scan photo) keeps the
 //   caption that attributes it to the driver and says it doesn't show there
-//   was no sign nearby, and no no-sign record gets "Free to park" guidance.
+//   was no sign nearby, and no no-sign record gets "You can park" guidance.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 // Every string drawn into a PDF, and no real download.
@@ -233,17 +233,17 @@ describe('the "No sign read" record', () => {
     expect(rows(plain).map(([k]) => k)).not.toContain(SIGN_CONDITION())
   })
 
-  it("gives no \"Free to park\" guidance: there was no sign to give it from", () => {
-    const freeToPark = i18n.t('pdf.evidence.guidanceFreeNoExpiry')
+  it("gives no \"You can park\" guidance: there was no sign to give it from", () => {
+    const youCanPark = i18n.t('pdf.evidence.guidanceFreeNoExpiry')
     expect(cell(noSignRead, GUIDANCE())).toBe('Not applicable (no sign was read)')
     // An ordinary no-sign record has no reading either.
     expect(cell(record({ no_sign: true, rules: '', expires_at: null }), GUIDANCE())).toBe('Not applicable (no sign was read)')
     // A sign that was read and shows no expiry keeps its guidance.
-    expect(cell(record({ expires_at: null }), GUIDANCE())).toBe(freeToPark)
+    expect(cell(record({ expires_at: null }), GUIDANCE())).toBe(youCanPark)
 
     drawn.length = 0
     downloadPdf(noSignRead, i18n.t, 'en')
-    expect(drawn.join(' ')).not.toContain(freeToPark)
+    expect(drawn.join(' ')).not.toContain(youCanPark)
   })
 
   it('captions the scan photo as a photo the driver took, which does not show there was no sign', () => {

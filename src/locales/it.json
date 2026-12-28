@@ -712,7 +712,7 @@
       "gpsNoticeTitle": "Avviso sulla precisione GPS",
       "gpsNoticeBody": "Al momento del rilevamento, la precisione GPS era di {{accuracy}}, un raggio più ampio del consueto per scopi probatori. Le coordinate indicate identificano un punto all'interno di tale raggio, non un punto esatto. Cause comuni: parcheggi coperti o multipiano, connessioni Starlink o VPN, o segnale satellitare debole. Chi valuta dovrebbe ponderare l'indirizzo registrato in base a questo raggio.",
       "statement": "Questo è un record di parcheggio creato con ParkProof. Gli orari indicati come orari del telefono provengono dal telefono del conducente. Le dichiarazioni indicate come del conducente sono dichiarazioni del conducente stesso. Non è un accertamento legale di quanto accaduto. Lo decide il comune o il tribunale.",
-      "guidanceFree": "Parcheggio consentito. Sposta l'auto entro le {{when}}.",
+      "guidanceFree": "Parcheggio consentito. Sposta l'auto entro {{when}}.",
       "guidanceFreeNoExpiry": "Parcheggio consentito. Nessuna scadenza indicata sul cartello.",
       "guidanceExpired": "Tempo di sosta terminato: {{when}}.",
       "ambientPhotoHeader": "Foto dell'area circostante",

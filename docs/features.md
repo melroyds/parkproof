@@ -11,7 +11,7 @@ Curated for *impressive*, not *exhaustive*. The README and CLAUDE.md have the lo
 
 Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Source at **[github.com/melroyds/parkproof](https://github.com/melroyds/parkproof)**
 
-> **Status, 9 Nov 2026.** Production runs `main`. Bullets marked *(roadmap 2)* are built and tested on `integration/roadmap-2` but not deployed yet. Workday mode is built and stays off in production until a lawyer has read its copy.
+> **Status, 23 Dec 2026.** Production runs `main`. Bullets marked *(roadmap 2)* went live in November 2026. Workday mode is built and stays off in production until a lawyer has read its copy.
 
 ---
 
@@ -110,7 +110,7 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 
 > **The engineering rigour that's invisible until something breaks.**
 
-- **One Lambda, 23 API Gateway routes** (14 anonymous, 9 JWT) once roadmap 2 is deployed, plus the self-invoked job worker and the EventBridge target for one-shot and weekly pushes. The same code runs as the local dev proxy
+- **One Lambda, 23 API Gateway routes** (14 anonymous, 9 JWT), plus the self-invoked job worker and the EventBridge target for one-shot and weekly pushes. The same code runs as the local dev proxy
 - **Legal-safety discipline**: a copy lint fails the build on em-dashes in all 9 languages, and on banned claims ("verified record", "tamper-proof", "strong evidence"…) in the English strings, JSX text and error messages. It doesn't check the translations' wording: that is left to the language reviews (`docs/build/translation-human-review.md`). Every string a lawyer should read is listed in `docs/legal-review-queue.md`
 - **A feature held back on purpose**: workday mode (moving between time-limited spots all day) is built and tested, and off in production until a lawyer has read it. The deploy scripts set the flag explicitly, and tests prove a `.env` line can't turn it on
 - **Server checks on every signed part**: the parent's signature, its sequence, the chain key, no phone time from the future, size caps; malformed parts are refused, never repaired
@@ -133,10 +133,10 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 | Source | github.com/melroyds/parkproof |
 | First build | 7 active days (16 to 22 May 2026); roadmap 2 in October and November 2026 |
 | Commits | 188 on `main`, 223 on `integration/roadmap-2` (9 Nov 2026) |
-| API routes | 23 (14 anonymous + 9 JWT) once roadmap 2 is deployed |
+| API routes | 23 (14 anonymous + 9 JWT) |
 | Lambda invocation modes | HTTP routes, self-invoked job worker, EventBridge Scheduler target (one-shot and weekly), warmer |
 | Languages | 9 |
-| Tests passing | 3,037 in 168 files |
+| Tests passing | 4,187 in 224 files (23 Dec 2026) |
 | Monthly running cost | about \$5 to 7 AUD at launch volumes (May 2026 estimate) |
 | Real users | 0 (portfolio grade, not a startup attempt) |
 
@@ -146,7 +146,6 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 
 Honest about gaps:
 
-- **Roadmap 2 isn't deployed.** Built, tested and documented; the deploy runbook is `docs/build/deploy-checklist-roadmap-2.md`.
 - **Workday mode** is built and off in production. No lawyer is engaged to read its copy.
 - **The About page and landing** for roadmap 2 wait on the redesign choice.
 - **Accuracy numbers**: the harness and method page exist; the labelled test set doesn't yet.
@@ -154,7 +153,7 @@ Honest about gaps:
 - **Citywide parking map**: every scan has the data; it needs a share toggle, a viewer and the cold start solved.
 - **Council-specific appeal auto-submit**: blocked by council captchas and no public APIs.
 
-*Recently moved off this list: Web Push (VAPID + EventBridge Scheduler), and the notice lookup, weekly reminders, sharing and permits (roadmap 2, awaiting deploy).*
+*Recently moved off this list: Web Push (VAPID + EventBridge Scheduler), and the notice lookup, weekly reminders, sharing and permits (roadmap 2, live since November 2026).*
 
 ---
 

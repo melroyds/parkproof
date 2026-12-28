@@ -560,10 +560,13 @@ export function watchSigningRefusals(context: BrowserContext): string[] {
 /**
  * Wait until ParkProof's service worker controls the page. On Android an
  * open tab can only show an alert through it, so until then the app (rightly)
- * says no reminder can alert this phone.
+ * says no reminder can alert this phone. It takes over once it has saved
+ * every file in its precache, one after another: the live app's 61 took
+ * 32 s on a slow line on 23 Dec 2026 (the design audit's Tier 2 cut the
+ * precache to 38).
  */
 export async function waitForServiceWorkerControl(page: Page): Promise<void> {
-  await page.waitForFunction(() => !!navigator.serviceWorker?.controller, undefined, { timeout: 30_000 })
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller, undefined, { timeout: 60_000 })
 }
 
 // ── The record screen ──

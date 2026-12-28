@@ -898,8 +898,8 @@
       "gpsNoticeTitle": "GPS accuracy notice",
       "gpsNoticeBody": "The GPS reading at capture time was {{accuracy}}, wider than typical for evidence purposes. The coordinates above identify a point within that radius, not an exact spot. Common causes: indoor / multi-storey carparks, Starlink or VPN connections, or weak satellite signal. Reviewers should weight the captured address against this radius.",
       "statement": "This is a record of a parking event made with ParkProof. Times marked as phone times come from the driver's phone. Statements marked as the driver's are the driver's own. It is not a legal finding about what happened. The council or court decides that.",
-      "guidanceFree": "Free to park. Move by {{when}}.",
-      "guidanceFreeNoExpiry": "Free to park. No expiry shown on the sign.",
+      "guidanceFree": "You can park. Move by {{when}}.",
+      "guidanceFreeNoExpiry": "You can park. No expiry shown on the sign.",
       "guidanceExpired": "Parking time ended at {{when}}.",
       "signing": {
         "devKey": "{{time}}, with a development key. It can't be checked with ParkProof's published key.",
