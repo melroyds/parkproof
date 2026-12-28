@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "Lingua",
-    "tooltipPrefix": "Cambia lingua dell'app in"
+    "tooltipPrefix": "Cambia lingua dell'app in",
+    "loadFailed": "Impossibile caricare questa lingua. Controlla la connessione e riprova."
   },
   "swUpdate": {
     "available": "Nuova versione disponibile",

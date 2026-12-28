@@ -25,7 +25,8 @@
   },
   "language": {
     "title": "Bahasa",
-    "tooltipPrefix": "Ubah bahasa aplikasi ke"
+    "tooltipPrefix": "Ubah bahasa aplikasi ke",
+    "loadFailed": "Tidak bisa memuat bahasa ini. Cek koneksimu lalu coba lagi."
   },
   "swUpdate": {
     "available": "Versi baru tersedia",
