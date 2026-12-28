@@ -21,6 +21,9 @@ import { useScreenBack } from '../../lib/use-back-nav'
  * default (1.4:1) beat every caller's override. If a back button is ever
  * needed on a light surface, add a `tone` prop here rather than stacking
  * classes. src/lib/app-shell.test.ts enforces this.
+ *
+ * It prints nothing: on paper it only takes up room (audit THEME-08, the
+ * print block in index.css).
  */
 interface Props {
   onClick: () => void
@@ -37,7 +40,7 @@ export default function BackButton({ onClick, children, className = '', disabled
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`self-start min-h-[44px] inline-flex items-center py-2.5 -my-2.5 text-[#A9CFBE] hover:text-paper-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm mb-4 transition-colors ${className}`.trim()}
+      className={`self-start min-h-[44px] inline-flex items-center py-2.5 -my-2.5 text-[#A9CFBE] hover:text-paper-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm mb-4 transition-colors print:hidden ${className}`.trim()}
     >
       {children}
     </button>

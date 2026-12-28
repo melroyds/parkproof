@@ -144,8 +144,10 @@ export default function WorkdayCard({
           </div>
           <div className={`flex-1 min-w-0 ${extraCount > 0 || (parked && onShare) ? 'pr-24' : ''}`}>
             <p className="text-xs font-semibold uppercase tracking-widest text-white inline-flex items-center gap-1.5">
+              {/* Pings three times as the card appears, then stays still, as
+                  on the live card (audit A11Y-17). */}
               <span className="relative flex w-2 h-2">
-                <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-[ping_1.8s_cubic-bezier(0,0,0.2,1)_infinite] ${urgent ? 'bg-white' : 'bg-[#7BE3A4]'}`} />
+                <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 motion-safe:animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_3] ${urgent ? 'bg-white' : 'bg-[#7BE3A4]'}`} />
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${urgent ? 'bg-white' : 'bg-[#7BE3A4]'}`} />
               </span>
               {t('workday.card.kicker')}

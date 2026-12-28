@@ -160,9 +160,123 @@ body {
   padding-bottom: var(--toast-space, 0px);
 }
 
+/* ─── Pull to refresh (audit RESP-10) ───────────────────────────────
+   A pull down at the top of a screen made Chrome reload ParkProof, and a
+   reload loses what is on the screen: the photo, the answer, the save
+   form, right at the kerb. Chrome does it in the installed app and in a
+   tab, and ParkProof works without installing, so this holds in a tab
+   too. Only the vertical overscroll: the sideways one is the browser's
+   own back and forward swipe. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+/* ─── Colour scheme (audit THEME-08) ────────────────────────────────
+   The app sits on the dark vault, so the browser draws its own parts for a
+   dark page: scroll bars, and the defaults of a form control. Inside a light
+   surface it draws them for a light one, so a checkbox, a select, a date or
+   time field and their pickers on a white card or sheet stay light, as
+   before. The light surfaces are the focus ring's list (below): a new one
+   goes in both (src/lib/theme-css.test.ts). */
+:root {
+  color-scheme: dark;
+}
+:where(.bg-white, .bg-paper-50, .bg-paper-100, .bg-paper-200, .bg-brand-50, .bg-accent-50, .bg-amber-50, .bg-red-50) {
+  color-scheme: light;
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+}
+
+/* ─── Line breaking (audit RESP-06 and RESP-08) ─────────────────────
+   Headings break into lines of even length, so a Chinese title no longer
+   leaves one character and a full stop alone ("就这么简 / 单。"), and
+   paragraphs keep a lone word off their last line. In @layer base, so a
+   component's own utilities still win: the answer card's headline keeps its
+   text-wrap: pretty and break-words (PR #18). A browser without text-wrap
+   wraps as before. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :where(p, li, dd, dt, figcaption, blockquote) {
+    text-wrap: pretty;
+  }
+}
+/* At 200% text a word too long for its line ran off the screen: the Greek
+   "στάθμευση" was cut off. On a narrow screen a heading or a button breaks
+   such a word, with a hyphen where the language has them. 18.75em is 300 px
+   at the browser's usual text size, so this holds when the page is zoomed
+   (a 390 px phone at 200% is 195 px wide) and when the phone's own text
+   size is larger, but not at a phone's own width and text size. There a
+   word that runs a little long kept to one line in every language, into
+   the padding at most, where breaking it would read worse ("Parcheggiar /
+   e" in the welcome title), and a button's text could have been squeezed
+   below its longest word. Automatic hyphens there would also split words
+   that fit on the next line ("probably", in the answer card's review). */
+@media (max-width: 18.75em) {
+  @layer base {
+    h1,
+    h2,
+    h3,
+    h4,
+    button,
+    [role='button'] {
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+  }
+}
+/* Korean writes spaces between its words, so it breaks lines at them, as
+   English does: "여기 주차 가 / 능합니다" read like "possi / ble". A word
+   too long for any line still breaks. On <html>, so a component's own
+   word-break or overflow-wrap (a fingerprint's break-all) still wins. */
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Scripts with no capital letters (audit INT-12) ────────────────
+   Hindi and Punjabi join their letters along a line across the top: any
+   letter-spacing cuts it, and a label read as loose letters ("ਹੁਣ ਪਾਰਕ
+   ਕੀਤਾ ਹੋਇਆ"). Korean and Chinese have no capitals either, and spaced out
+   they read as loose syllables. So in those four languages the spaced,
+   capitalised labels and the headings' tightening go. In Greek the capitals
+   go (all-capital Greek drops its accents), and with them the spacing that
+   was there for capitals: spaced-out small letters read as loose letters
+   too. Keyed on the language of the text itself, so English inside
+   (lang="en") keeps its own look. src/lib/hero-layout.ts does the same for
+   the welcome drawing. */
+:is(:lang(hi), :lang(pa), :lang(ko), :lang(zh)):is(h1, h2, h3, h4, .font-display, .uppercase, [class*='tracking-']) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.uppercase:lang(el) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+/* Small text in Hindi and Punjabi: at 12 px, with marks above and below
+   its letters, it was hard to read in sun, and the marks met the next
+   line's. At least 14 px, and lines at least 1.6 tall (a taller line from
+   the component stays). */
+:is(:lang(hi), :lang(pa)):is(.text-xs, .text-2xs) {
+  font-size: 0.875rem;
+  line-height: max(1.6, var(--tw-leading, 1.6));
+}
+/* Display text keeps lines at least 1.1 tall in every language: the welcome
+   title's 0.95 let Hindi vowel marks touch the line below. A taller line a
+   component sets, in any language, stays: the answer card's headline keeps
+   1.4 in Hindi, 1.3 in Punjabi and 1.2 in Vietnamese (PR #18). Read from
+   --tw-leading, which every leading-* utility sets with its line height
+   (keywords and plain numbers only: a length there would make this rule
+   fall back to the parent's line height, src/lib/typography-css.test.ts). */
+:where(h1, h2, h3, h4, .font-display)[class*='leading-'] {
+  line-height: max(1.1, var(--tw-leading, 1.1));
 }
 
 /* Tabular figures for countdowns / timestamps so numbers feel measured. */
@@ -194,6 +308,18 @@ h1, h2, h3, h4, .font-display {
 }
 .gf-btn:hover { filter: drop-shadow(0 9px 20px rgba(11, 26, 20, 0.28)); }
 /* Its focus ring is drawn inside the clip: see "Focus ring" below. */
+
+/* ─── Contrast themes (audit THEME-08) ──────────────────────────────
+   A contrast theme on Windows (forced colours) takes away every fill and
+   shadow, and with them the edge of each card and of each glass row on
+   the vault, which are cards too. There they get a border in the theme's
+   own text colour. Nothing changes anywhere else. */
+@media (forced-colors: active) {
+  .gf-card,
+  .gf-card-lg {
+    border: 1px solid CanvasText;
+  }
+}
 
 /* ─── Landing-hero animation ───────────────────────────────────────────
    One-time sequence: the scan sweeps the sign, the verdict record rises in,
@@ -294,5 +420,59 @@ ul.overflow-y-auto > li > button:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Text fields on a touch screen (audit RESP-07) ─────────────────
+   An iPhone zooms the page in when a field whose text is under 16 px takes
+   focus, in Safari and in the installed app, and it stays zoomed: the
+   driver pinches back out one-handed. Nine fields were 14 px, the address
+   correction on the save form among them. On a touch screen every text
+   field, text area and select is at least 16 px, a field added later too,
+   while one a component makes 16 px or more keeps its own size. Never
+   maximum-scale=1 in the viewport tag instead: it stops pinch zoom on
+   Android. */
+@media (pointer: coarse) {
+  :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
+      textarea,
+      select
+    ):not(.text-base, .text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ─── Printing (audit THEME-08) ─────────────────────────────────────
+   A browser prints no backgrounds unless asked, so a printed record lost
+   the vault and kept its light text on white paper: 12 of its 34 runs of
+   text fell under 3:1. On paper every text is dark on white, with no
+   shadow or glow, and what only takes the driver somewhere else is left
+   out: each screen's Back (BackButton prints nothing), the walking
+   directions to the car (the two kinds src/lib/walk-back.ts makes, not the
+   address's own link to the map, which is the address) and what floats
+   over the page, the toasts and the sheets. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  body {
+    padding-bottom: 0 !important;
+  }
+  *,
+  *::before,
+  *::after {
+    color: var(--color-ink-900) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    /* So a control's colour fade can't leave its old light colour on paper. */
+    transition: none !important;
+  }
+  .fixed,
+  a[href^='https://maps.apple.com/?daddr='],
+  a[href^='https://www.google.com/maps/dir/'] {
+    display: none !important;
   }
 }

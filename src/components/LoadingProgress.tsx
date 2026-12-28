@@ -101,13 +101,15 @@ export default function LoadingProgress({ stages: stagesProp, hintKey = 'loading
           left-to-right INSIDE the filled portion, so the bar reads as
           actively progressing rather than a static line that occasionally
           jumps. Psychological "slow feels faster" win, courtesy of every
-          loading skeleton library written since 2018. */}
+          loading skeleton library written since 2018. 256 px at most, and
+          never wider than the screen: at 200% zoom a phone is 195 px wide
+          (audit RESP-08). */}
       <div
         role="progressbar"
         aria-valuenow={Math.round(progressPct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="w-64 mt-8 h-1.5 bg-white/10 rounded-full overflow-hidden relative"
+        className="w-full max-w-64 mt-8 h-1.5 bg-white/10 rounded-full overflow-hidden relative"
       >
         <div
           className="h-full bg-brand-500 transition-[width] duration-700 ease-out relative overflow-hidden"
