@@ -2016,7 +2016,11 @@ function App() {
           'repeating-linear-gradient(115deg, rgba(123,227,164,0.055) 0 1px, transparent 1px 8px)',
       }}
     >
-      <header className="px-6 pt-6 pb-2 text-center">
+      {/* Held to the content's column (max-w-md, as the section below), so
+          on a tablet or desktop the welcome screen's language button sits at
+          the column's right edge, not the far edge of the screen (audit
+          RESP-05: 160 to 420 px from the content at 768 and 1280 px). */}
+      <header className="px-6 pt-6 pb-2 text-center max-w-md mx-auto w-full">
         {/* First-time visitors get LandingFeatures with its own hero block,
             so skip the default "ParkProof + hero illustration + tagline"
             header — otherwise the page reads as two stacked heroes. */}

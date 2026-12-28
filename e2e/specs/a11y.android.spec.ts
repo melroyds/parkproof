@@ -239,3 +239,62 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scroll').toBeLessThanOrEqual(width)
   })
 }
+
+/** The language button in Home's header, whichever language it shows. */
+function languageButton(page: Page): Locator {
+  return page.locator('header button[aria-expanded]')
+}
+
+/** The open language list. */
+function languageList(page: Page): Locator {
+  return page.locator('ul[data-closes-on-escape]')
+}
+
+// The audit's RESP-05, the part PR #18 left: the first-visit language list overflowed at every phone width, and at
+// 768 and 1280 px its button sat 160 to 420 px from the content, at the far edge of the screen. The header now holds
+// to the content's column, and the list, never wider than the screen less 24 px each side, hangs from the button's
+// right edge. Every language, at each width.
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+]) {
+  const size = `${viewport.width} x ${viewport.height}`
+  test(`[a11y] the welcome screen's language button sits in the content column, and its list stays on the screen in every language, on ${size}`, async ({ app, page }) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize(viewport)
+    expect(await app.open()).toBe('welcome')
+    const column = await page.locator('main > section').first().evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return { left: r.left + parseFloat(style.paddingLeft), right: r.right - parseFloat(style.paddingRight) }
+    })
+    // Web fonts first: before they arrive, the welcome title is set in a stand-in font, wider in some languages.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await languageButton(page).click()
+    const count = await languageList(page).locator('li').count()
+    expect(count, 'every language is on the list').toBe(9)
+    await languageButton(page).click()
+    for (let i = 0; i < count; i++) {
+      await languageButton(page).click()
+      await expect(languageList(page)).toBeVisible()
+      // Pick the next language from the list itself, then open the list again in that language.
+      const lang = await languageList(page).locator('li').nth(i).locator('span[lang]').getAttribute('lang')
+      await languageList(page).locator('li').nth(i).getByRole('button').click()
+      await expect(page.locator('html')).toHaveAttribute('lang', lang ?? '')
+      await languageButton(page).click()
+      await expect(languageList(page)).toBeVisible()
+      const button = (await languageButton(page).boundingBox())!
+      const list = (await languageList(page).boundingBox())!
+      expect(Math.abs(button.x + button.width - column.right), `${lang}: the button ends at the content column's right edge`).toBeLessThanOrEqual(1)
+      expect(list.x, `${lang}: the list's left edge is on the screen`).toBeGreaterThanOrEqual(0)
+      expect(list.x + list.width, `${lang}: the list's right edge is on the screen`).toBeLessThanOrEqual(viewport.width)
+      expect(Math.abs(list.x + list.width - (button.x + button.width)), `${lang}: the list hangs from the button's right edge`).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${lang}: no sideways scroll`).toBeLessThanOrEqual(viewport.width)
+      await languageButton(page).click()
+      await expect(languageList(page)).toHaveCount(0)
+    }
+  })
+}

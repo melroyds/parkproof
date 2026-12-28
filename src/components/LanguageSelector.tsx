@@ -53,7 +53,8 @@ const FLAG_COMPONENTS: Record<string, typeof AU> = {
  * up with its right edge: on the welcome screen the button sits at the
  * right of the header, and a centred list ran 29 px off the screen, cutting
  * off its right border, the focus ring's right side and the check mark, and
- * making the page scroll sideways (the delta review of the audit fixes).
+ * making the page scroll sideways (the delta review of the audit fixes). It
+ * is never wider than the screen less 24 px each side (audit RESP-05).
  */
 export default function LanguageSelector({ align = 'center' }: { align?: 'center' | 'end' } = {}) {
   const { t, i18n } = useTranslation()
@@ -144,7 +145,7 @@ export default function LanguageSelector({ align = 'center' }: { align?: 'center
           aria-label={t('language.title')}
           // Escape closes the list, so the storage notice leaves that Escape to it (Toast.tsx).
           data-closes-on-escape=""
-          className={`absolute ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} mt-2 z-20 w-56 bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden`}
+          className={`absolute ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} mt-2 z-20 w-56 max-w-[calc(100vw-3rem)] bg-white border border-brand-900/10 rounded-lg shadow-sm py-1 overflow-hidden`}
         >
           {SUPPORTED_LANGUAGES.map((lang) => {
             const Flag = FLAG_COMPONENTS[lang.country]

@@ -243,4 +243,14 @@ describe('Where the list opens', () => {
   it('the welcome screen puts its button at the right, so it asks for that', () => {
     expect(appSource).toMatch(/<div className="flex justify-end">\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<LanguageSelector align="end" \/>/)
   })
+
+  // The audit's RESP-05, the part PR #18 left: the list is never wider than the screen less 24 px each side, and on
+  // a tablet the welcome screen's button sat at the far edge of the screen, 160 to 420 px from the content's column.
+  it('is never wider than the screen less 24 px each side, and the header holds to the content column', async () => {
+    const classes = await openWith('end')
+    expect(classes).toContain('max-w-[calc(100vw-3rem)]')
+    expect(appSource).toMatch(/<header className="[^"]*\bmax-w-md mx-auto w-full\b[^"]*">/)
+    // The same column as the content under it.
+    expect(appSource).toMatch(/<section className="[^"]*\bmax-w-md mx-auto w-full\b[^"]*">/)
+  })
 })
