@@ -349,7 +349,19 @@ export interface VerifyOptions {
    * hashed like the legacy field would be. Never written to the record.
    */
   localPhotos?: ReadonlyMap<PhotoRole, string>
+  /**
+   * Where the photos come from, in place of this device's photo store and
+   * the record's own fields: the evidence file check hands over the photos
+   * in the file. Given a signed (role, fingerprint), it resolves the hex
+   * fingerprint of the bytes it has for it, 'unreadable' when they can't be
+   * hashed, or null when it has none. With it, `localPhotos` is ignored and
+   * the photo store is never read.
+   */
+  photoHasher?: PhotoHasher
 }
+
+/** What the bytes a check has for a signed photo hash to (see `VerifyOptions.photoHasher`). */
+export type PhotoHasher = (role: PhotoRole, signedSha256: string) => Promise<string | 'unreadable' | null>
 
 // ─── Link checks ─────────────────────────────────────────────────────────
 
@@ -568,9 +580,6 @@ function signedPhotosOf(link: LinkCheck): Array<{ role: PhotoRole; sha256: strin
   return out
 }
 
-/** What the bytes on this device hash to: a hex fingerprint, 'unreadable', or null when there are none. */
-type LocalHash = string | 'unreadable' | null
-
 /**
  * Hash the photo this device holds for a signed (role, fingerprint).
  *
@@ -585,10 +594,7 @@ type LocalHash = string | 'unreadable' | null
  * signed fingerprint itself (it is content-addressed), and the bytes found
  * are re-hashed.
  */
-function makeLocalHasher(
-  session: ParkingSession,
-  localPhotos?: ReadonlyMap<PhotoRole, string>,
-): (role: PhotoRole, signedSha: string) => Promise<LocalHash> {
+function makeLocalHasher(session: ParkingSession, localPhotos?: ReadonlyMap<PhotoRole, string>): PhotoHasher {
   const cache = new Map<string, Promise<string | null>>()
   const storeHash = (sha256: string): Promise<string | null> => {
     let hit = cache.get(sha256)
@@ -625,11 +631,7 @@ function makeLocalHasher(
   }
 }
 
-async function checkPhotos(
-  session: ParkingSession,
-  links: readonly LinkCheck[],
-  localPhotos?: ReadonlyMap<PhotoRole, string>,
-): Promise<PhotoCheck[]> {
+async function checkPhotos(links: readonly LinkCheck[], localHash: PhotoHasher): Promise<PhotoCheck[]> {
   const entries = new Map<string, { role: PhotoRole; sha256: string; link_indexes: number[]; parkproof: boolean }>()
   links.forEach((link, index) => {
     if (!trusted(link.status)) return
@@ -641,7 +643,6 @@ async function checkPhotos(
       entries.set(key, entry)
     }
   })
-  const localHash = makeLocalHasher(session, localPhotos)
   return Promise.all(
     [...entries.values()].map(async (e): Promise<PhotoCheck> => {
       const local = await localHash(e.role, e.sha256)
@@ -878,7 +879,10 @@ export async function verifyRecord(session: ParkingSession, options: VerifyOptio
     for (const i of indexes) links[i] = { ...links[i], forked: true }
   }
 
-  const photos = await checkPhotos(session, links, shared ? undefined : options.localPhotos)
+  const photos = await checkPhotos(
+    links,
+    options.photoHasher ?? makeLocalHasher(session, shared ? undefined : options.localPhotos),
+  )
 
   const counts = emptyCounts()
   for (const link of links) counts[link.status]++
