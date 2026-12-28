@@ -160,6 +160,18 @@ body {
   padding-bottom: var(--toast-space, 0px);
 }
 
+/* ─── Pull to refresh (audit RESP-10) ───────────────────────────────
+   A pull down at the top of a screen made Chrome reload ParkProof, and a
+   reload loses what is on the screen: the photo, the answer, the save
+   form, right at the kerb. Chrome does it in the installed app and in a
+   tab, and ParkProof works without installing, so this holds in a tab
+   too. Only the vertical overscroll: the sideways one is the browser's
+   own back and forward swipe. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
