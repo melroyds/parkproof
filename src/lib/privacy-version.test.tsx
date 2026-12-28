@@ -24,7 +24,12 @@ import { PRIVACY_LAST_UPDATED, privacyLastUpdatedLabel } from './privacy-version
 import PrivacyPolicy from '../components/PrivacyPolicy'
 
 const PINNED = {
-  date: '2026-12-27',
+  date: '2026-12-28',
+  // Deleted records (XDEL-1): privacy.rightsDeletedRecords is new in all 9
+  // locales, right after privacy.rightsDeleteOtherDevices: a record deleted
+  // while signed in leaves its random ID and when it was deleted on the
+  // server, so the driver's other devices remove it too, until the account
+  // is deleted. Before it, on 27 December:
   // Design audit F4: privacy.anonymousScanLanguage is new in all 9 locales,
   // right after privacy.anonymousAnthropic: each scan and re-check now sends
   // the app's language too, so the reading's questions and notes can come
@@ -45,7 +50,7 @@ const PINNED = {
   // privacy.* strings in vi, id, el, hi and pa, and its fixes had vi
   // privacy.anonymousCloudwatch say the permit was "displayed" (hiển thị)
   // again, not just placed in the car.
-  sha256: '09151fd614661c2d14a7067687d47780d3fe211d98896b84d4e06359908d6474',
+  sha256: '679e71795271a046fa701a0b761fe2c6bdafbcbf8d5d8730443a3e217e4d219a',
 }
 
 /** Every locale's privacy.* strings, in the locales' fixed order. */
@@ -73,14 +78,14 @@ describe('the privacy policy date', () => {
 
   it('is a real calendar date, written the way the app writes dates', () => {
     expect(PRIVACY_LAST_UPDATED).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(privacyLastUpdatedLabel()).toBe('27 December 2026')
+    expect(privacyLastUpdatedLabel()).toBe('28 December 2026')
   })
 
   it('shows that date on the screen, not the day it is opened', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-03-15T02:00:00Z'))
     render(<PrivacyPolicy onBack={vi.fn()} />)
-    expect(screen.getByText(i18n.t('privacy.lastUpdated', { date: '27 December 2026' }))).toBeTruthy()
+    expect(screen.getByText(i18n.t('privacy.lastUpdated', { date: '28 December 2026' }))).toBeTruthy()
     expect(screen.queryByText(/15 March 2027/)).toBeNull()
   })
 })

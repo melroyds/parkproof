@@ -165,6 +165,26 @@ describe('PrivacyPolicy', () => {
     )
   })
 
+  // XDEL-1: a record deleted while signed in leaves a tombstone on the
+  // server (its random ID and when it was deleted, lambda/cloud-sync.js
+  // "Deleted records"), so the driver's other devices remove it too.
+  it.each(SUPPORTED_LANGUAGES.map((l) => l.code))(
+    "in %s, what a record's delete keeps comes right after what the account's delete keeps",
+    async (lng) => {
+      await i18n.changeLanguage(lng)
+      try {
+        render(<PrivacyPolicy onBack={() => {}} />)
+        const accountItem = screen.getByText(i18n.t('privacy.rightsDeleteOtherDevices')).closest('li')!
+        const next = accountItem.nextElementSibling as HTMLElement
+        expect(next.tagName).toBe('LI')
+        expect(next.textContent).toBe(i18n.t('privacy.rightsDeletedRecords'))
+        expect(next.textContent).not.toBe('privacy.rightsDeletedRecords')
+      } finally {
+        await i18n.changeLanguage('en')
+      }
+    },
+  )
+
   it.each(SUPPORTED_LANGUAGES.map((l) => l.code))(
     'in %s, the delete statement says "a few days" in words, and its one number is the logs\' 90 days',
     (lng) => {
