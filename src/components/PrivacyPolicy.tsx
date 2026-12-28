@@ -155,6 +155,10 @@ export default function PrivacyPolicy({ onBack }: Props) {
               <Trans i18nKey="privacy.rightsDelete" components={{ strong: <strong /> }} />
             </li>
             <li>{t('privacy.rightsDeleteOtherDevices')}</li>
+            {/* What a record's delete keeps: its tombstone on the server
+                ("Deleted records" in lambda/cloud-sync.js), so the driver's
+                other devices remove it too. */}
+            <li>{t('privacy.rightsDeletedRecords')}</li>
             <li>
               <Trans i18nKey="privacy.rightsCorrect" components={{ strong: <strong /> }} />
             </li>

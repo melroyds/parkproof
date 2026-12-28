@@ -60,9 +60,13 @@ const fake = vi.hoisted(() => {
     const expr = input.ConditionExpression
     if (!expr) return true
     const values = input.ExpressionAttributeValues ?? {}
+    // A row that is there and isn't a deleted record's tombstone.
+    const live = current !== undefined && current.deleted_at === undefined
     if (expr === 'attribute_not_exists(#pk)') return current === undefined
-    if (expr === '#rev = :rev') return current !== undefined && current.rev === values[':rev']
-    if (expr === 'attribute_exists(#pk) AND attribute_not_exists(#rev)') return current !== undefined && current.rev === undefined
+    if (expr === '#rev = :rev AND attribute_not_exists(#deleted_at)') return live && current.rev === values[':rev']
+    if (expr === 'attribute_exists(#pk) AND attribute_not_exists(#rev) AND attribute_not_exists(#deleted_at)') {
+      return live && current.rev === undefined
+    }
     throw new Error(`unexpected condition ${expr}`)
   }
 
@@ -706,6 +710,8 @@ describe('a deleted account is refused', () => {
       ['POST', '/photos/materialize', { session_id: SID, sha256: SHA_A }],
       ['GET', '/me/export', undefined],
       ['POST', '/me/export', {}],
+      // It writes a tombstone now (cloud-sync.js, "Deleted records").
+      ['POST', '/sessions/delete', { session_id: SID }],
     ]
     for (const [method, path, body] of cases) {
       const res = await request(method, path, body)
@@ -860,12 +866,52 @@ describe('a deleted account is refused', () => {
     expect((await request('GET', '/sessions/list', undefined, OTHER)).statusCode).toBe(410)
   })
 
-  it('leaves POST /sessions/delete alone', async () => {
+  // /sessions/delete used to be left alone: it only deleted. It writes a
+  // record's tombstone now, which would outlive a deleted account.
+  it('refuses POST /sessions/delete before it writes a tombstone, as on the other routes that add data', async () => {
     seedRecord(SUB, 'r1')
     markDeleted(SUB)
-    expect((await request('POST', '/sessions/delete', { session_id: 'r1' })).statusCode).toBe(200)
+    const res = await request('POST', '/sessions/delete', { session_id: 'r1' })
+    expect(res.statusCode).toBe(410)
+    expect(res.body).toBe(REFUSED_BODY)
+    expect(ddbCalls(RECORDS, 'get')).toEqual([])
+    expect(ddbCalls(RECORDS, 'put')).toEqual([])
+    expect(rowsOf(SUB).some((r) => typeof r.deleted_at === 'string')).toBe(false)
+    expect(console.log).toHaveBeenCalledWith(`[parkproof.account] refused route=sessions/delete user=${SUB}`)
+  })
+
+  it('deletes a tombstone that landed after the account sweep, and refuses the delete: no row outlives the account', async () => {
+    fake.users.push({ username: SUB, sub: SUB })
+    seedRecord(SUB, 'r1')
+    // Phone B deletes r1 and passes the first check. Before its tombstone
+    // lands, phone A runs Delete forever from start to finish.
+    fake.state.beforeRowPut = async () => {
+      await handleMeDelete(event())
+    }
+    const res = await request('POST', '/sessions/delete', { session_id: 'r1' })
+    expect(res.statusCode).toBe(410)
+    expect(res.body).toBe(REFUSED_BODY)
     expect(rowsOf(SUB)).toEqual([])
-    expect(ddbCalls(JOBS, 'get')).toEqual([])
+    // In that order: the tombstone's write, the second marker check, its delete.
+    const putAt = fake.calls.findLastIndex((c) => c.service === 'ddb' && c.table === RECORDS && c.op === 'put')
+    const checkAt = fake.calls.findIndex((c, i) => i > putAt && c.table === JOBS && c.op === 'get')
+    const deleteAt = fake.calls.findIndex((c, i) => i > checkAt && c.table === RECORDS && c.op === 'delete')
+    expect(checkAt).toBeGreaterThan(putAt)
+    expect(deleteAt).toBeGreaterThan(checkAt)
+    expect(fake.calls[deleteAt].input.Key).toEqual({ pk: `USER#${SUB}`, sk: 'SESSION#r1' })
+  })
+
+  it('Delete forever removes the tombstones of deleted records with the records', async () => {
+    fake.users.push({ username: SUB, sub: SUB })
+    seedRecord(SUB, 'r1')
+    seedRecord(SUB, 'r2')
+    expect((await request('POST', '/sessions/delete', { session_id: 'r2' })).statusCode).toBe(200)
+    expect(rowsOf(SUB).find((r) => r.sk === 'SESSION#r2').deleted_at).toBe(NOW.toISOString())
+
+    const res = await request('POST', '/me/delete')
+    expect(res.statusCode).toBe(200)
+    expect(JSON.parse(res.body)).toMatchObject({ ok: true, deleted_rows: 2 })
+    expect(rowsOf(SUB)).toEqual([])
   })
 })
 

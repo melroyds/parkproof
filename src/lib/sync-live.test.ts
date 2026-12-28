@@ -509,6 +509,10 @@ describe('pull on return: a record deleted on another device stays deleted', () 
     })
 
     it('a listing that starts once the grace after the delete is over reads the server as it is', async () => {
+      // A server from before tombstones: only there can another device put
+      // a deleted record back (the tombstones' own tests are in
+      // sync-record-deleted.test.ts).
+      cloud.keepsTombstones = false
       const id = crypto.randomUUID()
       cloud.rows.set(id, { ...record(id) })
       saveSession(record(id))

@@ -10,7 +10,7 @@ import { dateLocaleFor } from './time-format'
  * update the fingerprint in privacy-version.test.tsx with it: that test fails
  * when the text changes and this date doesn't.
  */
-export const PRIVACY_LAST_UPDATED = '2026-12-27'
+export const PRIVACY_LAST_UPDATED = '2026-12-28'
 
 /**
  * PRIVACY_LAST_UPDATED written the way the app writes dates ("15 November

@@ -65,6 +65,7 @@ import {
   updateSession,
 } from './lib/storage'
 import { deleteSessionPhotos, sweepOrphanPhotos } from './lib/photo-store'
+import { RECORD_DELETED_ELSEWHERE_EVENT, type RecordDeletedElsewhereDetail } from './lib/record-removal'
 import { recordStorageLoss } from './lib/storage-notice'
 import {
   getSessionPhoto,
@@ -452,6 +453,24 @@ function screenKeyFor(view: View): string {
   }
 }
 
+/**
+ * Does this view show the record `id`: its screen, an appeal letter for it,
+ * or the reminder screen after saving it? Such a view leaves for History
+ * when the record goes because it was deleted on another device
+ * (lib/record-removal.ts), the way it does after a delete here.
+ */
+function viewShowsRecord(view: View, id: string): boolean {
+  switch (view.name) {
+    case 'session':
+    case 'remind':
+      return view.session.id === id
+    case 'appeal':
+      return view.session?.id === id || view.record?.session.id === id
+    default:
+      return false
+  }
+}
+
 function stripDataUrlPrefix(dataUrl: string): string {
   return dataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
 }
@@ -591,6 +610,25 @@ function App() {
   const { t } = useTranslation()
   // Home's dates and times in the app's language (design audit F25).
   const appLanguage = useAppLanguage()
+
+  // A record the driver deleted on another device goes from this device at
+  // the next sync, or when the server refuses its upload
+  // (lib/record-removal.ts). If it is on screen (its record screen, an
+  // appeal letter for it, its reminder screen), the app leaves it for
+  // History, as after a delete here, and a sheet open for it (I've left,
+  // Share) closes. Home's card and the lists update through the
+  // records-changed event. No notice says so: the driver deleted it.
+  useEffect(() => {
+    const onDeletedElsewhere = (e: Event) => {
+      const id = (e as CustomEvent<RecordDeletedElsewhereDetail>).detail?.id
+      if (typeof id !== 'string') return
+      setDepartureSheet((sheet) => (sheet?.session.id === id ? null : sheet))
+      setShareSheet((sheet) => (sheet?.id === id ? null : sheet))
+      setView((current) => (viewShowsRecord(current, id) ? { name: 'history' } : current))
+    }
+    window.addEventListener(RECORD_DELETED_ELSEWHERE_EVENT, onDeletedElsewhere)
+    return () => window.removeEventListener(RECORD_DELETED_ELSEWHERE_EVENT, onDeletedElsewhere)
+  }, [])
 
   // Any write that only fitted after quota recovery stripped photos from or
   // deleted older records tells the driver, including the background
