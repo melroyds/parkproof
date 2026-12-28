@@ -635,10 +635,18 @@ test.describe('G. Saving with photos, re-check, and Remind me', () => {
       await app.tap('common.done')
       const box = app.backupPrompt()
       await expect(box).toBeVisible({ timeout: 10_000 })
-      await expect(box.getByText(exactly('backupPrompt.body'))).toBeVisible()
+      // Not Safari's reason on Android (design audit F37): the records are
+      // in this browser only, and clearing its data deletes them.
+      await expect(box.getByText(exactly('backupPrompt.bodyOther'))).toBeVisible()
+      await expect(box.getByText(/Safari/)).toHaveCount(0)
       // On Android the Home Screen line is the install hint's own text since
-      // 7 Dec (none on Samsung Internet, which can't install safely).
-      await expect(box.getByText(exactly('installPrompt.androidBody'))).toBeVisible()
+      // 7 Dec (none on Samsung Internet, which can't install safely), or,
+      // where Chrome has offered the install, a button that opens its dialog.
+      await expect(
+        box
+          .getByText(exactly('installPrompt.androidBody'))
+          .or(box.getByRole('button', { name: exactly('backupPrompt.addToHomeScreen') })),
+      ).toBeVisible()
       await expect(box.getByText(exactly('backupPrompt.homeScreenOther'))).toHaveCount(0)
       // Never tapped: the suite never signs in.
       await expect(box.getByRole('button', { name: exactly('backupPrompt.signIn') })).toBeVisible()
