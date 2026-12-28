@@ -10,9 +10,57 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- The fonts, without waiting for them (audit PERF-01). A stylesheet holds
+     up the page until it arrives, so where Google's font host hangs (a
+     network that blocks it) the page stayed blank for 12 seconds. One for
+     print holds up nothing, and its onload puts it to use on screen, as the
+     app's index.html does. With scripts off, the noscript copy loads them the
+     old way. Until they land, the text is in the fallback faces below. -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 
 <style>
+  /* Stand-ins for the web fonts until they arrive, or for good where Google's
+     font host is blocked: local fonts scaled to the width each web font takes
+     on this page's own text and sizes (measured in Chromium), with its line
+     metrics, so the page barely moves when the real fonts land (the swap
+     shifted it 0.104, audit PERF-01). A system without the local font skips
+     the face and takes the next font in the stack. */
+  @font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial'), local('ArialMT');
+    font-weight: 400 500;
+    size-adjust: 107.4%;
+    ascent-override: 90.3%;
+    descent-override: 22.3%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    font-weight: 600 800;
+    size-adjust: 101.5%;
+    ascent-override: 95.6%;
+    descent-override: 23.6%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'Fraunces Fallback';
+    src: local('Georgia Bold'), local('Georgia-Bold');
+    font-weight: 700 900;
+    size-adjust: 96%;
+    ascent-override: 102.1%;
+    descent-override: 27.1%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono Fallback';
+    src: local('Courier New'), local('CourierNewPSMT');
+    size-adjust: 100%;
+    ascent-override: 102%;
+    descent-override: 30%;
+    line-gap-override: 0%;
+  }
   :root {
     --brand-50:  #EAEFFF;
     --brand-100: #CDD9FF;
@@ -26,9 +74,9 @@
     --sage:      #C8DCCF;
     --emerald:   #10B981;
     --red:       #EF4444;
-    --font-display: 'Fraunces', Georgia, serif;
-    --font-sans:    'Inter', system-ui, sans-serif;
-    --font-mono:    'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+    --font-display: 'Fraunces', 'Fraunces Fallback', Georgia, serif;
+    --font-sans:    'Inter', 'Inter Fallback', system-ui, sans-serif;
+    --font-mono:    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'Cascadia Code', monospace;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -188,6 +236,7 @@
   }
   .callout strong { color: var(--ink-900); }
 
+
   .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -324,6 +373,7 @@
   <div class="eyebrow">ਹਸਤਾਖਰ ਜਾਂਚ</div>
   <h1>ParkProof <span class="accent">ਰਿਕਾਰਡ ਦੇ ਹਸਤਾਖਰਾਂ</span> ਦੀ ਜਾਂਚ ਕਰੋ।</h1>
   <p class="lede">ਹਰ ParkProof ਸਬੂਤ PDF ਵਿੱਚ ਇੱਕ ਕ੍ਰਿਪਟੋਗ੍ਰਾਫਿਕ ਹਸਤਾਖਰ ਅੰਤਿਕਾ ਹੁੰਦੀ ਹੈ, ਅਤੇ ਹਰ ਰਿਕਾਰਡ ਨੂੰ ਸਬੂਤ ਫ਼ਾਈਲ ਵਜੋਂ ਸੰਭਾਲਿਆ ਜਾ ਸਕਦਾ ਹੈ। ਇਹ ਪੰਨਾ ਕਿਸੇ ਨੂੰ ਵੀ, ਜਿਵੇਂ ਕੌਂਸਲ ਦੇ ਅਧਿਕਾਰੀ, ਬੀਮਾਕਰਤਾ, ਅਦਾਲਤ ਦੇ ਕਲਰਕ ਜਾਂ ਖੁਦ ਡਰਾਈਵਰ ਨੂੰ, ਦੱਸਦਾ ਹੈ ਕਿ ਔਫਲਾਈਨ ਕਿਵੇਂ ਜਾਂਚਣਾ ਹੈ ਕਿ ParkProof ਦੇ ਹਸਤਾਖਰ ਕਰਨ ਤੋਂ ਬਾਅਦ ਕੋਈ ਰਿਕਾਰਡ ਬਦਲਿਆ ਨਹੀਂ।</p>
+
 
   <div class="callout">
     <strong>ਸਾਫ਼-ਸਾਫ਼ ਗੱਲ।</strong> ਵੈਧ ਹਸਤਾਖਰ <em>ਅਖੰਡਤਾ</em> ਦਿਖਾਉਂਦਾ ਹੈ: ਹਸਤਾਖਰਿਤ ਵੇਰਵੇ ਅਤੇ ਫੋਟੋਆਂ ਦੇ ਫਿੰਗਰਪ੍ਰਿੰਟ ਬਿਲਕੁਲ ਉਹੀ ਹਨ ਜਿਨ੍ਹਾਂ 'ਤੇ ParkProof ਨੇ ਹਸਤਾਖਰ ਦੇ ਸਮੇਂ ਹਸਤਾਖਰ ਕੀਤੇ ਸਨ। ਇਹ ਨਹੀਂ ਦਿਖਾਉਂਦਾ ਕਿ ਰਿਕਾਰਡ <em>ਸੱਚ</em> ਹੈ (ਹੋ ਸਕਦਾ ਹੈ AI ਨੇ ਚਿੰਨ੍ਹ ਗਲਤ ਪੜ੍ਹਿਆ ਹੋਵੇ), ਡਰਾਈਵਰ ਕੌਣ ਸੀ, ਕਾਰ ਕਿੱਥੇ ਸੀ, ਜਾਂ ਉਹ ਕਦੋਂ ਪਹੁੰਚੀ ਜਾਂ ਕਦੋਂ ਗਈ, ਅਤੇ ਇਹ ਤੈਅ ਨਹੀਂ ਕਰਦਾ ਕਿ ਰਿਕਾਰਡ ਦੀ ਕਿੰਨੀ ਅਹਿਮੀਅਤ ਹੈ। ਇਹ ਸਮੀਖਿਆ ਕਰਨ ਵਾਲੇ 'ਤੇ ਹੈ।

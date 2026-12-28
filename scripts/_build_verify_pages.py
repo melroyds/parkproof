@@ -55,6 +55,11 @@ language is one of the 9 and isn't the page's, it offers that language's
 page, with a close button labelled in the page's own language
 (chip_dismiss). src/lib/verify-pages.test.ts runs its script.
 
+The web fonts load as print media switched to screen once they arrive, with
+a noscript copy, so a font host that hangs never holds the page blank, and
+metric-matched local fallbacks keep the swap from moving the text (audit
+PERF-01). src/lib/static-pages.test.ts checks both on every static page.
+
 Translations are conservative / formal in register, matching the
 existing privacy policy. Native-speaker review recommended before
 any high-stakes use. The T10 translation review's corrections
@@ -67,6 +72,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 VERIFY_DIR = ROOT / 'migrations' / 'two-app-architecture' / 'landing-from-claude-design' / 'verify'
+
+# The web fonts, loaded without holding up the page (TEMPLATE's head).
+FONTS_URL = (
+    'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800'
+    '&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap'
+)
 
 LOCALES = ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa']
 
@@ -771,9 +782,57 @@ TEMPLATE = '''<!doctype html>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- The fonts, without waiting for them (audit PERF-01). A stylesheet holds
+     up the page until it arrives, so where Google's font host hangs (a
+     network that blocks it) the page stayed blank for 12 seconds. One for
+     print holds up nothing, and its onload puts it to use on screen, as the
+     app's index.html does. With scripts off, the noscript copy loads them the
+     old way. Until they land, the text is in the fallback faces below. -->
+<link href="{fonts_url}" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="{fonts_url}" rel="stylesheet"></noscript>
 
 <style>
+  /* Stand-ins for the web fonts until they arrive, or for good where Google's
+     font host is blocked: local fonts scaled to the width each web font takes
+     on this page's own text and sizes (measured in Chromium), with its line
+     metrics, so the page barely moves when the real fonts land (the swap
+     shifted it 0.104, audit PERF-01). A system without the local font skips
+     the face and takes the next font in the stack. */
+  @font-face {{
+    font-family: 'Inter Fallback';
+    src: local('Arial'), local('ArialMT');
+    font-weight: 400 500;
+    size-adjust: 107.4%;
+    ascent-override: 90.3%;
+    descent-override: 22.3%;
+    line-gap-override: 0%;
+  }}
+  @font-face {{
+    font-family: 'Inter Fallback';
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    font-weight: 600 800;
+    size-adjust: 101.5%;
+    ascent-override: 95.6%;
+    descent-override: 23.6%;
+    line-gap-override: 0%;
+  }}
+  @font-face {{
+    font-family: 'Fraunces Fallback';
+    src: local('Georgia Bold'), local('Georgia-Bold');
+    font-weight: 700 900;
+    size-adjust: 96%;
+    ascent-override: 102.1%;
+    descent-override: 27.1%;
+    line-gap-override: 0%;
+  }}
+  @font-face {{
+    font-family: 'JetBrains Mono Fallback';
+    src: local('Courier New'), local('CourierNewPSMT');
+    size-adjust: 100%;
+    ascent-override: 102%;
+    descent-override: 30%;
+    line-gap-override: 0%;
+  }}
   :root {{
     --brand-50:  #EAEFFF;
     --brand-100: #CDD9FF;
@@ -787,9 +846,9 @@ TEMPLATE = '''<!doctype html>
     --sage:      #C8DCCF;
     --emerald:   #10B981;
     --red:       #EF4444;
-    --font-display: 'Fraunces', Georgia, serif;
-    --font-sans:    'Inter', system-ui, sans-serif;
-    --font-mono:    'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+    --font-display: 'Fraunces', 'Fraunces Fallback', Georgia, serif;
+    --font-sans:    'Inter', 'Inter Fallback', system-ui, sans-serif;
+    --font-mono:    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'Cascadia Code', monospace;
   }}
   * {{ margin: 0; padding: 0; box-sizing: border-box; }}
   html {{ -webkit-text-size-adjust: 100%; }}
@@ -949,6 +1008,7 @@ TEMPLATE = '''<!doctype html>
   }}
   .callout strong {{ color: var(--ink-900); }}
 
+
   .grid-2 {{
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1085,6 +1145,7 @@ TEMPLATE = '''<!doctype html>
   <div class="eyebrow">{eyebrow}</div>
   <h1>{h1_main} <span class="accent">{h1_accent}</span>{h1_period}</h1>
   <p class="lede">{lede}</p>
+
 
   <div class="callout">
     <strong>{callout_label}</strong> {callout_body}
@@ -1352,6 +1413,7 @@ def render(locale):
         lang=locale,
         asset_prefix=asset_prefix,
         locale_switcher=render_locale_switcher(locale, asset_prefix),
+        fonts_url=FONTS_URL,
         **strings_for(locale),
     )
     if EM_DASH in page:
