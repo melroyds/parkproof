@@ -122,8 +122,8 @@ describe('a file ParkProof wrote', () => {
     )
     for (const part of parts) {
       expect(part.textContent).toContain('Signed by ParkProof at ')
-      // Parked in Sydney in summer: Sydney's daylight time.
-      expect(part.textContent).toContain('AEDT')
+      // Parked in Perth: Western Australia's time, not the default zone's (Melbourne, AEDT in December).
+      expect(part.textContent).toContain('AWST')
       expect(part.textContent).toContain(t('verifier.link.valid'))
     }
     expect(screen.getAllByText(t('verifier.photo.matches'))).toHaveLength(3)

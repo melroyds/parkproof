@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'rea
 import { Trans, useTranslation } from 'react-i18next'
 import { CHAIN_KIND_KEYS, PHOTO_ROLE_KEYS } from '../lib/chain-view'
 import { formatInZone } from '../lib/time-format'
+import { DEFAULT_TIMEZONE, timezoneForCoords } from '../lib/timezone'
 import { verifyUrlForLocale } from '../lib/verify-url'
 import type { EvidenceFileCheck as Checked, EvidenceFileCheckOptions, FileCheckOutcome } from '../lib/evidence-file-check'
 import type { LinkCheck } from '../lib/verify'
@@ -212,7 +213,10 @@ function Line({ text, tone }: { text: string; tone: 'plain' | 'good' | 'warn' })
 /** Every signed part with its result, the parts the file says aren't signed, then every photo. */
 function Details({ check, mod }: { check: Checked; mod: CheckModule }) {
   const { t } = useTranslation()
-  const time = (iso: string | null) => (iso ? formatInZone(iso, check.timeZone) : '')
+  // The record's own zone, from link 0's signed place, as the record screen
+  // reads its times (the zone's name is always shown with the time).
+  const zone = check.place ? timezoneForCoords(check.place.lat, check.place.lng) : DEFAULT_TIMEZONE
+  const time = (iso: string | null) => (iso ? formatInZone(iso, zone) : '')
 
   const linkLines = (link: LinkCheck): ReactNode[] => {
     const out: ReactNode[] = []

@@ -24,11 +24,9 @@
 import type { AddendumKind, ParkingSession, PhotoRole, SignatureBundle, SignedAddendum } from '../types'
 import { ADDENDUM_KINDS, HEX64_RE, PHOTO_ROLES } from '../../lambda/addendum-schema.js'
 import type { ChainLinkKind } from './chain-view'
-import { EVIDENCE_FILE_FORMAT, type PhotoBytesState } from './evidence-bundle'
+import type { PhotoBytesState } from './evidence-bundle'
 import { sha256HexBytes } from './hash'
 import { shortFingerprint } from './session-photos'
-import { base64Utf8 } from './signed-links'
-import { DEFAULT_TIMEZONE, timezoneForCoords } from './timezone'
 import {
   LINK_STATUS_KEYS,
   PHOTO_STATUS_KEYS,
@@ -41,6 +39,14 @@ import {
   type RecordVerification,
   type TrustedKey,
 } from './verify'
+
+/**
+ * evidence-bundle.ts's EVIDENCE_FILE_FORMAT, written out here: importing that
+ * module would pull it, and what it imports, out of the main chunk into
+ * chunks of their own. Every test that checks a file buildEvidenceFile wrote
+ * fails if the two ever differ.
+ */
+const EVIDENCE_FILE_FORMAT = 'parkproof-evidence-file-v1'
 
 /**
  * The largest file the check reads. A real evidence file is a few MB: every
@@ -112,8 +118,11 @@ export interface EvidenceFileCheck {
   unsignedPhotos: Array<{ role: PhotoRole; sha256: string }>
   /** The parts the file says aren't signed, by seq. */
   partsNotSigned: FilePartNotSigned[]
-  /** The record's time zone, from the signed location in link 0 when it checks out, for signing times. */
-  timeZone: string
+  /**
+   * Link 0's signed location when link 0 checks out (valid, or a development
+   * key), or null: the screen reads signing times in its time zone.
+   */
+  place: { lat: number; lng: number } | null
 }
 
 export type FileCheckOutcome =
@@ -146,6 +155,18 @@ const isChainLinkKind = (v: unknown): v is ChainLinkKind => v === 'arrival' || (
 
 const isBase64 = (v: string) => v.length > 0 && v.length % 4 === 0 && BASE64_RE.test(v)
 
+/**
+ * Base64 of a string's UTF-8 bytes, as evidence-bundle.ts writes each
+ * payload's copy (signed-links.ts base64Utf8, written out here so this lazy
+ * chunk doesn't pull that module out of the main chunk).
+ */
+function utf8Base64(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+
 function readLink(v: unknown): FileLink | null {
   if (!isObject(v)) return null
   const { seq, kind, schema, key_alias, algorithm, signed_at, canonical_payload, canonical_payload_base64, signature_base64 } = v
@@ -157,7 +178,7 @@ function readLink(v: unknown): FileLink | null {
   // The file says the payload twice: as text, and as base64 of its exact
   // bytes (what the /verify commands decode). A file where the two differ has
   // been changed, and there would be no telling which one was signed.
-  if (typeof canonical_payload_base64 !== 'string' || canonical_payload_base64 !== base64Utf8(canonical_payload)) return null
+  if (typeof canonical_payload_base64 !== 'string' || canonical_payload_base64 !== utf8Base64(canonical_payload)) return null
   if (typeof v.name !== 'string' || !Array.isArray(v.parents) || !v.parents.every((p) => typeof p === 'string')) return null
   return {
     seq,
@@ -274,13 +295,13 @@ function addendumOf(link: FileLink, index: number): SignedAddendum {
   }
 }
 
-/** The record's zone, from link 0's signed location, when link 0 checked out. */
-function timeZoneOf(verification: RecordVerification): string {
+/** Link 0's signed location, when link 0 checked out (the verifier gives no payload otherwise). */
+function signedPlaceOf(verification: RecordVerification): EvidenceFileCheck['place'] {
   const zero = verification.links.find((l) => l.kind === 'arrival')
   const location = zero?.payload?.location
-  if (!isObject(location)) return DEFAULT_TIMEZONE
+  if (!isObject(location)) return null
   const { lat, lng } = location
-  return typeof lat === 'number' && typeof lng === 'number' ? timezoneForCoords(lat, lng) : DEFAULT_TIMEZONE
+  return typeof lat === 'number' && Number.isFinite(lat) && typeof lng === 'number' && Number.isFinite(lng) ? { lat, lng } : null
 }
 
 /**
@@ -328,7 +349,7 @@ export async function checkParsedEvidenceFile(
     verification,
     unsignedPhotos,
     partsNotSigned: [...file.partsNotSigned].sort((a, b) => a.seq - b.seq),
-    timeZone: timeZoneOf(verification),
+    place: signedPlaceOf(verification),
   }
 }
 

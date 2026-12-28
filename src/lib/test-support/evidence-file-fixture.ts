@@ -85,7 +85,7 @@ async function addLink(signer: FileSigner, session: ParkingSession, kind: Addend
 }
 
 /**
- * A record parked in Sydney with a signed link 0 (v2, with the sign photo),
+ * A record parked in Perth with a signed link 0 (v2, with the sign photo),
  * its arrival context, a condition photo at parking and a departure with a
  * return photo: four links, three photos. `keyAlias` signs every link under
  * that alias ('dev-ephemeral' for development-key links).
@@ -102,7 +102,7 @@ export async function signedRecord(signer: FileSigner, keyAlias?: string): Promi
   const session: ParkingSession = {
     id,
     arrived_at: at,
-    location: { lat: -33.8688, lng: 151.2093, address: '1 Test St', source: 'gps', accuracy_meters: 8 },
+    location: { lat: -31.9523, lng: 115.8613, address: '1 Test St', source: 'gps', accuracy_meters: 8 },
     sign_photo: null,
     car_photo: null,
     rules: '2P Mon-Fri 8am-6pm',

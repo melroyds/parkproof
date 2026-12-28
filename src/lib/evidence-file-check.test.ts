@@ -91,8 +91,8 @@ describe('a file ParkProof wrote, unchanged', () => {
     expect(result.overall).toBe('valid')
     expect(result.unsignedPhotos).toEqual([])
     expect(fileCheckSummary(result)).toEqual({ key: 'chain.checkValid', count: 4 })
-    // The signed location is in Sydney, so the signing times read in Sydney's zone.
-    expect(result.timeZone).toBe('Australia/Sydney')
+    // Link 0's signed place, for the screen to read signing times in its zone.
+    expect(result.place).toEqual({ lat: -31.9523, lng: 115.8613 })
   })
 
   it('a photo the file has no bytes for is not compared, and the summary says some photos are not in the file', async () => {
