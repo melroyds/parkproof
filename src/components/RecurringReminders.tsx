@@ -14,6 +14,7 @@ import RecurringRuleEditor from './RecurringRuleEditor'
 import { ReminderHelp } from './ReminderStatus'
 import BackButton from './ui/BackButton'
 import Button from './ui/Button'
+import ScreenTitle from './ui/ScreenTitle'
 
 const SAGE = '#A9CFBE'
 
@@ -89,9 +90,9 @@ export default function RecurringReminders({ onBack }: Props) {
         <BackButton onClick={() => setMode({ name: 'list' })}>
           {t('common.back')}
         </BackButton>
-        <h2 ref={titleRef} tabIndex={-1} className="font-display text-3xl font-extrabold text-paper-50 mb-4 outline-none">
+        <ScreenTitle ref={titleRef} tabIndex={-1} className="font-display text-3xl font-extrabold text-paper-50 mb-4 outline-none">
           {mode.isNew ? t('recurring.editTitleNew') : t('recurring.editTitle')}
-        </h2>
+        </ScreenTitle>
         <div className="gf-card bg-white p-5">
           <RecurringRuleEditor
             // A fresh editor per rule, so its draft starts from that rule.
@@ -132,9 +133,9 @@ export default function RecurringReminders({ onBack }: Props) {
       <BackButton onClick={onBack}>
         {t('common.backToHome')}
       </BackButton>
-      <h2 ref={titleRef} tabIndex={-1} className="font-display text-3xl font-extrabold text-paper-50 mb-1 outline-none">
+      <ScreenTitle ref={titleRef} tabIndex={-1} className="font-display text-3xl font-extrabold text-paper-50 mb-1 outline-none">
         {t('recurring.title')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: SAGE }}>
         {t('recurring.intro')}
       </p>
@@ -181,10 +182,10 @@ export default function RecurringReminders({ onBack }: Props) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-display font-bold text-ink-900 break-words">{what}</h3>
-                    <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">{ruleSummary(rule, t, i18n.language)}</p>
+                    <p className="text-xs text-ink-700 mt-0.5 leading-relaxed">{ruleSummary(rule, t, i18n.language, i18n.resolvedLanguage ?? i18n.language)}</p>
                     {rule.address && <p className="text-xs text-ink-600 mt-0.5 break-words">{rule.address}</p>}
                     <p className={`text-xs font-semibold mt-1 ${rule.paused ? 'text-ink-600' : 'text-brand-700'}`}>
-                      {ruleStatusText(rule, now, t)}
+                      {ruleStatusText(rule, now, t, i18n.resolvedLanguage ?? i18n.language)}
                     </p>
                     {reachLine && (
                       <p

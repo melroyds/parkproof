@@ -7,6 +7,7 @@ import { useBackdropClose } from '../lib/backdrop-press'
 import { canTakeReturnPhotos, gridRoles } from '../lib/evidence-photos'
 import { discardUnreferencedPhotos } from '../lib/record-photos'
 import { endConfirmText } from '../lib/record-status'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { useModalFocus } from '../lib/use-modal-focus'
 import { useNow } from '../lib/use-now'
@@ -57,6 +58,7 @@ interface Props {
  */
 export default function DepartureSheet({ session, fix, confirmKey, onConfirm, onCancel, returnFocus }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const state = useSyncExternalStore(fix.subscribe, fix.current, fix.current)
   // The late confirm names the tap time to the minute; tick so it follows the clock.
   const now = useNow(1_000)
@@ -139,7 +141,7 @@ export default function DepartureSheet({ session, fix, confirmKey, onConfirm, on
           {t('active.iveLeft')}
         </h2>
         <p id="departure-body" className="text-sm text-ink-700 leading-relaxed mt-2">
-          {endConfirmText(session, t, timeZone, confirmKey, now)}
+          {endConfirmText(session, t, timeZone, confirmKey, now, language)}
         </p>
         <p
           role="status"

@@ -11,8 +11,9 @@ import i18n from '../lib/i18n'
 import LoadingProgress from './LoadingProgress'
 import { NOTICE_READING_STAGES } from '../lib/notice-read'
 
-// The stage line is an <h2> with role="status" (a live region).
-const heading = () => document.querySelector('h2')?.textContent
+// The stage line is the screen's <h1>, inside a role="status" region (a live
+// region) that leaves it a heading (audit A11Y-16).
+const heading = () => document.querySelector('h1')?.textContent
 const counter = () => screen.getByText(/^Step \d+ of \d+$/).textContent
 
 beforeAll(async () => {
@@ -74,14 +75,14 @@ describe('LoadingProgress', () => {
   it('the title keeps focus as its words change', () => {
     render(<LoadingProgress />)
     // The screen's title has focus once it opens (lib/use-focus-after-change.ts).
-    const title = document.querySelector('h2')!
+    const title = document.querySelector('h1')!
     title.tabIndex = -1
     title.focus()
     act(() => {
       vi.advanceTimersByTime(3000)
     })
     expect(heading()).toBe('Identifying parking rules…')
-    expect(document.activeElement).toBe(document.querySelector('h2'))
+    expect(document.activeElement).toBe(document.querySelector('h1'))
   })
 
   it('the scan\'s long-wait stages go through t() like every other stage', async () => {
@@ -113,6 +114,26 @@ describe('LoadingProgress', () => {
     const nested = render(<LoadingProgress as="div" stages={NOTICE_READING_STAGES} hintKey="notice.reading.hint" />)
     expect(nested.container.querySelector('main')).toBeNull()
     expect(heading()).toBe('Reading the notice…')
+  })
+
+  // Audit A11Y-16: the status role sat on the title itself, which took its
+  // heading role away, and the progress bar had no name.
+  it('its title is a heading inside the status region, and the bar is named by the step counter', () => {
+    render(<LoadingProgress />)
+    const title = screen.getByRole('heading', { level: 1, name: 'Reading the sign…' })
+    expect(title.hasAttribute('role')).toBe(false)
+    const region = title.parentElement!
+    expect(region.getAttribute('role')).toBe('status')
+    expect(region.getAttribute('aria-live')).toBe('polite')
+    const bar = screen.getByRole('progressbar', { name: 'Step 1 of 5' })
+    expect(bar.getAttribute('aria-valuenow')).toBe(String(Math.round(92 / 5)))
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    // A new step is still read out by the region, and names the bar and the page.
+    expect(screen.getByRole('heading', { level: 1, name: 'Identifying parking rules…' }).parentElement).toBe(region)
+    expect(screen.getByRole('progressbar', { name: 'Step 2 of 5' })).toBe(bar)
+    expect(document.title).toBe('Identifying parking rules… · ParkProof')
   })
 
   it('translates the step counter', async () => {

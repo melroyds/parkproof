@@ -98,7 +98,7 @@ describe('ParkingResult and an unclear sign', () => {
       }),
     )
     // The answer card is still there, with the (restrictive) answer.
-    expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.cantPark') })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('result.cantPark') })).toBeTruthy()
     const banner = screen.getByRole('region', { name: i18n.t('unclearSign.obscuredTitle') })
     expect(banner.textContent).toContain(i18n.t('unclearSign.strictest'))
     expect(banner.textContent).toContain('Bottom plate faded')
@@ -114,7 +114,7 @@ describe('ParkingResult and an unclear sign', () => {
     // Parking is allowed, but the reading is unsure (audit F6): the card names the disagreement, and the banner
     // doesn't say it again.
     renderResult(answer({ sign_status: 'contradictory', sign_issues: ['Right arrow plates disagree'] }))
-    expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.answer.probably') })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('result.answer.probably') })).toBeTruthy()
     expect(screen.getAllByText(i18n.t('unclearSign.contradictoryTitle'))).toHaveLength(1)
     expect(screen.getByText(WORTH_RECORDING)).toBeTruthy()
   })
@@ -129,7 +129,7 @@ describe('ParkingResult and an unclear sign', () => {
 
     it('an unsure answer: the card says why, the banner keeps its notes under a heading hidden on screen', () => {
       renderResult(answer({ sign_status: 'partially_obscured', sign_issues: ['Bottom plate faded', 'Top cut off'] }))
-      expect(screen.getByRole('heading', { level: 2, name: i18n.t('result.answer.probably') })).toBeTruthy()
+      expect(screen.getByRole('heading', { level: 1, name: i18n.t('result.answer.probably') })).toBeTruthy()
       // Once on the screen: in the card, under its headline.
       const said = screen.getAllByText(OBSCURED)
       expect(said).toHaveLength(1)
@@ -225,7 +225,7 @@ describe('NoReadableSign', () => {
         onBack={onBack}
       />,
     )
-    const heading = screen.getByRole('heading', { level: 2, name: 'No readable parking sign' })
+    const heading = screen.getByRole('heading', { level: 1, name: 'No readable parking sign' })
     expect(document.activeElement).toBe(heading)
     expect(
       screen.getByText(

@@ -226,16 +226,28 @@ export async function draftAppeal(
   }
   if (noticeWhen?.date) body.notice_date = noticeWhen.date
   if (noticeWhen?.time) body.notice_time = noticeWhen.time
-  return postJsonAndPoll<AppealDraft>('/draft-appeal', body)
+  return postJsonAndPoll<AppealDraft>('/draft-appeal', body, { copy: APPEAL_ERROR_COPY })
+}
+
+/**
+ * A second server error in a row on /draft-appeal: the generic line. The
+ * shared defaults are the sign scan's ("ParkProof can't read signs right
+ * now"), and before them a timeout told the driver to crop the sign's
+ * photo. The English fallbacks match en.json.
+ */
+export const APPEAL_ERROR_COPY: ErrorCopy = {
+  timeout: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
+  outage: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
 }
 
 /**
  * Failures of /read-notice in the notice's own words: the shared defaults
- * talk about "this sign" and "your scan". The English fallbacks match
+ * talk about reading signs and "your scan". The English fallbacks match
  * en.json.
  */
 export const NOTICE_ERROR_COPY: ErrorCopy = {
   timeout: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
+  outage: ['errors.genericRetry', 'Something went wrong. Please try again in a moment.'],
   heavyLoad: [
     'errors.noticeHeavyLoad',
     "ParkProof is busy right now and couldn't finish reading the notice in time. Wait a minute and try again.",

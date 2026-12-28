@@ -662,12 +662,12 @@
     "signOutCopy": "Catatan lokalmu tetap di perangkat ini. Kamu bisa masuk kembali kapan saja.",
     "signOutCta": "Keluar",
     "deleteHeader": "Hapus akun",
-    "deleteCopy": "Menghapus akunmu, setiap catatan yang tersimpan di cloud, dan setiap foto di S3. Tidak bisa dibatalkan. Catatan lokal di perangkat ini ikut terhapus sebagai bagian dari proses keluar setelahnya.",
+    "deleteCopy": "Menghapus akunmu, serta setiap catatan dan foto yang tersimpan di cloud. Tidak bisa dibatalkan. Catatan lokal di perangkat ini ikut terhapus sebagai bagian dari proses keluar setelahnya.",
     "deleteStart": "Saya ingin menghapus akun saya",
-    "deleteConfirmLabel": "Ketik DELETE untuk konfirmasi",
+    "deleteConfirmLabel": "Ketik {{word}} untuk konfirmasi",
     "deleteForever": "Hapus selamanya",
     "deleting": "Menghapus…",
-    "deleteTypoError": "Ketik DELETE dengan huruf kapital untuk konfirmasi.",
+    "deleteTypoError": "Ketik {{word}} untuk konfirmasi.",
     "youSignedOut": "Kamu telah keluar.",
     "pushHeader": "Notifikasi push di perangkat ini",
     "pushCopy": "Push memungkinkan pengingat sampai ke perangkat ini saat ParkProof ditutup. Mengaktifkan push saja tidak mengatur pengingat apa pun. Ketuk 'Ingatkan saya' di catatan parkir untuk mengaturnya. Push diatur per browser di setiap perangkat, terpisah dari akunmu.",
@@ -679,7 +679,8 @@
     "pushDenied": "Kamu memblokir notifikasi untuk situs ini. Untuk mengaktifkan, ubah izinnya di pengaturan situs browsermu, lalu kunjungi lagi halaman ini.",
     "pushRequesting": "Bertanya pada browser…",
     "pushErrorRetry": "Tidak bisa mengaktifkan. Coba lagi",
-    "accountDeletedNotice": "Akunmu sudah dihapus, jadi kamu sudah keluar di perangkat ini. Catatanmu di perangkat ini masih ada."
+    "accountDeletedNotice": "Akunmu sudah dihapus, jadi kamu sudah keluar di perangkat ini. Catatanmu di perangkat ini masih ada.",
+    "deleteConfirmWord": "HAPUS"
   },
   "privacy": {
     "header": "Privasi",
@@ -787,7 +788,9 @@
     "notANotice": "Foto itu sepertinya bukan surat denda parkir. Foto langsung surat dendanya.",
     "noticeHeavyLoad": "ParkProof sedang sibuk saat ini dan tidak sempat selesai membaca surat denda. Tunggu sebentar lalu coba lagi.",
     "noticeImageTooLarge": "Foto itu terlalu besar. Coba foto lain dari surat dendanya.",
-    "deleteAccountFailed": "Akunmu belum selesai dihapus. Catatanmu di perangkat ini masih ada. Cek koneksimu, lalu coba lagi."
+    "deleteAccountFailed": "Akunmu belum selesai dihapus. Catatanmu di perangkat ini masih ada. Cek koneksimu, lalu coba lagi.",
+    "signOutage": "ParkProof sedang tidak bisa membaca rambu. Ini bukan karena fotomu. Coba lagi beberapa menit lagi.",
+    "tryAgainSamePhoto": "Coba lagi dengan foto yang sama"
   },
   "pdf": {
     "common": {
@@ -1596,7 +1599,10 @@
     "homeScreenIos": "Tambahkan ParkProof ke Layar Utama: ketuk Bagikan, lalu pilih 'Tambah ke Layar Utama'. Catatan yang kamu simpan dari aplikasi di Layar Utama tetap ada di aplikasi itu. Catatan yang sudah tersimpan di Safari tetap di Safari dan tidak pindah ke aplikasi.",
     "homeScreenOther": "Tambahkan ParkProof ke Layar Utama dari menu browser ('Instal aplikasi' atau 'Tambahkan ke Layar utama').",
     "signIn": "Masuk untuk mencadangkan",
-    "dismiss": "Nanti saja"
+    "dismiss": "Nanti saja",
+    "bodySafari": "Catatan dan foto bertanda tanganmu hanya disimpan di browser ini. Safari bisa menghapusnya kalau kamu tidak membuka ParkProof selama beberapa waktu.",
+    "bodyOther": "Catatan dan foto bertanda tanganmu hanya disimpan di browser ini, di perangkat ini. Menghapus data browser juga akan menghapusnya.",
+    "addToHomeScreen": "Tambahkan ke Layar Utama"
   },
   "evidenceFile": {
     "download": "Unduh berkas bukti",

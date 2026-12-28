@@ -12,16 +12,19 @@ import i18n from '../lib/i18n'
 import { deviceTimeZone } from '../lib/recurring'
 import { STORAGE_NOTICE_KEY, loadStorageNotice, recordStorageLoss } from '../lib/storage-notice'
 import { formatInZone } from '../lib/time-format'
+import { saveSession } from '../lib/storage'
 import SessionHistory from './SessionHistory'
 
 const AT = new Date('2026-12-27T04:04:00.000Z')
-const when = () => formatInZone(AT.toISOString(), deviceTimeZone(), { withYear: true })
+/** When it happened, as the notice writes it: the phone's own time, in the app's language (audit F25). */
+const when = (language = i18n.resolvedLanguage) =>
+  formatInZone(AT.toISOString(), deviceTimeZone(), { withYear: true, language })
 const noop = () => {}
 
 const evictedLine = (count: number) => i18n.t('history.storageEvicted', { count, when: when() })
 const photosLine = (count: number) => i18n.t('history.storagePhotos', { count, when: when() })
 const closeButton = () => screen.queryByRole('button', { name: i18n.t('common.close') })
-/** The notice's line that reads `text` (its date is in a span of its own, marked English). */
+/** The notice's line that reads `text`. */
 const lineMatch = (text: string) => (_: string, el: Element | null) => el?.tagName === 'P' && el.textContent === text
 const line = (text: string) => screen.getByText(lineMatch(text))
 const noLine = (text: string) => screen.queryByText(lineMatch(text))
@@ -123,9 +126,10 @@ describe('The storage notice on History', () => {
     expect(closeButton()!.textContent).toBe('Κλείσιμο')
   })
 
-  // The UI review of the audit fixes: the date, written in en-AU in every language, sat unmarked inside
-  // the Greek sentence, so a screen reader read it in a Greek voice (audit A11Y-06).
-  it('in Greek, the date inside the sentence is marked as English, and nothing else is', async () => {
+  // The date used to be en-AU in every language, so inside the Greek sentence it was marked as English
+  // for screen readers (audit A11Y-06). It is now written in Greek like the sentence (audit F25), so
+  // nothing in it is marked as another language.
+  it('in Greek, the date inside the sentence is Greek too, and nothing in it is marked as another language', async () => {
     await act(async () => {
       await i18n.changeLanguage('el')
     })
@@ -133,10 +137,43 @@ describe('The storage notice on History', () => {
     showHistory()
     for (const text of [evictedLine(2), photosLine(1)]) {
       const sentence = line(text)
-      const english = [...sentence.querySelectorAll('[lang]')]
-      expect(english.map((e) => [e.getAttribute('lang'), e.textContent])).toEqual([['en', when()]])
+      expect(sentence.querySelectorAll('[lang]')).toHaveLength(0)
+      expect(sentence.textContent).toContain(when('el'))
+      expect(sentence.textContent).not.toContain(when('en'))
       // The sentence itself is the page's Greek.
       expect(sentence.closest('[lang]')?.getAttribute('lang')).toBe('el')
     }
+    // The Greek date: its month in Greek, its year.
+    expect(when('el')).toMatch(/Δεκ/)
+    expect(when('el')).toMatch(/2026/)
+  })
+})
+
+// Design audit F25: History's rows wrote their dates in English in every language.
+describe("History's rows in the app's language", () => {
+  it('in Greek: the arrival day and time, and the end, in Greek', async () => {
+    saveSession({
+      id: 'rec-greek',
+      arrived_at: '2026-12-27T23:30:00.000Z',
+      ended_at: '2026-12-28T01:15:00.000Z',
+      location: { lat: -37.8136, lng: 144.9631, address: '12 King St, Melbourne VIC' },
+      sign_photo: null,
+      car_photo: null,
+      rules: '2P',
+      observations: [],
+      expires_at: null,
+      confidence: 'high',
+    })
+    await act(async () => {
+      await i18n.changeLanguage('el')
+    })
+    showHistory()
+    const zone = 'Australia/Melbourne'
+    const day = new Date('2026-12-27T23:30:00.000Z').toLocaleDateString('el', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' })
+    const time = new Date('2026-12-27T23:30:00.000Z').toLocaleTimeString('el', { timeZone: zone, hour: 'numeric', minute: '2-digit' })
+    expect(screen.getByText(`${day} · ${time}`)).toBeTruthy()
+    const ended = new Date('2026-12-28T01:15:00.000Z').toLocaleString('el', { timeZone: zone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    expect(screen.getByText(i18n.t('session.endedAt', { when: ended }))).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/\bDec\b|\bam\b|\bpm\b/)
   })
 })

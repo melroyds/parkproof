@@ -10,7 +10,8 @@ import { HISTORY_HEADING_ID } from '../lib/focus-targets'
 import { getWorkday, isActiveRecord } from '../lib/storage'
 import { clearStorageNotice, useStorageNotice } from '../lib/storage-notice'
 import { deviceTimeZone } from '../lib/recurring'
-import { formatInZone } from '../lib/time-format'
+import { dateLocaleFor, formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { historyEntries } from '../lib/workday-flow'
 import Icon from './Icon'
@@ -18,29 +19,7 @@ import VerifiedSeal from './VerifiedSeal'
 import BackButton from './ui/BackButton'
 import { RecordThumbnail } from './RecordPhoto'
 import { DEV_KEY_ALIAS } from '../lib/evidence-chain'
-
-/** Stands in for {{when}} while a notice sentence is split around its date: no translation contains it. */
-const WHEN_MARK = '\uE000'
-
-/**
- * A storage notice sentence with its date marked as English. Dates are
- * written in en-AU in every app language until the audit's F25 brings
- * dates in the reader's language, so inside a Greek or Hindi sentence a
- * screen reader would read "Sun 27 Dec 2026" in the page's own voice
- * (audit A11Y-06; the UI review of the fixes). `sentence` is the
- * translation with WHEN_MARK where the date goes.
- */
-function WithEnglishDate({ sentence, when }: { sentence: string; when: string }) {
-  const [before, after, ...rest] = sentence.split(WHEN_MARK)
-  if (after === undefined || rest.length > 0) return <>{sentence.split(WHEN_MARK).join(when)}</>
-  return (
-    <>
-      {before}
-      <span lang="en">{when}</span>
-      {after}
-    </>
-  )
-}
+import ScreenTitle from './ui/ScreenTitle'
 
 /** Thumbnail priority for a row: the sign photo, then the surroundings photo, then the car photo. */
 const THUMB_ROLES = ['sign', 'ambient', 'car'] as const
@@ -61,9 +40,10 @@ function statusFor(
   now: number,
   t: TFunction,
   timeZone: string,
+  language: string,
 ): { label: string; color: string } {
   // An ended record reads "Ended ..." even if its expiry is still ahead.
-  const status = recordStatus(session, now, t, timeZone)
+  const status = recordStatus(session, now, t, timeZone, language)
   if (status.kind !== 'counting') return { label: status.label, color: 'text-ink-600' }
   const color =
     status.urgency === 'urgent' || status.urgency === 'expired'
@@ -87,6 +67,7 @@ function WorkdayRow({
   onOpen: () => void
 }) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const first = legs[0]
   const last = legs[legs.length - 1]
   const timeZone = sessionTimezone(first?.location ?? null)
@@ -105,7 +86,7 @@ function WorkdayRow({
           <p className="font-medium text-ink-900 truncate">{t('workday.history.row', { count: legs.length })}</p>
           {arrival && (
             <p className="text-xs text-ink-700 mt-0.5">
-              {arrival.toLocaleDateString('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' })}
+              {arrival.toLocaleDateString(dateLocaleFor(language), { timeZone, weekday: 'short', day: 'numeric', month: 'short' })}
             </p>
           )}
           {last?.location?.address && <p className="text-xs text-ink-700 mt-0.5 truncate">{last.location.address}</p>}
@@ -120,6 +101,8 @@ function WorkdayRow({
 
 export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props) {
   const { t } = useTranslation()
+  // Dates and times in the app's language (design audit F25).
+  const language = useAppLanguage()
   // Re-read on every records change, so a signature or a cloud pull that
   // lands while History is open shows up without leaving the screen.
   const sessions = useLiveRecords()
@@ -127,9 +110,11 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
   // What quota recovery deleted on this device to make space, kept until the
   // driver closes it here (audit A11Y-09, lib/storage-notice.ts): the toast
   // that said so may never have been seen. The time is the phone's own, in
-  // en-AU like every date in the app, so it is marked as English.
+  // the app's language like the sentence around it (design audit F25).
   const storageNotice = useStorageNotice()
-  const storageWhen = storageNotice ? formatInZone(storageNotice.at, deviceTimeZone(), { withYear: true }) : ''
+  const storageWhen = storageNotice
+    ? formatInZone(storageNotice.at, deviceTimeZone(), { withYear: true, language })
+    : ''
   // Close takes the notice and itself off the page: focus goes to the title.
   useFocusAfterChange(storageNotice !== null, (wasShown) => (wasShown ? document.getElementById(HISTORY_HEADING_ID) : null))
 
@@ -137,13 +122,13 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.backToHome')}</BackButton>
 
-      <h2
+      <ScreenTitle
         id={HISTORY_HEADING_ID}
         tabIndex={-1}
         className="font-display text-3xl font-extrabold text-paper-50 mb-1 outline-none"
       >
         {t('history.header')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>{t('history.intro')}</p>
 
       {storageNotice && (
@@ -151,18 +136,12 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
           <div className="flex flex-col gap-2 min-w-0">
             {storageNotice.evicted > 0 && (
               <p className="text-sm text-amber-900 leading-snug">
-                <WithEnglishDate
-                  sentence={t('history.storageEvicted', { count: storageNotice.evicted, when: WHEN_MARK })}
-                  when={storageWhen}
-                />
+                {t('history.storageEvicted', { count: storageNotice.evicted, when: storageWhen })}
               </p>
             )}
             {storageNotice.trimmedPhotosFrom > 0 && (
               <p className="text-sm text-amber-900 leading-snug">
-                <WithEnglishDate
-                  sentence={t('history.storagePhotos', { count: storageNotice.trimmedPhotosFrom, when: WHEN_MARK })}
-                  when={storageWhen}
-                />
+                {t('history.storagePhotos', { count: storageNotice.trimmedPhotosFrom, when: storageWhen })}
               </p>
             )}
           </div>
@@ -208,7 +187,7 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
             // One zone for the whole row (the record's own, as on the record
             // screen), so arrival and "Ended ..." can't disagree.
             const timeZone = sessionTimezone(s.location)
-            const status = statusFor(s, now, t, timeZone)
+            const status = statusFor(s, now, t, timeZone, language)
             const arrival = new Date(s.arrived_at)
             return (
               <button
@@ -254,14 +233,14 @@ export default function SessionHistory({ onBack, onOpen, onOpenWorkday }: Props)
                         />
                       )}
                       <p className="font-medium text-ink-900 truncate">
-                        {arrival.toLocaleDateString('en-AU', {
+                        {arrival.toLocaleDateString(dateLocaleFor(language), {
                           timeZone,
                           weekday: 'short',
                           day: 'numeric',
                           month: 'short',
                         })}
                         {' · '}
-                        {arrival.toLocaleTimeString('en-AU', {
+                        {arrival.toLocaleTimeString(dateLocaleFor(language), {
                           timeZone,
                           hour: 'numeric',
                           minute: '2-digit',

@@ -177,7 +177,7 @@ async function openAccount(onDeleted = vi.fn()) {
   )
   await screen.findByText('sam@example.com')
   fireEvent.click(button('settings.deleteStart'))
-  fireEvent.change(screen.getByLabelText(en('settings.deleteConfirmLabel')), { target: { value: 'DELETE' } })
+  fireEvent.change(screen.getByLabelText(i18n.t('settings.deleteConfirmLabel', { lng: 'en', word: en('settings.deleteConfirmWord') })), { target: { value: 'DELETE' } })
   return { onDeleted }
 }
 

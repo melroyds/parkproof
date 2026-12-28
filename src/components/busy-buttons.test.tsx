@@ -268,9 +268,9 @@ describe('Account', () => {
     render(withAuth(<AuthSettings onBack={noop} onOpenPrivacy={noop} onDeleted={noop} />, IN))
     fireEvent.click(screen.getByRole('button', { name: t('settings.deleteStart') }))
     const forever = screen.getByRole('button', { name: t('settings.deleteForever') })
-    // Off until DELETE is typed: that one stays disabled.
+    // Off until the word is typed: that one stays disabled.
     expect((forever as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText(t('settings.deleteConfirmLabel')), { target: { value: 'DELETE' } })
+    fireEvent.change(screen.getByLabelText(t('settings.deleteConfirmLabel', { word: t('settings.deleteConfirmWord') })), { target: { value: 'DELETE' } })
     tap(forever)
     expect(forever.textContent).toBe(t('settings.deleting'))
     expectBusyWithFocus(forever)

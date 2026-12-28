@@ -57,7 +57,7 @@ function renderAccount({
     </AuthContext.Provider>,
   )
   fireEvent.click(screen.getByRole('button', { name: en('settings.deleteStart') }))
-  fireEvent.change(screen.getByLabelText(en('settings.deleteConfirmLabel')), { target: { value: 'DELETE' } })
+  fireEvent.change(screen.getByLabelText(i18n.t('settings.deleteConfirmLabel', { word: en('settings.deleteConfirmWord') })), { target: { value: 'DELETE' } })
   const deleteForever = screen.getByRole('button', { name: en('settings.deleteForever') })
   return { signOut, onDeleted, deleteForever }
 }
@@ -196,6 +196,64 @@ describe('Delete forever', () => {
 
   it('the delete text still promises that this device is cleared', () => {
     expect(en('settings.deleteCopy')).toContain('Local records on this device are also cleared')
+  })
+})
+
+// Design audit F42: every language was asked for the English DELETE, in
+// capitals, and the warning named S3.
+describe('Delete forever, in every language', () => {
+  const LANGUAGES = ['en', 'zh-CN', 'vi', 'id', 'ko', 'it', 'el', 'hi', 'pa'] as const
+
+  function openDelete(language: string) {
+    const auth: AuthContextValue = {
+      user: { userId: 'u-1', email: 'sam@example.com' } as AuthContextValue['user'],
+      loading: false,
+      configured: true,
+      refresh: async () => {},
+      signOut: vi.fn(),
+    }
+    render(
+      <AuthContext.Provider value={auth}>
+        <AuthSettings onBack={vi.fn()} onOpenPrivacy={vi.fn()} onDeleted={vi.fn()} />
+      </AuthContext.Provider>,
+    )
+    const tr = (key: string, options?: Record<string, unknown>) => i18n.t(key, { lng: language, ...options })
+    fireEvent.click(screen.getByRole('button', { name: tr('settings.deleteStart') }))
+    const word = tr('settings.deleteConfirmWord')
+    const field = screen.getByLabelText(tr('settings.deleteConfirmLabel', { word }))
+    const deleteForever = screen.getByRole('button', { name: tr('settings.deleteForever') }) as HTMLButtonElement
+    return { word, field, deleteForever, tr }
+  }
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it.each(LANGUAGES)('%s: the label names its own word, which works in any case, and so does DELETE', async (language) => {
+    await i18n.changeLanguage(language)
+    const { word, field, deleteForever } = openDelete(language)
+    // The word is the language's own (English keeps DELETE).
+    if (language === 'en') expect(word).toBe('DELETE')
+    else expect(word).not.toBe('DELETE')
+    expect(deleteForever.disabled).toBe(true)
+    fireEvent.change(field, { target: { value: word.toLowerCase() } })
+    expect(deleteForever.disabled).toBe(false)
+    fireEvent.change(field, { target: { value: 'nope' } })
+    expect(deleteForever.disabled).toBe(true)
+    fireEvent.change(field, { target: { value: 'delete' } })
+    expect(deleteForever.disabled).toBe(false)
+    fireEvent.click(deleteForever)
+    await waitFor(() => expect(mocks.deleteAccount).toHaveBeenCalledTimes(1))
+  })
+
+  it.each(LANGUAGES)('%s: the warning says the photos stored online go, and names no storage service', async (language) => {
+    await i18n.changeLanguage(language)
+    const { tr } = openDelete(language)
+    const warning = tr('settings.deleteCopy')
+    expect(screen.getByText(warning)).toBeTruthy()
+    expect(warning).not.toMatch(/\bS3\b|AWS|Amazon/)
+    // The typo line no longer asks for capitals, and names the same word.
+    expect(tr('settings.deleteTypoError', { word: 'X' })).toContain('X')
   })
 })
 

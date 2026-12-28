@@ -543,12 +543,12 @@
     "signOutCopy": "I tuoi record locali restano su questo dispositivo. Puoi riaccedere quando vuoi.",
     "signOutCta": "Esci",
     "deleteHeader": "Elimina account",
-    "deleteCopy": "Rimuove la tua registrazione d'accesso, ogni record salvato nel cloud e ogni foto su S3. Irreversibile. Anche i record locali su questo dispositivo vengono cancellati con l'uscita che segue.",
+    "deleteCopy": "Rimuove la tua registrazione d'accesso e ogni record e foto salvati nel cloud. Irreversibile. Anche i record locali su questo dispositivo vengono cancellati con l'uscita che segue.",
     "deleteStart": "Voglio eliminare il mio account",
-    "deleteConfirmLabel": "Digita DELETE per confermare",
+    "deleteConfirmLabel": "Digita {{word}} per confermare",
     "deleteForever": "Elimina per sempre",
     "deleting": "Eliminazione…",
-    "deleteTypoError": "Digita DELETE in maiuscolo per confermare.",
+    "deleteTypoError": "Digita {{word}} per confermare.",
     "youSignedOut": "Sei uscito.",
     "pushHeader": "Notifiche push su questo dispositivo",
     "pushCopy": "Il push permette ai promemoria di arrivare su questo dispositivo quando ParkProof è chiuso. Attivarlo non imposta nessun promemoria da solo. Tocca Ricordamelo su un record di parcheggio per impostarne uno. Si attiva per ogni browser su ciascun dispositivo, separatamente dal tuo account.",
@@ -560,7 +560,8 @@
     "pushDenied": "Hai bloccato le notifiche per questo sito. Per attivarle, modifica il permesso nelle impostazioni del sito del browser, poi rivisita questa pagina.",
     "pushRequesting": "Richiesta al browser…",
     "pushErrorRetry": "Impossibile attivare. Riprova",
-    "accountDeletedNotice": "Il tuo account è stato eliminato, quindi questo dispositivo è stato disconnesso dall'account. I tuoi record su questo dispositivo sono ancora qui."
+    "accountDeletedNotice": "Il tuo account è stato eliminato, quindi questo dispositivo è stato disconnesso dall'account. I tuoi record su questo dispositivo sono ancora qui.",
+    "deleteConfirmWord": "ELIMINA"
   },
   "privacy": {
     "header": "Privacy",
@@ -651,7 +652,9 @@
     "notANotice": "Quella foto non sembra un verbale di multa per sosta. Fotografa il verbale stesso.",
     "noticeHeavyLoad": "ParkProof è molto richiesto in questo momento e non è riuscito a finire di leggere il verbale in tempo. Aspetta un minuto e riprova.",
     "noticeImageTooLarge": "Quella foto è troppo grande. Prova con un'altra foto del verbale.",
-    "deleteAccountFailed": "Non siamo riusciti a completare l'eliminazione del tuo account. I tuoi record su questo dispositivo sono ancora qui. Controlla la connessione, poi riprova."
+    "deleteAccountFailed": "Non siamo riusciti a completare l'eliminazione del tuo account. I tuoi record su questo dispositivo sono ancora qui. Controlla la connessione, poi riprova.",
+    "signOutage": "ParkProof non riesce a leggere i cartelli in questo momento. Non dipende dalla tua foto. Riprova tra qualche minuto.",
+    "tryAgainSamePhoto": "Riprova con la stessa foto"
   },
   "pdf": {
     "common": {
@@ -1596,7 +1599,10 @@
     "homeScreenIos": "Aggiungi ParkProof alla schermata Home: tocca Condividi, poi \"Aggiungi alla schermata Home\". I record che salvi dall'app nella schermata Home restano nell'app. I record già salvati in Safari restano in Safari e non passano all'app.",
     "homeScreenOther": "Aggiungi ParkProof alla schermata Home dal menu del browser (\"Installa app\" o \"Aggiungi a schermata Home\").",
     "signIn": "Accedi per fare il backup",
-    "dismiss": "Non ora"
+    "dismiss": "Non ora",
+    "bodySafari": "I tuoi record e le relative foto firmate sono salvati solo in questo browser. Safari può cancellarli se non apri ParkProof per un po' di tempo.",
+    "bodyOther": "I tuoi record e le relative foto firmate sono salvati solo in questo browser, su questo dispositivo. Cancellare i dati del browser li elimina.",
+    "addToHomeScreen": "Aggiungi alla schermata Home"
   },
   "evidenceFile": {
     "download": "Scarica il file delle prove",

@@ -430,7 +430,7 @@ describe('a permit exception printed on the sign', () => {
     expect(within(card).getByText('With your permit')).toBeTruthy()
     expect(within(card).getByText('DISABLED PERMIT HOLDERS 4P')).toBeTruthy()
     // The answer for anyone without a permit is unchanged, and no "may allow more time" line.
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(i18n.t('result.canPark'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(i18n.t('result.canPark'))
     expect(screen.queryByText(/may allow more time/)).toBeNull()
     // No gate here: the standard answer allows parking, so Save is open.
     expect((screen.getByRole('button', { name: SAVE }) as HTMLButtonElement).disabled).toBe(false)

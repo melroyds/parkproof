@@ -79,7 +79,7 @@ function show(result: ParkingRules, permits: SavedPermit[] = [], extra: { workda
 
 /** The answer card: a region named by its headline. */
 const card = (headline: string) => screen.getByRole('region', { name: headline })
-const headline = () => screen.getByRole('heading', { level: 2 })
+const headline = () => screen.getByRole('heading', { level: 1 })
 /** The lines the headline is described by (aria-describedby), or null. */
 const description = () => {
   const id = headline().getAttribute('aria-describedby')

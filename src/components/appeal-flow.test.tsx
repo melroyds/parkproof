@@ -165,6 +165,59 @@ describe('AppealFlow review', () => {
   })
 })
 
+// Design audit F43: the letter was a fixed 16 rows that scrolled inside the
+// scrolling page, and its caution came after the buttons that copy and
+// download it. happy-dom lays nothing out, so the box's text height is
+// stood in for: 20 px a line of the box's value.
+describe('AppealFlow letter', () => {
+  const LINE = 20
+  const lines = (text: string) => text.split('\n').length
+  let scrollHeight: PropertyDescriptor | undefined
+  beforeEach(() => {
+    scrollHeight = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'scrollHeight')
+    Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get(this: HTMLTextAreaElement) {
+        return lines(this.value) * LINE
+      },
+    })
+  })
+  afterEach(() => {
+    if (scrollHeight) Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', scrollHeight)
+    else delete (HTMLTextAreaElement.prototype as { scrollHeight?: number }).scrollHeight
+  })
+  const LETTER = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the letter.`).join('\n')
+
+  it('is as tall as the letter, with no scroll of its own, and follows every edit', async () => {
+    mocks.draftAppeal.mockResolvedValue({ ...draft('weak'), appeal_letter: LETTER })
+    render(<AppealFlow session={SESSION} initialNotice={NOTICE} onBack={() => {}} />)
+    const letter = (await screen.findByRole('textbox', { name: i18n.t('appeal.letter') })) as HTMLTextAreaElement
+    expect(letter.style.height).toBe(`${40 * LINE}px`)
+    // It never scrolls inside the page, and no handle can make it shorter than its text.
+    expect(letter.className.split(/\s+/)).toEqual(expect.arrayContaining(['overflow-hidden', 'resize-none']))
+    // Longer, then shorter: the box follows.
+    fireEvent.change(letter, { target: { value: `${LETTER}\nP.S. one more line.\nAnd another.` } })
+    expect(letter.style.height).toBe(`${42 * LINE}px`)
+    fireEvent.change(letter, { target: { value: 'Dear council,\n\nYours sincerely,' } })
+    expect(letter.style.height).toBe(`${3 * LINE}px`)
+    // "Use the AI draft again" puts the whole letter back, and the height with it.
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('appeal.resetDraft') }))
+    expect(letter.style.height).toBe(`${40 * LINE}px`)
+  })
+
+  it('has its caution above it, read before the buttons that copy and download it', async () => {
+    mocks.draftAppeal.mockResolvedValue(draft('weak'))
+    render(<AppealFlow session={SESSION} initialNotice={NOTICE} onBack={() => {}} />)
+    const letter = await screen.findByRole('textbox', { name: i18n.t('appeal.letter') })
+    const caution = screen.getByText(i18n.t('appeal.reviewDisclaimer'))
+    const copy = screen.getByRole('button', { name: i18n.t('appeal.copyToClipboard') })
+    expect(caution.compareDocumentPosition(letter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(caution.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Once: it moved, it wasn't copied.
+    expect(screen.getAllByText(i18n.t('appeal.reviewDisclaimer'))).toHaveLength(1)
+  })
+})
+
 describe('AppealFlow back link', () => {
   it('defaults to the record or home, and takes a label from the screen the driver came from', async () => {
     const onBack = vi.fn()

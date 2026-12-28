@@ -12,6 +12,7 @@ import Icon from './Icon'
 import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
+import ScreenTitle from './ui/ScreenTitle'
 
 /** What App needs to start the workday: where (from the start fix) and the first stop, if any. */
 export interface WorkdayStartInput {
@@ -143,7 +144,7 @@ export default function WorkdayStart({
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.back')}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('workday.start.title')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('workday.start.title')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('workday.start.intro')}
       </p>

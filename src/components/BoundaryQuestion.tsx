@@ -4,6 +4,7 @@ import type { BoundaryAnswer } from '../types'
 import { boundaryOptions, type StretchCheck } from '../lib/workday'
 import { stopDeadlinePassed, type StopOutcome } from '../lib/workday-boundary'
 import { formatInZone, isSameDayInZone, zoneNameInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import Icon from './Icon'
 import Button from './ui/Button'
 
@@ -73,6 +74,7 @@ export default function BoundaryQuestion({
   onDontSave,
 }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const area = check.area_mode
   const options = boundaryOptions(check).filter((a): a is Exclude<BoundaryAnswer, 'not_asked'> => a !== 'not_asked')
   // Absolute times in the stop's zone: with the day when it isn't today, and
@@ -81,6 +83,7 @@ export default function BoundaryQuestion({
     formatInZone(iso, timeZone, {
       withDate: !isSameDayInZone(iso, now, timeZone),
       withZone: zoneNameInZone(iso, timeZone) !== zoneNameInZone(now, timeZone),
+      language,
     })
   // The time the car has to move by: the stop's saved expiry (the stretch
   // deadline, or the new sign's own limit when that ends first), so the line

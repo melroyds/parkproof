@@ -237,7 +237,7 @@ describe("the reader's own sentences, in Hindi (audit F24)", () => {
     const { container } = render(
       <Clarify signPhoto={PHOTO} clarification={{ question: `${HI.where} ${EM} ?`, options }} onPick={onPick} onCancel={vi.fn()} />,
     )
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${HI.where}?`)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${HI.where}?`)
     fireEvent.click(screen.getByRole('button', { name: `${HI.left}, 1/4P` }))
     expect(onPick).toHaveBeenCalledWith(options[0])
     expect(screen.getByRole('button', { name: HI.right })).toBeTruthy()

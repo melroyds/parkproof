@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { SharedFacts } from '../lib/shared-record'
 import { formatCountdownLocalized } from '../lib/countdown'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { navigationUrlForPoint } from '../lib/walk-back'
 import Icon from './Icon'
 import Card from './ui/Card'
@@ -27,8 +28,9 @@ const SECTION_HEADING = 'font-display text-base font-bold text-ink-900'
  */
 export default function SharedFactsPanel({ facts, now, showDirections, devKey = false }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const tz = facts.time_zone
-  const when = (iso: string) => formatInZone(iso, tz)
+  const when = (iso: string) => formatInZone(iso, tz, { language })
   const { driver, ended_at, rules, standard_until } = facts.extras
 
   const banner = facts.shared_at

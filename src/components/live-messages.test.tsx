@@ -224,7 +224,7 @@ describe('Account', () => {
   it('a Delete forever that failed: said in an alert region there from the confirm step on', async () => {
     show(<AuthSettings onBack={noop} onOpenPrivacy={noop} onDeleted={noop} />, true)
     fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.deleteStart') }))
-    fireEvent.change(screen.getByLabelText(i18n.t('settings.deleteConfirmLabel')), { target: { value: 'DELETE' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('settings.deleteConfirmLabel', { word: i18n.t('settings.deleteConfirmWord') })), { target: { value: 'DELETE' } })
     const before = regions('alert')
     fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.deleteForever') }))
     await expectReadOut('alert', before, i18n.t('errors.deleteAccountFailed'))

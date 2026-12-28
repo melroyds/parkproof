@@ -167,10 +167,10 @@ describe('Account: deleting the account', () => {
     render(withAuth(<AuthSettings onBack={noop} onOpenPrivacy={noop} onDeleted={noop} />, IN))
   }
 
-  it('"I want to delete my account" hands focus to the field to type DELETE in', () => {
+  it('"I want to delete my account" hands focus to the field to type the word in', () => {
     openAccount()
     tap(screen.getByRole('button', { name: t('settings.deleteStart') }))
-    expect(document.activeElement).toBe(screen.getByLabelText(t('settings.deleteConfirmLabel')))
+    expect(document.activeElement).toBe(screen.getByLabelText(t('settings.deleteConfirmLabel', { word: t('settings.deleteConfirmWord') })))
   })
 
   it('its Cancel hands focus back to "I want to delete my account"', () => {

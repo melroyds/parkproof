@@ -191,11 +191,23 @@ async function shareLinkArrives() {
   await settle()
 }
 
-/** Focus is on this title: a key of en.json, or its words. */
+/** Home's titles: the app's name, or the landing's headline on a first visit. */
+const homeTitles = () => [HOME, 'Parking made simple.']
+
+/**
+ * Focus is on this title: a key of en.json, or its words. It is the
+ * screen's one h1, in the page's one main landmark, and the page is named
+ * after it: its words, then ParkProof, or ParkProof alone on Home (audit
+ * A11Y-16).
+ */
 function expectFocusOnTitle(title: string) {
   const focused = document.activeElement as HTMLElement
-  expect(focused === document.body ? 'the page' : focused.textContent).toBe(i18n.exists(title) ? t(title) : title)
-  expect(focused.tagName).toMatch(/^H[12]$/)
+  const words = i18n.exists(title) ? t(title) : title
+  expect(focused === document.body ? 'the page' : focused.textContent).toBe(words)
+  expect(focused.tagName).toBe('H1')
+  expect([...document.querySelectorAll('h1')].filter((h) => !h.closest('[role="dialog"]'))).toEqual([focused])
+  expect(document.querySelectorAll('main')).toHaveLength(1)
+  expect(document.title).toBe(homeTitles().includes(words) ? 'ParkProof' : `${words} · ParkProof`)
   // Only a tabindex lets a browser focus a title (happy-dom focuses anything).
   expect(focused.getAttribute('tabindex')).toBe('-1')
 }
@@ -325,6 +337,27 @@ describe('A new screen takes focus to its title', () => {
     if (name === 'home') return
     await press()
     expectFocusOnTitle(way.back ?? HOME)
+  })
+
+  it("the page title follows the app's language, and Home is ParkProof alone in any language", async () => {
+    saveSession(ended())
+    await openApp()
+    expect(document.title).toBe('ParkProof')
+    await tap('home.history')
+    expect(document.title).toBe(`${t('history.header')} · ParkProof`)
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('el')
+      })
+      expect(document.title).toBe(`${i18n.t('history.header', { lng: 'el' })} · ParkProof`)
+      expect(document.title).not.toBe(`${i18n.t('history.header', { lng: 'en' })} · ParkProof`)
+      await press()
+      expect(document.title).toBe('ParkProof')
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en')
+      })
+    }
   })
 
   it('a first visit: Home is the landing, and its headline is the title', async () => {

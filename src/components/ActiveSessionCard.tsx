@@ -4,6 +4,7 @@ import type { ParkingSession } from '../types'
 import { formatCountdownLocalized, formatElapsedLocalized } from '../lib/countdown'
 import { useNow } from '../lib/use-now'
 import { formatExpiryAbsolute } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { sessionTimezone } from '../lib/timezone'
 import { estimateWalkBack, navigationUrl, type WalkBackEstimate } from '../lib/walk-back'
 import { useSessionPhoto } from '../lib/use-session-photo'
@@ -112,6 +113,8 @@ export default function ActiveSessionCard({
   onShare,
 }: Props) {
   const { t } = useTranslation()
+  // Times in the app's language (design audit F25).
+  const language = useAppLanguage()
   // 30s tick is enough granularity for minute-level countdowns; the totalMinutes
   // value only ever shifts by ±1 per tick at the boundary, which matches what a
   // human glancing at the card cares about.
@@ -145,6 +148,7 @@ export default function ActiveSessionCard({
     ? formatExpiryAbsolute(session.expires_at as string, {
         now: new Date(now),
         timeZone,
+        language,
       })
     : null
   // Past its expiry but the driver hasn't tapped "I've left". Home keeps the
@@ -343,6 +347,7 @@ export default function ActiveSessionCard({
             const label = formatExpiryAbsolute(upcoming, {
               now: new Date(now),
               timeZone,
+              language,
             }).combined
             return (
               <p className="mt-1 text-xs text-white font-medium inline-flex items-center gap-1">

@@ -2,6 +2,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { verifyUrlForLocale } from '../lib/verify-url'
 import { privacyLastUpdatedLabel } from '../lib/privacy-version'
 import BackButton from './ui/BackButton'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -17,8 +18,9 @@ interface Props {
 export default function PrivacyPolicy({ onBack }: Props) {
   const { t, i18n } = useTranslation()
   const verifyHref = verifyUrlForLocale(i18n.language)
-  // The day the policy's text last changed, never today's date.
-  const formattedDate = privacyLastUpdatedLabel()
+  // The day the policy's text last changed, never today's date, in the
+  // app's language (design audit F25).
+  const formattedDate = privacyLastUpdatedLabel(i18n.resolvedLanguage ?? i18n.language)
 
   return (
     <div className="min-h-screen flex flex-col p-6 max-w-2xl mx-auto w-full">
@@ -26,7 +28,7 @@ export default function PrivacyPolicy({ onBack }: Props) {
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('privacy.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('privacy.header')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('privacy.lastUpdated', { date: formattedDate })}
       </p>

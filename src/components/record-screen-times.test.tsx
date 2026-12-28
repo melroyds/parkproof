@@ -12,6 +12,7 @@ import { AuthContext, type AuthContextValue } from '../lib/auth-context-shape'
 import { mergeCloudEvidence, saveSession } from '../lib/storage'
 import { RECORD_STATUS_ID } from '../lib/focus-targets'
 import type { ParkingSession } from '../types'
+import { formatInZone } from '../lib/time-format'
 import SessionDetail from './SessionDetail'
 
 // The record screen warms the PDF chunk on mount; keep jsPDF out of the test.
@@ -135,5 +136,48 @@ describe('the record screen names its record (fix list item 6)', () => {
       mergeCloudEvidence(local.id, { ...local, ended_at: '2026-11-08T06:23:23.000Z' })
     })
     expect(statusText()).toBe('Ended 5:23 pm AEDT')
+  })
+})
+
+// Design audit F25: in every language the record screen wrote its times in
+// English and printed the AI's confidence as stored ("High").
+describe('the record screen in the app\'s language', () => {
+  afterEach(async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en')
+    })
+  })
+
+  it('in Greek: its times are Greek with the zone still AEDT, and the confidence is the translated label', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('el')
+    })
+    const session = testD()
+    saveSession(session)
+    renderDetail(session)
+    const zone = 'Australia/Melbourne'
+    const logged = i18n.t('session.arrived', { when: formatInZone(session.arrived_at, zone, { withYear: true, language: 'el' }) })
+    expect(screen.getByText(logged)).toBeTruthy()
+    expect(logged).toMatch(/Νοε/)
+    expect(logged).toMatch(/AEDT/)
+    expect(statusText()).toBe(i18n.t('session.endedAt', { when: formatInZone(session.ended_at!, zone, { withDate: false, language: 'el' }) }))
+    expect(statusText()).not.toMatch(/\bpm\b/)
+    const confidence = screen.getByText(i18n.t('session.aiConfidence')).nextElementSibling!
+    expect(confidence.textContent).toBe(i18n.t('common.highConfidence'))
+    expect(confidence.textContent).not.toMatch(/high/i)
+  })
+
+  it('in English: the times as before, and the confidence as the result screen names it', () => {
+    const session = testD({ confidence: 'medium' })
+    saveSession(session)
+    renderDetail(session)
+    expect(screen.getByText('Logged Sun 8 Nov 2026, 5:08 pm AEDT (phone clock)')).toBeTruthy()
+    const confidence = screen.getByText(i18n.t('session.aiConfidence')).nextElementSibling!
+    expect(confidence.textContent).toBe('Medium confidence')
+    // Sentence case as written: no class that changes its letters' case
+    // (it had one, which would show "Medium Confidence"). The class's name is
+    // built here, so this file doesn't put the utility back in the stylesheet.
+    const caseClass = ['capital', 'ize'].join('')
+    expect(confidence.className.split(/\s+/)).not.toContain(caseClass)
   })
 })

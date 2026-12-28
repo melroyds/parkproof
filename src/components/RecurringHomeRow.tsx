@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { RecurringRule } from '../types'
 import { recurringHomeCount, recurringHomeNext } from '../lib/recurring-copy'
+import { useAppLanguage } from '../lib/use-app-language'
 import Icon from './Icon'
 
 interface Props {
@@ -19,7 +20,8 @@ interface Props {
  */
 export default function RecurringHomeRow({ rules, now, onOpen, className = '' }: Props) {
   const { t } = useTranslation()
-  const next = recurringHomeNext(rules, now, t)
+  const language = useAppLanguage()
+  const next = recurringHomeNext(rules, now, t, language)
   return (
     <button
       onClick={onOpen}

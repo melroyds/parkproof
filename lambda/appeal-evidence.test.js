@@ -23,8 +23,15 @@ vi.mock('@anthropic-ai/sdk', () => ({
   },
 }))
 
-const { APPEAL_SYSTEM_PROMPT, appealSummary, appealZonedTime, buildAppealEvidenceText, buildAppealNoticeWhenText, handleDraftAppeal } =
-  await import('./index.js')
+const {
+  APPEAL_RESPONSE_SCHEMA,
+  APPEAL_SYSTEM_PROMPT,
+  appealSummary,
+  appealZonedTime,
+  buildAppealEvidenceText,
+  buildAppealNoticeWhenText,
+  handleDraftAppeal,
+} = await import('./index.js')
 
 const EVIDENCE = {
   time_zone: 'Australia/Melbourne',
@@ -389,10 +396,24 @@ describe('APPEAL_SYSTEM_PROMPT', () => {
       "Don't work out when the limit ended, how long the car was parked or how much time was left, and leave out the time the sign reading said parking would end",
     )
     // Every real draft with a record (five, 23 December 2026) called the tap a
-    // "departure time", one of them "the server-signed departure time".
+    // "departure time", one of them "the server-signed departure time". A
+    // later one kept the letter clean and said "departure time" in the note
+    // to the driver: the rule named no field, and the model read it as the
+    // letter's alone. It now names every field, the notes included, with the
+    // words to use in the notes, which speak to the driver.
     expect(APPEAL_SYSTEM_PROMPT).toContain(
-      'The record shows when the driver tapped, not when the car moved. Never write that it shows the car had gone, and never call it a departure time: write "the time I tapped I\'ve left".',
+      'The record shows when the driver tapped, not when the car moved. This holds in every field: ticket_summary, appeal_subject, appeal_letter and notes.',
     )
+    expect(APPEAL_SYSTEM_PROMPT).toContain(
+      'In none of them write that the record shows the car had gone, and in none of them call the tap, or the time ParkProof\'s server signed it, a departure time or the time the driver left, even though the record\'s lines about it start with "Departure".',
+    )
+    expect(APPEAL_SYSTEM_PROMPT).toContain('In the letter write "the time I tapped I\'ve left".')
+    expect(APPEAL_SYSTEM_PROMPT).toContain('In notes, which speak to the driver, write "the time you tapped I\'ve left".')
+    // The rule names every field the response has, so none is left out.
+    const rule = APPEAL_SYSTEM_PROMPT.split('\n').find((line) => line.includes('not when the car moved'))
+    for (const field of Object.keys(APPEAL_RESPONSE_SCHEMA.properties).filter((f) => f !== 'evidence_strength')) {
+      expect(rule, field).toContain(field)
+    }
   })
 
   // Two real drafts of a park that ran past the limit kept the letter factual

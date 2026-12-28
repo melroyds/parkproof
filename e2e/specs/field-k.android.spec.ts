@@ -284,7 +284,7 @@ test('[K6][K7][K8] the appeal drafted with Record A claims nothing is verified o
     const w = window as unknown as { __kdSawCapture?: boolean }
     w.__kdSawCapture = false
     const look = () => {
-      if ([...document.querySelectorAll('h2')].some((h) => h.textContent?.trim() === captureHeader)) w.__kdSawCapture = true
+      if ([...document.querySelectorAll('h1, h2')].some((h) => h.textContent?.trim() === captureHeader)) w.__kdSawCapture = true
     }
     new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true })
   }, t('appeal.captureHeader'))

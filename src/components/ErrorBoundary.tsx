@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { dropLevels } from '../lib/back-nav'
 import Icon from './Icon'
+import ScreenTitle from './ui/ScreenTitle'
 
 /**
  * Top-level error boundary. ParkProof has a documented history of full-tree
@@ -20,9 +21,9 @@ function ErrorFallback() {
       <div className="w-16 h-16 rounded-full bg-accent-100 border-2 border-accent-500 text-accent-700 flex items-center justify-center mb-4">
         <Icon name="warning" className="w-8 h-8" />
       </div>
-      <h2 className="font-display text-2xl font-extrabold text-ink-900">
+      <ScreenTitle className="font-display text-2xl font-extrabold text-ink-900">
         {t('errors.boundaryTitle')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm text-ink-700 mt-3 mb-6 leading-relaxed">
         {t('errors.boundaryBody')}
       </p>

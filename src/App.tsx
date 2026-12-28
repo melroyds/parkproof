@@ -39,6 +39,8 @@ import WorkdayCard from './components/WorkdayCard'
 import WorkdayView from './components/WorkdayView'
 import WorkdayEndDialog from './components/WorkdayEndDialog'
 import Toast, { type ToastNotice } from './components/Toast'
+import ScreenTitle, { DocumentTitle } from './components/ui/ScreenTitle'
+import { isPhotoProblem } from './lib/api'
 import { refreshInterpretation, translateSign } from './lib/claude'
 import {
   deleteSession,
@@ -128,6 +130,7 @@ import { clearDeepLinkParams, parseDeepLink } from './lib/deep-link'
 import { useBackNavigation } from './lib/use-back-nav'
 import { useScreenScroll } from './lib/use-screen-scroll'
 import { useScreenTitleFocus } from './lib/use-focus-after-change'
+import { useAppLanguage } from './lib/use-app-language'
 import { isWorkdayEnabled } from './lib/features'
 import {
   firstStopOffer,
@@ -176,6 +179,17 @@ interface RecordView {
    */
   back?: 'home' | 'actives'
 }
+
+/**
+ * What the error screen's Try again reads again, without a new photo
+ * (design audit F13): the photo just sent, with its place and capture time,
+ * or a record's re-check. Only for a failure that isn't the photo's own
+ * (isPhotoProblem): an outage, a timeout, a busy server or no connection.
+ * It is the driver's tap, and a paid read once it reaches the server.
+ */
+type ReadRetry =
+  | { kind: 'photo'; dataUrl: string; mediaType: string; coords: Coords; meta: PhotoCaptureMeta }
+  | { kind: 'recheck'; session: ParkingSession }
 
 interface ScanView<N extends 'clarify' | 'result' | 'logging' | 'noReadableSign'> {
   name: N
@@ -281,7 +295,8 @@ export type View =
    * the address bar.
    */
   | { name: 'shared'; token: string }
-  | { name: 'error'; message: string; offline?: boolean }
+  /** `retry`: a failed reading Try again sends again (ReadRetry). Without one, Try again opens the camera. */
+  | { name: 'error'; message: string; offline?: boolean; retry?: ReadRetry }
 
 /**
  * The departure sheet while it is open: the record being ended, the GPS fix
@@ -562,6 +577,8 @@ function App() {
   const [syncError, setSyncError] = useState(false)
   const auth = useAuth()
   const { t } = useTranslation()
+  // Home's dates and times in the app's language (design audit F25).
+  const appLanguage = useAppLanguage()
 
   // Any write that only fitted after quota recovery stripped photos from or
   // deleted older records tells the driver, including the background
@@ -868,7 +885,13 @@ function App() {
     } catch (err) {
       if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
-      setView({ name: 'error', message, offline: isOffline() })
+      // Try again sends this photo again, unless the photo is the trouble
+      // (its sign unreadable, the file too big or the wrong kind): then a
+      // new one is needed, and the camera opens.
+      const retry: ReadRetry | undefined = isPhotoProblem(err)
+        ? undefined
+        : { kind: 'photo', dataUrl, mediaType, coords, meta: signPhotoMeta }
+      setView({ name: 'error', message, offline: isOffline(), retry })
     }
   }
 
@@ -977,8 +1000,21 @@ function App() {
     } catch (err) {
       if (seq !== readSeq.current) return
       const message = err instanceof Error ? err.message : String(err)
-      setView({ name: 'error', message, offline: isOffline() })
+      // A re-check sends no photo: Try again runs the same re-check.
+      setView({ name: 'error', message, offline: isOffline(), retry: { kind: 'recheck', session } })
     }
+  }
+
+  /**
+   * The error screen's Try again, for a reading that failed through no
+   * fault of its photo (design audit F13): the same photo, or the same
+   * re-check, read again through the same path, so readSeq drops its
+   * answer if the driver goes back meanwhile. One tap, one read: nothing
+   * waits to send itself later, offline or not.
+   */
+  const retryRead = (retry: ReadRetry) => {
+    if (retry.kind === 'photo') void handleCapture(retry.dataUrl, retry.mediaType, retry.coords, retry.meta)
+    else void handleReuseSession(getSession(retry.session.id) ?? retry.session)
   }
 
   /**
@@ -1556,9 +1592,9 @@ function App() {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <BrandMark className="w-20 h-20 mb-5 animate-pulse" />
-        <h2 className="font-display text-2xl font-extrabold text-paper-50">
+        <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50">
           {t('auth.signingIn')}
-        </h2>
+        </ScreenTitle>
       </main>
     )
   }
@@ -1644,25 +1680,28 @@ function App() {
   }
 
   if (view.name === 'error') {
+    const retry = view.retry
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
         <div className="w-16 h-16 rounded-full bg-amber-50 border-2 border-amber-400 text-amber-700 flex items-center justify-center mb-4">
           <Icon name="warning" className="w-8 h-8" />
         </div>
         <div role="alert">
-          <h2 className="font-display text-2xl font-extrabold text-paper-50">
+          <ScreenTitle className="font-display text-2xl font-extrabold text-paper-50">
             {view.offline ? t('errors.offlineTitle') : t('errors.somethingWrong')}
-          </h2>
+          </ScreenTitle>
           <p className="text-sm mt-3 mb-6 break-words" style={{ color: '#A9CFBE' }}>
             {view.offline ? t('errors.offlineBody') : view.message}
           </p>
         </div>
         <div className="flex flex-col gap-2 w-full">
+          {/* With a reading to send again, Try again sends the same photo
+              (or re-check), and says so; otherwise it opens the camera. */}
           <button
-            onClick={openScan}
+            onClick={retry ? () => retryRead(retry) : openScan}
             className="bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300 text-white font-semibold py-3 rounded-xl shadow-sm shadow-brand-900/10 transition-colors"
           >
-            {t('errors.tryAgain')}
+            {retry?.kind === 'photo' ? t('errors.tryAgainSamePhoto') : t('errors.tryAgain')}
           </button>
           <button
             onClick={goBack}
@@ -2016,6 +2055,9 @@ function App() {
           'repeating-linear-gradient(115deg, rgba(123,227,164,0.055) 0 1px, transparent 1px 8px)',
       }}
     >
+      {/* Home's page title is the app's name alone (audit A11Y-16): every
+          other screen names itself through its ScreenTitle. */}
+      <DocumentTitle />
       {/* Held to the content's column (max-w-md, as the section below), so
           on a tablet or desktop the welcome screen's language button sits at
           the column's right edge, not the far edge of the screen (audit
@@ -2263,7 +2305,7 @@ function App() {
           onOpenWeeklyReminders={
             !firstVisit || recurringRules.length > 0 ? () => setView({ name: 'recurring' }) : undefined
           }
-          weeklyRemindersNext={recurringHomeNext(recurringRules, now, t)}
+          weeklyRemindersNext={recurringHomeNext(recurringRules, now, t, appLanguage)}
           weeklyRemindersDetail={recurringHomeCount(recurringRules, t)}
           onOpenSettings={() => setView({ name: 'settings' })}
           syncAvailable={auth.configured}

@@ -13,6 +13,7 @@ import BackButton from './ui/BackButton'
 import ReuseCard from './ReuseCard'
 import RecentScansPicker from './RecentScansPicker'
 import type { ParkingSession } from '../types'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   /**
@@ -360,9 +361,9 @@ export default function SignScanner({ onCapture, onReuseSession, onNoSignScan, o
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onCancel}>{t('common.back')}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">
         {t('scanner.header')}
-      </h2>
+      </ScreenTitle>
       <p className="text-sm mb-1 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('scanner.instructions')}
       </p>

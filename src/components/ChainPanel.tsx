@@ -19,6 +19,7 @@ import { arrivalSigningRejection } from '../lib/signing'
 import { fetchRemotePhoto } from '../lib/session-photos'
 import { materializePhotoFromCloud } from '../lib/sync'
 import { formatInZone } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import type { LinkCheck, RecordVerification } from '../lib/verify'
 import Icon from './Icon'
 
@@ -62,6 +63,7 @@ const GLASS = { background: 'rgba(255,255,255,0.055)' }
  */
 export default function ChainPanel({ session, timeZone }: Props) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const bodyId = useId()
   const [open, setOpen] = useState(false)
   const fingerprint = chainFingerprint(session)
@@ -77,7 +79,7 @@ export default function ChainPanel({ session, timeZone }: Props) {
   const result = current && 'result' in current ? current.result : null
   const verifier = current && 'result' in current ? current.verifier : null
 
-  const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone) : '')
+  const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone, { language }) : '')
 
   const runCheck = async () => {
     if (checking) return

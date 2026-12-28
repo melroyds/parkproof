@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next'
 import type { RemindMeSummary } from '../lib/remind-me'
 import { formatReminderTimesLine } from '../lib/time-format'
+import { useAppLanguage } from '../lib/use-app-language'
 import { isAndroid } from '../lib/platform'
 import { getPushPermissionState } from '../lib/push'
 import Icon from './Icon'
@@ -39,9 +40,10 @@ export function RemindMeOutcome({
   className?: string
 }) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const times =
     summary && summary.times.length > 0
-      ? formatReminderTimesLine(summary.times, { now: new Date(), timeZone, t })
+      ? formatReminderTimesLine(summary.times, { now: new Date(), timeZone, t, language })
       : ''
   const strong = { strong: <span className="font-semibold" /> }
   return (

@@ -14,19 +14,39 @@ import {
   type Occurrence,
   type ReminderKind,
 } from './recurring'
-import { formatExpiryAbsolute, formatInZone } from './time-format'
+import { dateLocaleFor, formatInZone, isSameDayInZone } from './time-format'
 
-/** "7 am", "9:30 am", "12 pm". With `suffix: false`, just "7" or "9:30". */
-export function formatClock(hhmm: string, suffix = true): string {
+/**
+ * "7 am", "9:30 am", "12 pm". With `suffix: false`, just "7" or "9:30".
+ * On a screen in another language (`language`, the app's: design audit
+ * F25), Intl's own clock time for it, always with its minutes: "7:00 π.μ.",
+ * "오전 7:00", "7.00". Notifications and calendar files pass no language
+ * and keep the English form.
+ */
+export function formatClock(hhmm: string, suffix = true, language?: string | null): string {
   const h = Number(hhmm.slice(0, 2))
   const m = Number(hhmm.slice(3, 5))
+  const locale = dateLocaleFor(language)
+  if (locale !== 'en-AU') {
+    try {
+      return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, h, m))
+    } catch {
+      // An engine that can't: the English form below.
+    }
+  }
   const hour12 = h % 12 === 0 ? 12 : h % 12
   const base = m === 0 ? String(hour12) : `${hour12}:${hhmm.slice(3, 5)}`
   return suffix ? `${base} ${h < 12 ? 'am' : 'pm'}` : base
 }
 
-/** "7 to 9 am", "11 am to 1 pm", "10 pm to 6 am". */
-export function timeRangeText(start: string, end: string, t: TFunction): string {
+/**
+ * "7 to 9 am", "11 am to 1 pm", "10 pm to 6 am". In another language
+ * (`language`), both ends in full, as Intl writes them.
+ */
+export function timeRangeText(start: string, end: string, t: TFunction, language?: string | null): string {
+  if (dateLocaleFor(language) !== 'en-AU') {
+    return t('recurring.timeRange', { start: formatClock(start, true, language), end: formatClock(end, true, language) })
+  }
   const samePeriod = Number(start.slice(0, 2)) < 12 === Number(end.slice(0, 2)) < 12 && end > start
   return t('recurring.timeRange', { start: formatClock(start, !samePeriod), end: formatClock(end) })
 }
@@ -79,11 +99,16 @@ export function scheduleText(
   return t(`recurring.schedule.${rule.frequency}`, { days })
 }
 
-/** "Every week on Tuesday, 7 to 9 am". */
-export function ruleSummary(rule: RecurringRule, t: TFunction, language?: string): string {
+/**
+ * "Every week on Tuesday, 7 to 9 am". `language` joins its list of days;
+ * `clockLanguage` is the app's language on a screen, for its times (design
+ * audit F25). A calendar file passes only `language`, and its times stay
+ * as they were.
+ */
+export function ruleSummary(rule: RecurringRule, t: TFunction, language?: string, clockLanguage?: string | null): string {
   return t('recurring.summary', {
     schedule: scheduleText(rule, t, language),
-    range: timeRangeText(rule.start, rule.end, t),
+    range: timeRangeText(rule.start, rule.end, t, clockLanguage),
   })
 }
 
@@ -198,15 +223,22 @@ export function differsFromPhoneClock(instant: Date | number, timeZone: string):
   return a.year !== b.year || a.month !== b.month || a.day !== b.day || a.hour !== b.hour || a.minute !== b.minute
 }
 
-/** A rule's line in the list: "Next: Tue 10 Nov, 7:00 am", "On now, until 9 am", "Paused". */
-export function ruleStatusText(rule: RecurringRule, now: number, t: TFunction): string {
+/**
+ * A rule's line in the list: "Next: Tue 10 Nov, 7:00 am", "On now, until 9
+ * am", "Paused". `language` is the app's, for the date and time (design
+ * audit F25).
+ */
+export function ruleStatusText(rule: RecurringRule, now: number, t: TFunction, language?: string | null): string {
   if (rule.paused) return t('recurring.paused')
   const occ = nextOccurrence(rule, now)
   if (!occ) return t('recurring.noNext')
-  if (occ.start.getTime() <= now) return t('recurring.onNow', { time: formatClock(rule.end) })
+  if (occ.start.getTime() <= now) return t('recurring.onNow', { time: formatClock(rule.end, true, language) })
   // The zone name only when the phone's clock would read the time
   // differently, so a Melbourne driver isn't told "AEDT" on every line.
-  const time = formatInZone(occ.start, rule.timezone, { withZone: differsFromPhoneClock(occ.start, rule.timezone) })
+  const time = formatInZone(occ.start, rule.timezone, {
+    withZone: differsFromPhoneClock(occ.start, rule.timezone),
+    language,
+  })
   return t('recurring.next', { time })
 }
 
@@ -216,24 +248,33 @@ export const HOME_NEXT_WINDOW_MS = 24 * 60 * 60 * 1000
 /**
  * The line under the home screen's "Street sweeping and weekly reminders"
  * row (T5a's words, in T4's home layout): when an active rule starts within
- * 24 hours (or is on now), its name and time; otherwise null.
+ * 24 hours (or is on now), its name and time; otherwise null. The time is
+ * the list's (ruleStatusText): "Tue 29 Dec, 7:00 am", with only the time
+ * when it is today. It used to write another day as "7:00 am, Tue
+ * 29/12/2026" where the list says "Tue 29 Dec, 7:00 am" (design audit F25).
+ * `language` is the app's, for the date and time.
  */
-export function recurringHomeNext(rules: readonly RecurringRule[], now: number, t: TFunction): string | null {
+export function recurringHomeNext(
+  rules: readonly RecurringRule[],
+  now: number,
+  t: TFunction,
+  language?: string | null,
+): string | null {
   const soon = nextOccurrenceWithin(rules, now, HOME_NEXT_WINDOW_MS)
   if (!soon) return null
   const what = ruleWhat(soon.rule, t)
   const tz = soon.rule.timezone
-  if (soon.occurrence.start.getTime() <= now) {
-    return t('recurring.homeOnNow', { what, time: formatClock(soon.rule.end) })
+  const start = soon.occurrence.start
+  if (start.getTime() <= now) {
+    return t('recurring.homeOnNow', { what, time: formatClock(soon.rule.end, true, language) })
   }
+  // The rule's own zone, named when the phone's clock reads it differently
+  // (as in the list), so 7 am in Melbourne isn't read as 7 am on a phone in
+  // Perth; then always with its day, as the list writes it.
+  const differs = differsFromPhoneClock(start, tz)
   return t('recurring.homeNext', {
     what,
-    // The rule's own zone, named when the phone's clock reads it
-    // differently (as in the list), so 7 am in Melbourne isn't read
-    // as 7 am on a phone in Perth.
-    time: differsFromPhoneClock(soon.occurrence.start, tz)
-      ? formatInZone(soon.occurrence.start, tz, { withZone: true })
-      : formatExpiryAbsolute(soon.occurrence.start, { timeZone: tz, now: new Date(now) }).combined,
+    time: formatInZone(start, tz, { withZone: differs, withDate: differs || !isSameDayInZone(start, now, tz), language }),
   })
 }
 

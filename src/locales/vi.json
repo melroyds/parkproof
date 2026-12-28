@@ -543,12 +543,12 @@
     "signOutCopy": "Các bản ghi cục bộ vẫn nằm trên thiết bị này. Bạn có thể đăng nhập lại bất cứ lúc nào.",
     "signOutCta": "Đăng xuất",
     "deleteHeader": "Xoá tài khoản",
-    "deleteCopy": "Xoá tài khoản, mọi bản ghi lưu trên đám mây, và mọi ảnh trên S3. Không thể hoàn tác. Các bản ghi cục bộ trên thiết bị này cũng bị xoá trong lần đăng xuất ngay sau đó.",
+    "deleteCopy": "Xoá tài khoản, cùng mọi bản ghi và mọi ảnh lưu trên đám mây. Không thể hoàn tác. Các bản ghi cục bộ trên thiết bị này cũng bị xoá trong lần đăng xuất ngay sau đó.",
     "deleteStart": "Tôi muốn xoá tài khoản",
-    "deleteConfirmLabel": "Nhập DELETE để xác nhận",
+    "deleteConfirmLabel": "Nhập {{word}} để xác nhận",
     "deleteForever": "Xoá vĩnh viễn",
     "deleting": "Đang xoá…",
-    "deleteTypoError": "Vui lòng nhập DELETE bằng chữ in hoa để xác nhận.",
+    "deleteTypoError": "Vui lòng nhập {{word}} để xác nhận.",
     "youSignedOut": "Bạn đã đăng xuất.",
     "pushHeader": "Thông báo đẩy trên thiết bị này",
     "pushCopy": "Thông báo đẩy giúp lời nhắc đến được thiết bị này khi ParkProof đã đóng. Bật thông báo đẩy không tự đặt lời nhắc nào. Hãy nhấn 'Nhắc tôi' trên một bản ghi đỗ xe để đặt lời nhắc. Thông báo đẩy được thiết lập riêng cho từng trình duyệt trên mỗi thiết bị, độc lập với tài khoản của bạn.",
@@ -560,7 +560,8 @@
     "pushDenied": "Bạn đã chặn thông báo cho trang này. Để bật, hãy đổi quyền trong cài đặt trang của trình duyệt rồi quay lại trang này.",
     "pushRequesting": "Đang hỏi trình duyệt…",
     "pushErrorRetry": "Không bật được. Hãy thử lại",
-    "accountDeletedNotice": "Tài khoản của bạn đã bị xoá, nên thiết bị này đã được đăng xuất. Các bản ghi của bạn trên thiết bị này vẫn còn nguyên."
+    "accountDeletedNotice": "Tài khoản của bạn đã bị xoá, nên thiết bị này đã được đăng xuất. Các bản ghi của bạn trên thiết bị này vẫn còn nguyên.",
+    "deleteConfirmWord": "XOÁ"
   },
   "privacy": {
     "header": "Quyền riêng tư",
@@ -651,7 +652,9 @@
     "notANotice": "Ảnh đó có vẻ không phải là thông báo phạt đỗ xe. Hãy chụp chính tờ thông báo vi phạm.",
     "noticeHeavyLoad": "ParkProof đang quá tải nên chưa kịp đọc xong thông báo. Hãy đợi một phút rồi thử lại.",
     "noticeImageTooLarge": "Ảnh đó quá lớn. Hãy thử một ảnh khác của thông báo.",
-    "deleteAccountFailed": "Chưa xoá xong tài khoản của bạn. Các bản ghi của bạn trên thiết bị này vẫn còn nguyên. Hãy kiểm tra kết nối, rồi thử lại."
+    "deleteAccountFailed": "Chưa xoá xong tài khoản của bạn. Các bản ghi của bạn trên thiết bị này vẫn còn nguyên. Hãy kiểm tra kết nối, rồi thử lại.",
+    "signOutage": "ParkProof hiện không đọc được biển báo. Không phải do ảnh của bạn. Hãy thử lại sau vài phút.",
+    "tryAgainSamePhoto": "Thử lại với cùng ảnh đó"
   },
   "pdf": {
     "common": {
@@ -1596,7 +1599,10 @@
     "homeScreenIos": "Thêm ParkProof vào Màn hình chính: nhấn Chia sẻ, rồi chọn 'Thêm vào Màn hình chính'. Các bản ghi bạn lưu từ ứng dụng trên Màn hình chính sẽ ở lại trong ứng dụng. Các bản ghi đã lưu trong Safari vẫn ở trong Safari và không chuyển sang ứng dụng.",
     "homeScreenOther": "Thêm ParkProof vào Màn hình chính từ menu của trình duyệt ('Cài đặt ứng dụng' hoặc 'Thêm vào Màn hình chính').",
     "signIn": "Đăng nhập để sao lưu",
-    "dismiss": "Để sau"
+    "dismiss": "Để sau",
+    "bodySafari": "Các bản ghi và ảnh đã ký của bạn chỉ được lưu trong trình duyệt này. Safari có thể xóa chúng nếu bạn không mở ParkProof trong một thời gian.",
+    "bodyOther": "Các bản ghi và ảnh đã ký của bạn chỉ được lưu trong trình duyệt này, trên thiết bị này. Xóa dữ liệu của trình duyệt sẽ xóa cả chúng.",
+    "addToHomeScreen": "Thêm vào Màn hình chính"
   },
   "evidenceFile": {
     "download": "Tải tệp bằng chứng",

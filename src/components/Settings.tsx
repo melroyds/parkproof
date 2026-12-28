@@ -21,6 +21,7 @@ import BackButton from './ui/BackButton'
 import Button from './ui/Button'
 import Card from './ui/Card'
 import Input from './ui/Input'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -190,7 +191,7 @@ export default function Settings({ onBack, onOpenAccount, onSignIn, onOpenPrivac
     <div className="min-h-screen flex flex-col p-6 max-w-md mx-auto w-full">
       <BackButton onClick={onBack}>{t('common.back')}</BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('prefs.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('prefs.header')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('prefs.intro')}
       </p>

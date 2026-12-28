@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/use-auth'
+import { deleteWordMatches } from '../lib/delete-confirm'
 import { useFocusAfterChange } from '../lib/use-focus-after-change'
 import { deleteAccount, exportCloudData } from '../lib/sync'
 import { clearLocalRecords } from '../lib/local-wipe'
@@ -9,6 +10,7 @@ import Button from './ui/Button'
 import BackButton from './ui/BackButton'
 import Card from './ui/Card'
 import { HIT_AREA_44 } from './ui/hit-area'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -26,11 +28,15 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   // "I want to delete my account" gives way to the confirm step, and its
   // Cancel gives it back: focus goes to what takes the place of the button
-  // tapped, the field to type DELETE in, or the button that opened the step
+  // tapped, the field to type the word in, or the button that opened the step
   // (audit A11Y-05).
   const deleteStartRef = useRef<HTMLButtonElement>(null)
   const deleteFieldRef = useRef<HTMLInputElement>(null)
   useFocusAfterChange(deleteStage === 'idle', (wasIdle) => (wasIdle ? deleteFieldRef : deleteStartRef).current)
+  // The word to type, in the app's language; DELETE works in every language
+  // (design audit F42, lib/delete-confirm.ts).
+  const deleteWord = t('settings.deleteConfirmWord')
+  const deleteWordTyped = deleteWordMatches(deleteConfirmText, deleteWord, i18n.resolvedLanguage ?? i18n.language)
 
   if (!user) {
     // Signed out while this screen is open: Sign out in another tab, or the
@@ -94,8 +100,8 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
   }
 
   const handleDelete = async () => {
-    if (deleteConfirmText !== 'DELETE') {
-      setDeleteError(t('settings.deleteTypoError'))
+    if (!deleteWordTyped) {
+      setDeleteError(t('settings.deleteTypoError', { word: deleteWord }))
       return
     }
     setDeleteStage('busy')
@@ -144,7 +150,7 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         {t('common.back')}
       </BackButton>
 
-      <h2 className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('settings.header')}</h2>
+      <ScreenTitle className="font-display text-3xl font-extrabold text-paper-50 mb-1">{t('settings.header')}</ScreenTitle>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: '#A9CFBE' }}>
         {t('settings.intro')}
       </p>
@@ -237,13 +243,16 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
         {(deleteStage === 'confirm' || deleteStage === 'error' || deleteStage === 'busy') && (
           <div className="space-y-2">
             <label className="text-xs font-semibold text-ink-700 block">
-              {t('settings.deleteConfirmLabel')}
+              {t('settings.deleteConfirmLabel', { word: deleteWord })}
               <input
                 ref={deleteFieldRef}
                 type="text"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 disabled={deleteStage === 'busy'}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
                 className="mt-1 w-full border border-ink-400 rounded-lg px-3 py-2 text-sm font-mono focus:border-accent-500 focus:outline-none"
               />
             </label>
@@ -255,12 +264,12 @@ export default function AuthSettings({ onBack, onOpenPrivacy, onDeleted }: Props
               >
                 {t('common.cancel')}
               </button>
-              {/* Off until DELETE is typed. While it deletes, aria-disabled
+              {/* Off until the word is typed (deleteWordTyped). While it deletes, aria-disabled
                   instead: it keeps focus, so a failure is read out from
                   where the driver is (audit A11Y-05). */}
               <button
                 onClick={deleteStage === 'busy' ? undefined : handleDelete}
-                disabled={deleteStage !== 'busy' && deleteConfirmText !== 'DELETE'}
+                disabled={deleteStage !== 'busy' && !deleteWordTyped}
                 aria-disabled={deleteStage === 'busy'}
                 className="flex-1 bg-accent-600 hover:bg-accent-700 disabled:opacity-60 aria-disabled:opacity-60 text-white font-semibold py-3 min-h-[44px] rounded-lg text-sm"
               >

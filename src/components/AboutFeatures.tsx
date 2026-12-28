@@ -12,6 +12,7 @@ import {
   getDeviceId,
   hasActiveSubscription,
 } from '../lib/push'
+import ScreenTitle from './ui/ScreenTitle'
 
 interface Props {
   onBack: () => void
@@ -112,9 +113,9 @@ export default function AboutFeatures({ onBack, onTryIt }: Props) {
       <BackButton onClick={onBack}>{t('common.back')}</BackButton>
 
       <header className="mb-10">
-        <h1 className="font-display text-4xl font-extrabold text-paper-50 leading-tight mb-3">
+        <ScreenTitle className="font-display text-4xl font-extrabold text-paper-50 leading-tight mb-3">
           {t('about.title')}
-        </h1>
+        </ScreenTitle>
         <p className="text-base leading-relaxed max-w-prose" style={{ color: '#A9CFBE' }}>
           {t('about.lead')}
         </p>

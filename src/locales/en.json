@@ -699,12 +699,12 @@
     "signOutCopy": "Your local records stay on this device. You can sign back in any time.",
     "signOutCta": "Sign out",
     "deleteHeader": "Delete account",
-    "deleteCopy": "Removes your account, every cloud-stored record, and every photo from S3. Irreversible. Local records on this device are also cleared as part of the sign-out that follows.",
+    "deleteCopy": "Removes your account, and every cloud-stored record and photo. Irreversible. Local records on this device are also cleared as part of the sign-out that follows.",
     "deleteStart": "I want to delete my account",
-    "deleteConfirmLabel": "Type DELETE to confirm",
+    "deleteConfirmLabel": "Type {{word}} to confirm",
     "deleteForever": "Delete forever",
     "deleting": "Deleting…",
-    "deleteTypoError": "Please type DELETE in capitals to confirm.",
+    "deleteTypoError": "Please type {{word}} to confirm.",
     "youSignedOut": "You're signed out.",
     "pushHeader": "Push notifications on this device",
     "pushCopy": "Push lets reminders reach this device when ParkProof is closed. Turning it on sets no reminder by itself. Tap Remind me on a parking record to set one. It's set up per browser on each device, separate from your account.",
@@ -716,7 +716,8 @@
     "pushDenied": "You've blocked notifications for this site. To enable, change the permission in your browser's site settings, then revisit this page.",
     "pushRequesting": "Asking your browser…",
     "pushErrorRetry": "Couldn't enable. Try again",
-    "accountDeletedNotice": "Your account was deleted, so you're signed out on this device. Your records on this device are still here."
+    "accountDeletedNotice": "Your account was deleted, so you're signed out on this device. Your records on this device are still here.",
+    "deleteConfirmWord": "DELETE"
   },
   "privacy": {
     "header": "Privacy",
@@ -824,7 +825,9 @@
     "notANotice": "That photo doesn't look like a parking fine notice. Take a photo of the infringement notice itself.",
     "noticeHeavyLoad": "ParkProof is busy right now and couldn't finish reading the notice in time. Wait a minute and try again.",
     "noticeImageTooLarge": "That photo is too large. Try another photo of the notice.",
-    "deleteAccountFailed": "Couldn't finish deleting your account. Your records on this device are still here. Check your connection, then try again."
+    "deleteAccountFailed": "Couldn't finish deleting your account. Your records on this device are still here. Check your connection, then try again.",
+    "signOutage": "ParkProof can't read signs right now. It isn't your photo. Try again in a few minutes.",
+    "tryAgainSamePhoto": "Try again with the same photo"
   },
   "pdf": {
     "common": {
@@ -1596,7 +1599,10 @@
     "homeScreenIos": "Add ParkProof to your Home Screen: tap Share, then Add to Home Screen. Records you save from the Home Screen app stay with the app. Records already saved in Safari stay in Safari and don't move to the app.",
     "homeScreenOther": "Add ParkProof to your Home Screen from your browser's menu (Install app, or Add to Home screen).",
     "signIn": "Sign in to back up",
-    "dismiss": "Not now"
+    "dismiss": "Not now",
+    "bodySafari": "Your records and their signed photos are kept only in this browser. Safari can clear them if you don't open ParkProof for a while.",
+    "bodyOther": "Your records and their signed photos are kept only in this browser, on this device. Clearing the browser's data deletes them.",
+    "addToHomeScreen": "Add to Home Screen"
   },
   "evidenceFile": {
     "download": "Download evidence file",
