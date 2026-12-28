@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 //
 // The pages outside the app: the landing (/), /accuracy and the 9 /verify
-// pages, as deploy.sh layers them into the site. What every one of them must
-// do, from the design audit of 27 Dec 2026:
+// pages, as deploy.sh layers them into the site. Two things every one of
+// them must do, from the design audit of 27 Dec 2026:
 //
 //   - PERF-01: wait for nothing from another site. A stylesheet link holds
 //     up the whole page until it arrives, so on a network that blocks
@@ -10,10 +10,13 @@
 //     seconds. The fonts load as print media that their onload puts on
 //     screen, as the app's own index.html does (src/lib/app-shell.test.ts),
 //     with a noscript copy for a browser that runs no scripts.
+//   - A11Y-16: one main landmark, holding the page's content, with the header,
+//     its navigation and the footer outside it.
 //
 // /verify also starts its fonts in metric-matched local fallbacks, so the
 // swap barely moves the page (PERF-01's layout shift of 0.104).
 import { describe, expect, it } from 'vitest'
+import { inertDocument } from './test-support/static-page'
 
 type Fs = { readFileSync: (p: string, enc: 'utf8') => string }
 // node:fs through a dynamic import, so the browser tsconfig needs no Node types.
@@ -81,6 +84,35 @@ describe('the static pages wait for nothing from another site (PERF-01)', () => 
     expect(waitsFor(`<!-- ${before} -->`)).toEqual([])
     const forPrint = '<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet" media="print">'
     expect(waitsFor(forPrint)).toEqual([forPrint])
+  })
+})
+
+describe('the static pages have one main landmark (A11Y-16)', () => {
+  it.each(PAGES)('%s: one main, holding the title, with the header, navigation and footer outside it', (page) => {
+    const doc = inertDocument(read(page))
+    const mains = doc.querySelectorAll('main, [role="main"]')
+    expect(mains).toHaveLength(1)
+    const main = mains[0]
+    expect(main.querySelector('h1')).not.toBeNull()
+    expect(doc.querySelectorAll('h1')).toHaveLength(1)
+    const footer = doc.querySelector('footer')
+    expect(footer).not.toBeNull()
+    expect(main.contains(footer)).toBe(false)
+    // The site's header (the landing and /accuracy) or its top navigation (/verify).
+    const header = doc.querySelector('header.nav, nav.top')
+    expect(header).not.toBeNull()
+    expect(main.contains(header)).toBe(false)
+    // The /verify language list and chip are navigation too.
+    for (const extra of doc.querySelectorAll('nav.locale-switcher, #pp-verify-chip')) expect(main.contains(extra)).toBe(false)
+  })
+
+  it("the landing's sections stay siblings inside it, so the spacing between them still applies", () => {
+    const doc = inertDocument(read('index.html'))
+    const main = doc.querySelector('main')!
+    const sections = [...doc.querySelectorAll('section')].filter((s) => s.parentElement === main)
+    expect(sections.length).toBe(doc.querySelectorAll('body > main > section').length)
+    expect(sections.map((s) => s.id)).toEqual(['top', 'problem', 'how', 'reasoning', 'reminders', 'evidence', 'privacy', 'cta'])
+    expect(doc.querySelectorAll('body > section')).toHaveLength(0)
   })
 })
 

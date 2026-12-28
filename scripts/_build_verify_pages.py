@@ -55,6 +55,8 @@ language is one of the 9 and isn't the page's, it offers that language's
 page, with a close button labelled in the page's own language
 (chip_dismiss). src/lib/verify-pages.test.ts runs its script.
 
+The page's content sits in a <main> landmark, between the
+header, chip and language list above and the footer below (audit A11Y-16).
 The web fonts load as print media switched to screen once they arrive, with
 a noscript copy, so a font host that hangs never holds the page blank, and
 metric-matched local fallbacks keep the swap from moving the text (audit
@@ -1142,6 +1144,7 @@ TEMPLATE = '''<!doctype html>
 
   {locale_switcher}
 
+  <main>
   <div class="eyebrow">{eyebrow}</div>
   <h1>{h1_main} <span class="accent">{h1_accent}</span>{h1_period}</h1>
   <p class="lede">{lede}</p>
@@ -1279,6 +1282,7 @@ certutil -f -decode link0-sig.b64 link0-sig.bin</pre>
 
   <h2>{h2_questions}</h2>
   <p>{p_questions}</p>
+  </main>
 
   <footer>
     <span>{footer_left}</span>
