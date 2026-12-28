@@ -236,6 +236,34 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -375,6 +403,12 @@
   <h1>核对一份 ParkProof <span class="accent">记录的签名</span>。</h1>
   <p class="lede">每份 ParkProof 证据 PDF 都带有数字签名附录，每条记录也都可以保存为证据文件。本页面向任何人（例如市议会工作人员、保险公司、法院书记员或驾驶员本人）说明，如何离线核对一条记录自 ParkProof 签名以来没有改动。</p>
 
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">在浏览器中核对</h2>
+    <p>最快的方法是用 ParkProof 的核对工具。选择这条记录的证据文件（一个 .json 文件），它会用 ParkProof 的公钥核对每个签名，核对各环节按顺序相连，并把文件中的每张照片与其已签名的指纹比对。它在你的浏览器中运行：文件不会上传。</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=zh-CN">核验证据文件</a></p>
+    <p class="small">PDF 无法用这种方法核对。请按照下面的步骤操作，或者向驾驶员索取证据文件。下面的步骤是独立的方法：它们用 openssl 核对同样的内容，不需要 ParkProof 的应用。</p>
+  </section>
 
   <div class="callout">
     <strong>诚实表态。</strong> 有效的签名表明的是<em>完整性</em>：已签名的详情和照片指纹与 ParkProof 在签名时间签名的内容完全一致。它不表明记录是<em>真实的</em>（AI 可能读错了标志），不表明谁在驾驶、车停在哪里，也不表明车辆何时到达或离开，更不决定这条记录有多大分量。那由审阅的人判断。

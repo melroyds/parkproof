@@ -236,6 +236,34 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -375,6 +403,12 @@
   <h1>ParkProof <span class="accent">रिकॉर्ड के हस्ताक्षर</span> जाँचें।</h1>
   <p class="lede">हर ParkProof साक्ष्य PDF में एक क्रिप्टोग्राफ़िक हस्ताक्षर परिशिष्ट होता है, और हर रिकॉर्ड को साक्ष्य फ़ाइल के रूप में सहेजा जा सकता है। यह पृष्ठ किसी को भी, जैसे परिषद के अधिकारी, बीमाकर्ता, अदालत के क्लर्क या स्वयं चालक को, बताता है कि ऑफ़लाइन कैसे जाँचें कि ParkProof के हस्ताक्षर करने के बाद से कोई रिकॉर्ड बदला नहीं है।</p>
 
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">अपने ब्राउज़र में जाँचें</h2>
+    <p>सबसे तेज़ तरीका ParkProof का जाँच टूल है। रिकॉर्ड की साक्ष्य फ़ाइल (एक .json फ़ाइल) चुनें, और यह ParkProof की सार्वजनिक कुंजी से हर हस्ताक्षर जाँचता है, जाँचता है कि कड़ियाँ क्रम से जुड़ी हैं, और फ़ाइल की हर फ़ोटो का मिलान उसके हस्ताक्षरित फिंगरप्रिंट से करता है। यह आपके ब्राउज़र में चलता है: फ़ाइल अपलोड नहीं होती।</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=hi">साक्ष्य फ़ाइल जाँचें</a></p>
+    <p class="small">PDF इस तरीके से नहीं जाँची जा सकती। नीचे दिए चरणों का पालन करें, या चालक से साक्ष्य फ़ाइल माँगें। नीचे दिए चरण स्वतंत्र तरीका हैं: वे ParkProof के ऐप के बिना, openssl से वही चीज़ें जाँचते हैं।</p>
+  </section>
 
   <div class="callout">
     <strong>साफ़-साफ़ बात।</strong> मान्य हस्ताक्षर <em>अखंडता</em> दिखाता है: हस्ताक्षरित विवरण और फ़ोटो के फिंगरप्रिंट ठीक वही हैं जिन पर ParkProof ने हस्ताक्षर के समय हस्ताक्षर किए थे। यह नहीं दिखाता कि रिकॉर्ड <em>सच</em> है (हो सकता है AI ने साइन गलत पढ़ा हो), चालक कौन था, कार कहाँ थी, या वह कब पहुँची या कब गई, और यह तय नहीं करता कि रिकॉर्ड का कितना महत्व है। यह समीक्षा करने वाले व्यक्ति पर है।

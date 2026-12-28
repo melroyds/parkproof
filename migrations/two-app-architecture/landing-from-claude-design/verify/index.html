@@ -236,6 +236,34 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -375,6 +403,12 @@
   <h1>Check the signatures on a <span class="accent">ParkProof record</span>.</h1>
   <p class="lede">Every ParkProof evidence PDF carries a cryptographic signature appendix, and every record can be saved as an evidence file. This page shows anyone, such as a council officer, an insurer, a court clerk or the driver, how to check offline that a record hasn't changed since ParkProof signed it.</p>
 
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">Check it in your browser</h2>
+    <p>The quickest way is ParkProof's checker. Choose the record's evidence file (a .json file), and it checks each signature with ParkProof's public key, checks that the links are joined in order, and compares each photo in the file with its signed fingerprint. It runs in your browser: the file isn't uploaded.</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open">Check an evidence file</a></p>
+    <p class="small">A PDF can't be checked this way. Use the steps below, or ask the driver for the evidence file. The steps below are the independent route: they check the same things with openssl, without ParkProof's app.</p>
+  </section>
 
   <div class="callout">
     <strong>Honest framing.</strong> A valid signature shows <em>integrity</em>: the signed details and photo fingerprints are exactly what ParkProof signed, at the signed time. It doesn't show that the record is <em>true</em> (the AI could have read the sign wrongly), who was driving, where the car was, or when the car arrived or left, and it doesn't decide what weight the record carries. That's for whoever reviews it.

@@ -236,6 +236,34 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -375,6 +403,12 @@
   <h1>Cek tanda tangan pada <span class="accent">catatan ParkProof</span>.</h1>
   <p class="lede">Setiap PDF bukti ParkProof memuat lampiran tanda tangan kriptografis, dan setiap catatan bisa disimpan sebagai berkas bukti. Halaman ini menunjukkan kepada siapa pun, misalnya petugas dewan kota, perusahaan asuransi, panitera pengadilan, atau pengemudi sendiri, cara mengecek secara offline bahwa sebuah catatan tidak berubah sejak ParkProof menandatanganinya.</p>
 
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">Cek di browser</h2>
+    <p>Cara tercepat adalah alat cek ParkProof. Pilih berkas bukti catatan itu (sebuah berkas .json), lalu alat ini mengecek setiap tanda tangan dengan kunci publik ParkProof, mengecek bahwa mata rantai tersambung berurutan, dan mencocokkan setiap foto di berkas dengan sidik jari yang ditandatangani. Semuanya berjalan di browser kamu: berkasnya tidak diunggah.</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=id">Cek berkas bukti</a></p>
+    <p class="small">PDF tidak bisa dicek dengan cara ini. Ikuti langkah di bawah, atau minta berkas bukti kepada pengemudi. Langkah di bawah adalah cara yang independen: langkah itu mengecek hal yang sama dengan openssl, tanpa aplikasi ParkProof.</p>
+  </section>
 
   <div class="callout">
     <strong>Terus terang.</strong> Tanda tangan yang valid menunjukkan <em>integritas</em>: detail dan sidik jari foto yang ditandatangani persis sama dengan yang ditandatangani ParkProof, pada waktu penandatanganan. Tanda tangan tidak menunjukkan bahwa catatan itu <em>benar</em> (AI bisa salah membaca rambu), siapa yang mengemudi, di mana mobil berada, atau kapan mobil tiba atau pergi, dan tidak menentukan seberapa besar bobot catatan itu. Itu keputusan orang yang meninjaunya.

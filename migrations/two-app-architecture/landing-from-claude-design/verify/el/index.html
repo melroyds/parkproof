@@ -236,6 +236,34 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -375,6 +403,12 @@
   <h1>Έλεγξε τις υπογραφές μιας <span class="accent">εγγραφής ParkProof</span>.</h1>
   <p class="lede">Κάθε PDF αποδεικτικών του ParkProof έχει ένα παράρτημα κρυπτογραφικής υπογραφής, και κάθε εγγραφή μπορεί να αποθηκευτεί ως αρχείο αποδεικτικών. Αυτή η σελίδα δείχνει σε οποιονδήποτε, για παράδειγμα σε έναν υπάλληλο του δήμου, έναν ασφαλιστή, έναν γραμματέα δικαστηρίου ή στον ίδιο τον οδηγό, πώς να ελέγξει εκτός σύνδεσης ότι μια εγγραφή δεν έχει αλλάξει από τότε που την υπέγραψε το ParkProof.</p>
 
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">Έλεγξέ το στον browser σου</h2>
+    <p>Ο πιο γρήγορος τρόπος είναι το εργαλείο ελέγχου του ParkProof. Διάλεξε το αρχείο αποδεικτικών της εγγραφής (ένα αρχείο .json) και ελέγχει κάθε υπογραφή με το δημόσιο κλειδί του ParkProof, ελέγχει ότι οι κρίκοι συνδέονται με τη σειρά και συγκρίνει κάθε φωτογραφία του αρχείου με το υπογεγραμμένο αποτύπωμά της. Τρέχει στον browser σου: το αρχείο δεν ανεβαίνει πουθενά.</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=el">Έλεγχος αρχείου αποδεικτικών</a></p>
+    <p class="small">Ένα PDF δεν μπορεί να ελεγχθεί με αυτόν τον τρόπο. Ακολούθησε τα παρακάτω βήματα ή ζήτησε από τον οδηγό το αρχείο αποδεικτικών. Τα παρακάτω βήματα είναι ο ανεξάρτητος τρόπος: ελέγχουν τα ίδια πράγματα με το openssl, χωρίς την εφαρμογή του ParkProof.</p>
+  </section>
 
   <div class="callout">
     <strong>Για να είμαστε ειλικρινείς.</strong> Μια έγκυρη υπογραφή δείχνει την <em>ακεραιότητα</em>: τα υπογεγραμμένα στοιχεία και τα αποτυπώματα των φωτογραφιών είναι ακριβώς αυτά που υπέγραψε το ParkProof, την ώρα της υπογραφής. Δεν δείχνει ότι η εγγραφή είναι <em>αληθινή</em> (το AI μπορεί να διάβασε λάθος την πινακίδα), ποιος οδηγούσε, πού ήταν το αυτοκίνητο ή πότε έφτασε ή έφυγε, και δεν κρίνει πόσο βάρος έχει η εγγραφή. Αυτό το κρίνει όποιος την εξετάζει.

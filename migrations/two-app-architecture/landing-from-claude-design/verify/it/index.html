@@ -236,6 +236,34 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -375,6 +403,12 @@
   <h1>Controlla le firme di un <span class="accent">record ParkProof</span>.</h1>
   <p class="lede">Ogni PDF di prova ParkProof contiene un'appendice di firma crittografica, e ogni record si può salvare come file delle prove. Questa pagina mostra a chiunque, per esempio un funzionario del comune, un assicuratore, un cancelliere o il conducente stesso, come verificare offline che un record non è cambiato da quando ParkProof lo ha firmato.</p>
 
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">Verifica nel browser</h2>
+    <p>Il modo più rapido è lo strumento di verifica di ParkProof. Scegli il file delle prove del record (un file .json): verifica ogni firma con la chiave pubblica di ParkProof, controlla che gli anelli siano collegati in ordine e confronta ogni foto del file con la sua impronta digitale firmata. Funziona nel tuo browser: il file non viene caricato.</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=it">Verifica un file delle prove</a></p>
+    <p class="small">Un PDF non si può verificare in questo modo. Segui i passaggi qui sotto, oppure chiedi al conducente il file delle prove. I passaggi qui sotto sono la via indipendente: verificano le stesse cose con openssl, senza l'app di ParkProof.</p>
+  </section>
 
   <div class="callout">
     <strong>In tutta onestà.</strong> Una firma valida mostra l'<em>integrità</em>: i dettagli e le impronte digitali delle foto firmati sono esattamente quelli che ParkProof ha firmato, all'ora della firma. Non mostra che il record sia <em>vero</em> (l'AI potrebbe aver letto male il cartello), chi guidava, dove si trovava l'auto, né quando è arrivata o ripartita, e non stabilisce quale peso abbia il record. Questo spetta a chi lo esamina.

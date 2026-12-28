@@ -236,6 +236,34 @@
   }
   .callout strong { color: var(--ink-900); }
 
+  /* The in-browser check, first on the page (audit F31). A white card, its
+     text ink-700 (11.86:1); the link that opens the checker looks like a
+     button, white on brand-500 (5.22:1), at least 48px tall, and wraps a
+     long label inside itself instead of running off a narrow phone. */
+  .quick-check {
+    background: white;
+    border: 1px solid var(--paper-300);
+    border-radius: 12px;
+    padding: 18px 20px 6px;
+    margin: 0 0 28px;
+  }
+  .quick-check h2 { margin-top: 0; }
+  .quick-check p.quick-check-action { margin: 4px 0 16px; }
+  a.quick-check-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: var(--brand-500);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  a.quick-check-button:hover { background: var(--brand-700); }
 
   .grid-2 {
     display: grid;
@@ -375,6 +403,12 @@
   <h1>Kiểm tra chữ ký trên một <span class="accent">bản ghi ParkProof</span>.</h1>
   <p class="lede">Mỗi PDF bằng chứng ParkProof có một phụ lục chữ ký mã hóa, và mỗi bản ghi đều có thể lưu thành tệp bằng chứng. Trang này hướng dẫn bất kỳ ai, chẳng hạn nhân viên hội đồng, công ty bảo hiểm, thư ký tòa án hoặc chính tài xế, cách kiểm tra ngoại tuyến rằng một bản ghi không thay đổi kể từ khi ParkProof ký.</p>
 
+  <section class="quick-check" aria-labelledby="quick-check-title">
+    <h2 id="quick-check-title">Kiểm tra ngay trong trình duyệt</h2>
+    <p>Cách nhanh nhất là dùng công cụ kiểm tra của ParkProof. Chọn tệp bằng chứng của bản ghi (một tệp .json), công cụ sẽ kiểm tra từng chữ ký bằng khóa công khai của ParkProof, kiểm tra các mắt xích được nối đúng thứ tự, và so từng ảnh trong tệp với dấu vân tay số đã ký của ảnh. Công cụ chạy trong trình duyệt của bạn: tệp không được tải lên.</p>
+    <p class="quick-check-action"><a class="quick-check-button" href="/app/?check=open&amp;lng=vi">Kiểm tra tệp bằng chứng</a></p>
+    <p class="small">Không thể kiểm tra PDF theo cách này. Hãy làm theo các bước bên dưới, hoặc xin tài xế tệp bằng chứng. Các bước bên dưới là cách độc lập: chúng kiểm tra cùng những điều đó bằng openssl, không cần ứng dụng ParkProof.</p>
+  </section>
 
   <div class="callout">
     <strong>Nói thẳng.</strong> Chữ ký hợp lệ cho thấy <em>tính toàn vẹn</em>: các thông tin và dấu vân tay số của ảnh đã ký đúng là những gì ParkProof đã ký, vào thời điểm ký. Nó không cho thấy bản ghi là <em>đúng sự thật</em> (AI có thể đọc sai biển báo), ai đã lái xe, xe ở đâu, hay xe đến hoặc rời đi lúc nào, và không quyết định bản ghi có giá trị đến đâu. Việc đó do người xem xét quyết định.
