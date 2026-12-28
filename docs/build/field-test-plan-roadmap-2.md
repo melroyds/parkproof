@@ -559,18 +559,12 @@ A reminder counts as late when it lands more than 5 minutes after its time with 
 
 ## 7. Rollback [Claude]
 
-If something is badly broken:
+If something is badly broken, Claude follows CLAUDE.md's rollback playbook, not a plain redeploy of an older commit:
 
-```bash
-git switch main
-./scripts/deploy.sh
-```
+- Code from before the tombstones (`7720572`, XDEL-1), such as main at `192f5f3`, needs the playbook's tombstone clean-up just before the redeploy and again right after it. Without it, the older app pulls each tombstone as a broken record and deleted records come back on every device.
+- Going back before the roadmap-2 merge (`840120b`) also needs the deploy checklist's section 3 first: it deletes the four routes that merge added and the weekly reminder schedules.
 
-Before rolling back:
-- Delete the weekly rules on each phone, or Claude deletes the `parkproof-push-r-*` schedules (your go-ahead first). The old code doesn't know weekly push and would get their events until the schedules end.
-- Remove "Shared with you" copies on Android 2. The old code doesn't know they're read-only and could treat one as a record of yours.
-
-Records saved tonight keep their newer fields, and old code ignores fields it doesn't know. The Lambda stays on Node 22 after a rollback, which the old code also runs on. The new API routes stay but do nothing.
+Records saved during the tests keep their newer fields, and older code ignores fields it doesn't know. The Lambda stays on Node 22 after a rollback, which older code also runs on.
 
 ## 8. After your tests [Claude, read-only]
 

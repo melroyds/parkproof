@@ -117,7 +117,7 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 - **Server checks on every signed part**: the parent's signature, its sequence, the chain key, no phone time from the future, size caps; malformed parts are refused, never repaired
 - **AI feedback telemetry**: every "Yes, looks right" / "Retake photo" logs the reading's shape to CloudWatch, and the privacy policy lists exactly which fields (a test fails if they drift)
 - **Accuracy benchmark harness** *(roadmap 2)*: Wilson intervals, false "you can park" counted apart from false "you can't", a held-out test split. No numbers published until that split is labelled
-- **5,353 tests in 282 files**, all green on `fix/audit-tier2` (28 Dec 2026): time maths across daylight saving, the signing chain, the merge, quota recovery, push ownership, the deploy scripts against a fake AWS, the schema budget, locale parity, the copy lint
+- **5,353 tests in 282 files** on `fix/audit-tier2` (28 Dec 2026), 5,352 passing and 1 skipped: time maths across daylight saving, the signing chain, the merge, quota recovery, push ownership, the deploy scripts against a fake AWS, the schema budget, locale parity, the copy lint
 - **CloudFront + OAC** with a private S3 origin
 - **Cost-bounded**: account concurrency cap, a \$25 a month budget alarm, a Claude call-volume alarm, per-IP rate limits and API throttling
 - **Custom domain**: `www.parkproof.com.au` on Cloudflare DNS; the apex and both forms of `parkproof.au` redirect to it
@@ -137,7 +137,7 @@ Live at **[https://www.parkproof.com.au](https://www.parkproof.com.au)** · Sour
 | API routes | 23 (14 anonymous + 9 JWT) |
 | Lambda invocation modes | HTTP routes, self-invoked job worker, EventBridge Scheduler target (one-shot and weekly), warmer |
 | Languages | 9 |
-| Tests passing | 4,187 in 224 files on `main` (23 Dec 2026), and 5,353 in 282 files on `fix/audit-tier2` (28 Dec 2026) |
+| Tests passing | 4,187 in 224 files on `main` (23 Dec 2026), and 5,352 of 5,353 in 282 files on `fix/audit-tier2` (28 Dec 2026, 1 skipped) |
 | Monthly running cost | about \$5 to 7 AUD at launch volumes (May 2026 estimate) |
 | Real users | 0 (portfolio grade, not a startup attempt) |
 
