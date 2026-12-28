@@ -5,11 +5,12 @@
 //   only, 7 unsure, 8 go, 9 a condition with an unsure reason;
 // each with and without saved permits, a permit area that matches the sign,
 // one that doesn't and one that can't be compared, an accessible bay in a
-// permit zone (accessible wins the headline), paying with each condition, a
-// re-check's answer and an answer from a server older than T3; then the
-// driver's answer to the permit's question, a holder's time that is also
-// the reading's heads-up, and the zone's tick box where the app can't check
-// the area (the owner's rule after the fourth review).
+// permit zone (accessible wins the headline, and its holder waits for the
+// zone's tick), paying with each condition, a re-check's answer and an
+// answer from a server older than T3; then the driver's answer to the
+// permit's question, a holder's time that is also the reading's heads-up,
+// and the zone's tick box where the app can't check the area (the owner's
+// rule after the fourth review).
 import { describe, expect, it } from 'vitest'
 import type { ParkingRules, ParkingSession, PermitException, SavedPermit } from '../types'
 import { accessibleGateShows, permitZoneGateShows } from './permit-answer'
@@ -19,6 +20,7 @@ import {
   answerHeadlineFor,
   answerStateFor,
   permitConditionWithoutHolder,
+  savedAnswerFor,
   unsureCheckKey,
   unsureReasonOf,
   type AnswerState,
@@ -85,6 +87,8 @@ interface Row {
   name: string
   result: ParkingRules
   permits: SavedPermit[]
+  /** The zone's tick box, ticked (answerStateFor's fourth argument). Default false. */
+  zoneTicked?: boolean
   want: AnswerState
   headline: string
   area?: string
@@ -229,10 +233,21 @@ const ROWS: Row[] = [
   },
 
   // ── Accessible bay in a permit zone: accessible wins the headline ──
+  // Both gates stay (T4: one permit per park), so the accessible holder's line waits for the zone's tick: until
+  // then the zone's block in the card says the driver may park only with a valid permit for the zone, and Save
+  // waits on it (the review's R1-03, which changed this row on purpose: it used to have the holder before the tick).
   {
-    name: '2 with a zone: an accessible permit and a resident one, accessible is the headline and the holder',
+    name: '3 with a zone: an accessible permit and a resident one, accessible is the headline, and no holder until the zone is ticked',
     result: answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25' }),
     permits: [ACCESSIBLE, RESIDENT_25],
+    want: state({ kind: 'condition', conditions: ['accessible', 'permitZone'], time: 'none' }),
+    headline: 'result.answer.accessibleOnly',
+  },
+  {
+    name: '2 with a zone, the zone ticked: the accessible permit is the holder, with the time on its line',
+    result: answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25' }),
+    permits: [ACCESSIBLE, RESIDENT_25],
+    zoneTicked: true,
     want: state({
       kind: 'condition',
       conditions: ['accessible', 'permitZone'],
@@ -463,7 +478,7 @@ const ROWS: Row[] = [
 
 describe('answerStateFor: the state table', () => {
   it.each(ROWS.map((r) => [r.name, r] as const))('%s', (_name, row) => {
-    const got = answerStateFor(row.result, row.permits)
+    const got = answerStateFor(row.result, row.permits, null, row.zoneTicked ?? false)
     expect(got).toEqual(row.want)
     const headline = answerHeadlineFor(got, row.result)
     expect(headline.key).toBe(row.headline)
@@ -610,12 +625,65 @@ describe("the zone's tick box (the owner's rule)", () => {
     expect(answerStateFor(excepted, [ACCESSIBLE], 'yes')).toEqual(noHolder)
   })
 
-  it('changes nothing outside a permit zone headline', () => {
+  it('makes no zone holder outside a permit zone headline, and changes nothing with no permit headline', () => {
+    // At an accessible bay inside a zone the tick only lets an accessible holder's line show (next describe):
+    // with no saved accessible permit there is still no holder.
     const bayInZone = answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25' })
     expect(answerStateFor(bayInZone, [RESIDENT_NO_AREA], null, true)).toEqual(answerStateFor(bayInZone, [RESIDENT_NO_AREA]))
     for (const result of [answer(), answer({ requires_ticket: true }), answer({ can_park_now: false, until: null })]) {
       expect(answerStateFor(result, [], null, true)).toEqual(answerStateFor(result, []))
     }
+  })
+})
+
+// The review's R1-03: at an accessible bay inside a permit zone, the holder line ("With your permit: Accessible
+// parking permit, You can park here, Until ...") showed while the zone's block in the same card still said "You can
+// park here only if you hold a valid permit for Permit Area 25" and Save waited on the zone. The accessible holder
+// now counts only with the zone's tick (ParkingResult's zoneTicked: at an accessible bay the zone's box always shows).
+describe("an accessible bay inside a permit zone: the holder line waits for the zone's tick", () => {
+  const bayInZone = (over: Partial<ParkingRules> = {}) =>
+    answer({ requires_disabled_permit: true, is_permit_zone: true, permit_area: '25', ...over })
+  const holder = state({
+    kind: 'condition',
+    conditions: ['accessible', 'permitZone'],
+    holder: 'accessible',
+    holderPermit: ACCESSIBLE,
+    time: 'holderLine',
+  })
+  const redLine = state({ kind: 'condition', conditions: ['accessible', 'permitZone'], time: 'none' })
+
+  it('a saved accessible permit: the red line until the tick, then the holder with the time; Yes alone is not enough', () => {
+    for (const check of [null, 'yes'] as const) {
+      expect(answerStateFor(bayInZone(), [ACCESSIBLE], check, false)).toEqual(redLine)
+      expect(answerStateFor(bayInZone(), [ACCESSIBLE], check, true)).toEqual(holder)
+    }
+    expect(permitConditionWithoutHolder(answerStateFor(bayInZone(), [ACCESSIBLE], 'yes', false))).toBe(true)
+    expect(savedAnswerFor(answerStateFor(bayInZone(), [ACCESSIBLE], 'yes', false))).toBe('dont_park')
+    expect(savedAnswerFor(answerStateFor(bayInZone(), [ACCESSIBLE], 'yes', true))).toBe('can_park')
+  })
+
+  it('No still takes the holder away, tick or not; and the tick never makes a zone holder there', () => {
+    expect(answerStateFor(bayInZone(), [ACCESSIBLE], 'no', true)).toEqual(redLine)
+    // A matched resident permit doesn't make a holder either: one permit per park, the accessible one's.
+    expect(answerStateFor(bayInZone(), [RESIDENT_25], null, true)).toEqual(redLine)
+    expect(answerStateFor(bayInZone(), [], null, true)).toEqual(redLine)
+  })
+
+  it('a time-less bay keeps no time either way, and an unsure reading keeps its reason', () => {
+    const allTimes = bayInZone({ until: null, duration_minutes: null })
+    expect(answerStateFor(allTimes, [ACCESSIBLE], null, true)).toEqual({ ...holder, time: 'none' })
+    expect(answerStateFor(allTimes, [ACCESSIBLE], null, false)).toEqual(redLine)
+    expect(answerStateFor(bayInZone({ sign_status: 'partially_obscured' }), [ACCESSIBLE], null, false)).toEqual({
+      ...redLine,
+      unsure: 'obscured',
+    })
+  })
+
+  it('an accessible bay with no zone is unchanged: the saved permit is the holder with no tick', () => {
+    const bay = answer({ requires_disabled_permit: true })
+    expect(answerStateFor(bay, [ACCESSIBLE], null, false)).toEqual(
+      state({ kind: 'condition', conditions: ['accessible'], holder: 'accessible', holderPermit: ACCESSIBLE, time: 'holderLine' }),
+    )
   })
 })
 
