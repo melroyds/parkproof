@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 /** What the toast says, and whether it waits for the driver to close it. */
@@ -26,10 +26,28 @@ export const TOAST_SPACE_VAR = '--toast-space'
 export const TOAST_RING_ROOM_PX = 8
 
 /**
+ * What covers the toast while it is open: a sheet or dialog. Every one is
+ * aria-modal, and sits above the toast's z-40 (src/lib/app-shell.test.ts
+ * keeps both true of every fixed full-screen layer).
+ */
+export const COVERS_TOAST = '[aria-modal="true"]'
+
+/**
  * What takes an Escape before the toast does: an open sheet or dialog, and
  * anything open that closes on Escape and says so (the language list).
  */
-export const CLOSES_ON_ESCAPE = '[aria-modal="true"], [data-closes-on-escape]'
+export const CLOSES_ON_ESCAPE = `${COVERS_TOAST}, [data-closes-on-escape]`
+
+/** A sheet or dialog covers the toast now. */
+const coveredNow = (): boolean => document.querySelector(COVERS_TOAST) !== null
+const notCovered = (): boolean => false
+/** Calls back whenever a sheet or dialog may have opened or closed: a node came or went, or aria-modal changed. */
+function watchCovers(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-modal'] })
+  return () => observer.disconnect()
+}
+const watchNothing = (): (() => void) => () => {}
 
 /**
  * Bottom-of-screen notice. Used for save-time events the user would
@@ -55,13 +73,14 @@ export const CLOSES_ON_ESCAPE = '[aria-modal="true"], [data-closes-on-escape]'
  * open sheet's backdrop covers it, and it is back when the sheet closes. It
  * sat over the bottom of the I've left, share, handover and add photos
  * sheets, on their Confirm and Cancel, where focus was trapped (the delta
- * review of the audit fixes). A photo notice can run out its 7 seconds
- * unseen under a sheet: the record keeps its own line for the photo, with
- * a Retry (the fourth review). Escape closes it too, unless a sheet is open
- * or the language list is, which that Escape closes instead. Only what
- * closes on Escape counts (an aria-modal dialog, or anything marked
- * data-closes-on-escape): an expanded section such as the record's signed
- * parts used to turn Escape off altogether (the delta review).
+ * review of the audit fixes). A photo notice's 7 seconds don't run while a
+ * sheet covers it, and start again from 7 seconds when the sheet goes, so
+ * it never runs out unseen under one (the fourth review). Escape closes it too,
+ * unless a sheet is open or the language list is, which that Escape closes
+ * instead. Only what closes on Escape counts (an aria-modal dialog, or
+ * anything marked data-closes-on-escape): an expanded section such as the
+ * record's signed parts used to turn Escape off altogether (the delta
+ * review).
  *
  * Its alert region is on the page before its text and stays there, empty
  * while there is nothing to say (audit A11Y-04): a region that arrives with
@@ -137,11 +156,17 @@ export default function Toast({
   useEffect(() => {
     close.current = onClose
   })
+  // A photo notice's 7 seconds don't run while a sheet or dialog covers it
+  // (it sits under them, z-40), and start again from 7 seconds when the
+  // cover goes: raised under an open sheet, it ran out unseen (the fourth
+  // review). Only a notice that closes by itself watches for a cover.
+  const counts = notice !== null && !notice.sticky
+  const covered = useSyncExternalStore(counts ? watchCovers : watchNothing, counts ? coveredNow : notCovered, notCovered)
   useEffect(() => {
-    if (!notice || notice.sticky || hovered || focused) return
+    if (!notice || notice.sticky || hovered || focused || covered) return
     const id = setTimeout(() => close.current(), TOAST_MS)
     return () => clearTimeout(id)
-  }, [notice, hovered, focused])
+  }, [notice, hovered, focused, covered])
 
   // The room the toast covers, kept up to date as its text wraps (a longer
   // notice, a turned phone) and cleared as it goes.

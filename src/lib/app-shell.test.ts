@@ -165,6 +165,31 @@ describe('safe areas (installed iPhone app)', () => {
     expect(above, `sheets at or under the toast's z-${toastZ}`).toEqual([])
   })
 
+  // The fourth review of the audit fixes: a photo notice raised under an open sheet ran out its 7 seconds unseen.
+  // Toast.tsx stops its count while something it counts as a cover is open (COVERS_TOAST, aria-modal), so every
+  // layer that covers the toast must say it is modal, on the element that carries the layer's classes.
+  it('marks every full-screen layer over the toast aria-modal, so the photo notice waits under it', () => {
+    const toast = read('components/Toast.tsx')
+    expect(toast).toMatch(/export const COVERS_TOAST = '\[aria-modal="true"\]'/)
+    const layers: string[] = []
+    const unmarked: string[] = []
+    for (const [file, src] of componentSources()) {
+      const lines = src.split('\n')
+      for (const { line, classes } of classNameLiterals(src)) {
+        if (!classes.includes('fixed') || !classes.includes('inset-0')) continue
+        layers.push(`${file}:${line}`)
+        // The element's attributes: from its tag's opening line down to the line that closes the tag.
+        let start = line - 1
+        while (start > 0 && !/<[A-Za-z]/.test(lines[start])) start--
+        let end = line - 1
+        while (end < lines.length - 1 && !/^\s*>\s*$|\/?>\s*$/.test(lines[end])) end++
+        if (!/aria-modal="true"/.test(lines.slice(start, end + 1).join('\n'))) unmarked.push(`${file}:${line}`)
+      }
+    }
+    expect(layers.length, 'the scan found the sheets').toBeGreaterThanOrEqual(8)
+    expect(unmarked, 'full-screen layers without aria-modal="true"').toEqual([])
+  })
+
   it('keeps the vault background on body, so it still draws under the status bar', () => {
     const body = css.match(/\nbody\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(body).toMatch(/background-color:\s*var\(--color-brand-800\)/)

@@ -150,6 +150,84 @@ describe('The photo notice', () => {
   })
 })
 
+/** A sheet the test opens and closes: aria-modal, as every sheet and dialog in the app is. */
+const sheet = { set: (open: boolean): void => void open }
+function Sheet({ initial = false }: { initial?: boolean }) {
+  const [shown, setShown] = useState(initial)
+  useEffect(() => {
+    sheet.set = setShown
+  }, [])
+  return shown ? <div role="dialog" aria-modal="true" aria-label="A sheet" /> : null
+}
+/** Opens or closes the sheet, and lets the toast see it (a MutationObserver reports in a microtask). */
+const setSheet = (open: boolean) => act(async () => sheet.set(open))
+
+// The fourth review of the audit fixes: a photo notice raised while a sheet was open sat under the sheet (z-40 under
+// its z-50, on purpose) and ran out its 7 seconds there, unseen. Its countdown now waits while a sheet covers it, and
+// starts again from 7 seconds when the sheet goes.
+describe('The photo notice under a sheet', () => {
+  it('raised under an open sheet, it waits: no countdown until the sheet closes, then 7 seconds', async () => {
+    open(null, <Sheet initial />)
+    act(() => show({ ...PHOTO }))
+    act(() => vi.advanceTimersByTime(0))
+    wait(10 * 60_000)
+    expect(toast()).not.toBeNull()
+    await setSheet(false)
+    wait(TOAST_MS - 1)
+    expect(toast()).not.toBeNull()
+    wait(1)
+    expect(toast()).toBeNull()
+  })
+
+  it('a sheet that opens while it counts stops the count, and the full 7 seconds start again when it closes', async () => {
+    open(PHOTO, <Sheet />)
+    wait(TOAST_MS - 1000)
+    await setSheet(true)
+    wait(60_000)
+    expect(toast()).not.toBeNull()
+    await setSheet(false)
+    wait(TOAST_MS - 1)
+    expect(toast()).not.toBeNull()
+    wait(1)
+    expect(toast()).toBeNull()
+  })
+
+  it('a dialog already on the page that turns modal covers it too', async () => {
+    open(PHOTO, <div data-testid="panel" />)
+    const panel = screen.getByTestId('panel')
+    await act(async () => panel.setAttribute('aria-modal', 'true'))
+    wait(60_000)
+    expect(toast()).not.toBeNull()
+    await act(async () => panel.removeAttribute('aria-modal'))
+    wait(TOAST_MS)
+    expect(toast()).toBeNull()
+  })
+
+  it('is read out once, covered or not, and the storage notice still stays until it is closed', async () => {
+    const onAnnounced = vi.fn<(n: ToastNotice) => void>()
+    const photo: ToastNotice = { ...PHOTO }
+    render(
+      <>
+        <Toast notice={photo} onClose={() => {}} onAnnounced={onAnnounced} />
+        <Sheet />
+      </>,
+    )
+    act(() => vi.advanceTimersByTime(0))
+    const box = toast()
+    await setSheet(true)
+    await setSheet(false)
+    expect(onAnnounced).toHaveBeenCalledTimes(1)
+    expect(toast()).toBe(box)
+    cleanup()
+
+    open(STORAGE, <Sheet initial />)
+    wait(10 * 60_000)
+    await setSheet(false)
+    wait(10 * 60_000)
+    expect(toast()?.textContent).toContain(STORAGE.text)
+  })
+})
+
 describe('Its alert region', () => {
   it('is on the page before the text, and stays when the text comes and goes', () => {
     const records: MutationRecord[] = []
