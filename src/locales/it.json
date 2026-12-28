@@ -164,7 +164,8 @@
       "kicker": "PERMESSO DI PARCHEGGIO ACCESSIBILE RICHIESTO",
       "header": "Questo posto è riservato ai titolari di permesso",
       "copy": "Parcheggiare qui senza un permesso di parcheggio accessibile valido chiaramente esposto è un'infrazione. In Victoria la multa è di $400 o più, e il posto è riservato a chi ne ha bisogno. Se non ne hai uno, scansiona un altro posto.",
-      "ack": "Ho un permesso di parcheggio accessibile valido chiaramente esposto nel mio veicolo"
+      "ack": "Ho un permesso di parcheggio accessibile valido chiaramente esposto nel mio veicolo",
+      "copyNoAmount": "Parcheggiare qui senza un permesso di parcheggio accessibile valido chiaramente esposto è un'infrazione. Puoi ricevere una multa, e il posto è riservato a chi ne ha bisogno. Se non ne hai uno, scansiona un altro posto."
     },
     "permitZone": {
       "kicker": "ZONA A PERMESSO",
@@ -198,7 +199,8 @@
       "timeLabel": "Il tempo del tuo permesso su questo cartello finisce alle",
       "timeHint": "Leggilo sul cartello. ParkProof non calcola gli orari dei permessi.",
       "timeSet": "I tuoi promemoria faranno il conto alla rovescia fino alle {{time}}, l'orario che hai inserito, con uno in più quando finisce il limite standard.",
-      "timeNotLater": "Quell'orario non è più tardo del limite standard, quindi i promemoria restano sul limite standard."
+      "timeNotLater": "Quell'orario non è più tardo del limite standard, quindi i promemoria restano sul limite standard.",
+      "accessibleHolderQuestion": "La persona titolare del permesso (io, o qualcuno in auto con me) scende qui, e il permesso è esposto."
     },
     "answer": {
       "accessibleOnly": "Solo titolari di permesso di parcheggio accessibile",

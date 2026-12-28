@@ -283,7 +283,8 @@
       "kicker": "IZIN PARKIR AKSESIBEL DIPERLUKAN",
       "header": "Tempat ini dikhususkan untuk pemegang izin",
       "copy": "Parkir di sini tanpa izin parkir aksesibel sah yang ditampilkan dengan jelas adalah pelanggaran. Di Victoria dendanya $400 atau lebih, dan tempat ini dikhususkan untuk orang yang membutuhkannya. Jika kamu tidak punya, pindai tempat lain.",
-      "ack": "Saya punya izin parkir aksesibel sah yang ditampilkan jelas di kendaraan saya"
+      "ack": "Saya punya izin parkir aksesibel sah yang ditampilkan jelas di kendaraan saya",
+      "copyNoAmount": "Parkir di sini tanpa izin parkir aksesibel sah yang ditampilkan dengan jelas adalah pelanggaran. Kamu bisa didenda, dan tempat ini dikhususkan untuk orang yang membutuhkannya. Jika kamu tidak punya, pindai tempat lain."
     },
     "permitZone": {
       "kicker": "ZONA IZIN",
@@ -317,7 +318,8 @@
       "timeLabel": "Waktu izinmu di rambu ini berakhir pukul",
       "timeHint": "Baca dari rambunya. ParkProof tidak menghitung waktu izin.",
       "timeSet": "Pengingatmu akan menghitung mundur ke {{time}}, waktu yang kamu isi, ditambah satu pengingat saat batas standar berakhir.",
-      "timeNotLater": "Waktu itu tidak melewati batas standar, jadi pengingatmu tetap mengikuti batas standar."
+      "timeNotLater": "Waktu itu tidak melewati batas standar, jadi pengingatmu tetap mengikuti batas standar.",
+      "accessibleHolderQuestion": "Pemegang izin (saya sendiri, atau orang yang semobil dengan saya) turun di sini, dan izinnya dipajang di mobil."
     },
     "answer": {
       "accessibleOnly": "Hanya pemegang izin parkir aksesibel",

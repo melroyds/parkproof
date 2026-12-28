@@ -30,7 +30,7 @@ const ACCESSIBLE: SavedPermit = { id: 'p-acc', type: 'accessible', state: 'VIC',
 const RESIDENT: SavedPermit = { id: 'p-res', type: 'resident', state: 'VIC', area: 'Area 25', expires_on: null }
 
 const SAVE = 'Save & remind me'
-const SAFEGUARD = 'The permit holder is in the car with me and getting out here, and their permit is displayed.'
+const SAFEGUARD = 'The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed.'
 const SAFEGUARD_NO = "Then the permit can't be used for this park. Don't park in the accessible bay."
 const FOR_THIS_CAR = 'Is this permit for this car, and displayed or registered to it?'
 
@@ -133,6 +133,36 @@ describe('the accessible-permit gate', () => {
         note: null,
       },
     })
+  })
+
+  // The design audit's F28: the question was written for a carer ("The permit holder is in the car with me..."), so a
+  // holder who drives couldn't answer it cleanly. It is asked from the holder's side now, with the same conditions.
+  it("asks from the holder's side, for a holder who drives and a driver carrying the holder alike", () => {
+    renderResult(answer({ requires_disabled_permit: true }), [ACCESSIBLE])
+    const question = screen.getByRole('group', { name: SAFEGUARD })
+    expect(question.querySelector('legend')!.textContent).toBe(i18n.t('result.permit.accessibleHolderQuestion'))
+    expect(screen.queryByText(i18n.t('result.permit.accessibleQuestion'))).toBeNull()
+  })
+
+  // F28 too: "In Victoria the fine is $400 or more" showed in every state. Victoria's amount shows only where the
+  // car is parked in Victoria for sure; anywhere else, or where the state isn't known, the risk without an amount.
+  it("names Victoria's fine only in Victoria", () => {
+    const VICTORIAN = i18n.t('result.permitRequired.copy')
+    const NO_AMOUNT = i18n.t('result.permitRequired.copyNoAmount')
+    expect(VICTORIAN).toContain('$400')
+    expect(NO_AMOUNT).not.toMatch(/[0-9$]|Victoria/)
+    for (const [state, line] of [
+      ['VIC', VICTORIAN],
+      ['NSW', NO_AMOUNT],
+      ['QLD', NO_AMOUNT],
+      [null, NO_AMOUNT],
+    ] as const) {
+      renderResult(answer({ requires_disabled_permit: true }), [], state)
+      const card = screen.getByRole('region', { name: i18n.t('result.answer.accessibleOnly') })
+      expect(within(card).getByText(line), String(state)).toBeTruthy()
+      expect(within(card).queryByText(line === VICTORIAN ? NO_AMOUNT : VICTORIAN), String(state)).toBeNull()
+      cleanup()
+    }
   })
 
   it('keeps its tick box when no accessible permit is saved, and records no permit', () => {

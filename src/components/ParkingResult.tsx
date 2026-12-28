@@ -536,12 +536,19 @@ export default function ParkingResult({
     </label>
   )
 
-  /** The permit question, its "No" text and, once the answer is yes, the later permit time. */
+  /**
+   * The permit question, its "No" text and, once the answer is yes, the
+   * later permit time. The accessible permit's question is asked from the
+   * holder's side (audit F28), so a holder who drives answers it as cleanly
+   * as a driver carrying the holder, and it keeps every condition the old
+   * carer's question checked: the holder travels in the car, gets out here,
+   * and the permit is displayed.
+   */
   const permitQuestion = (answer: PermitAnswer, noText: string) => (
     <PermitQuestion
       question={
         answer.permit.type === 'accessible'
-          ? t('result.permit.accessibleQuestion')
+          ? t('result.permit.accessibleHolderQuestion')
           : t('result.permit.forThisCarQuestion')
       }
       check={permitCheck}
@@ -719,11 +726,17 @@ export default function ParkingResult({
    * With a saved accessible permit, the safeguard question (T4 item 5): the
    * holder must be in the car and getting out here. Without one, the tick
    * box. Red, as before: the cost of getting it wrong is higher than for the
-   * other gates ($400 or more, and the social cost of taking a needed bay).
+   * other gates (a fine, and the social cost of taking a needed bay). Its
+   * copy names Victoria's fine ($400 or more) only when the car is parked in
+   * Victoria for sure (parkingState, which never guesses); anywhere else, or
+   * where the state isn't known, it says a fine can follow, with no amount
+   * (audit F28: it said "In Victoria the fine is $400 or more" in every state).
    */
   const accessibleBlock = (
     <div key="accessible" className="bg-red-50 px-5 py-5">
-      <p className="text-sm text-ink-700 leading-relaxed">{t('result.permitRequired.copy')}</p>
+      <p className="text-sm text-ink-700 leading-relaxed">
+        {parkingState === 'VIC' ? t('result.permitRequired.copy') : t('result.permitRequired.copyNoAmount')}
+      </p>
       {permitAnswer?.gate === 'accessible' ? (
         permitQuestion(permitAnswer, t('result.permit.accessibleNo'))
       ) : (

@@ -658,7 +658,7 @@ test('[F16][E8] an accessible bay with a saved accessible permit: the holder que
   ])
   if (!read.until) await expect(card.getByText(containing('result.until'))).toHaveCount(0)
   // The holder question in the answer card, unanswered.
-  const question = card.getByRole('group', { name: exactly('result.permit.accessibleQuestion') })
+  const question = card.getByRole('group', { name: exactly('result.permit.accessibleHolderQuestion') })
   await expect(question).toBeVisible()
   await expect(question.getByRole('radio', { name: exactly('common.yes') })).not.toBeChecked()
   await expect(question.getByRole('radio', { name: exactly('common.no') })).not.toBeChecked()

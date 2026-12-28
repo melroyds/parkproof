@@ -298,7 +298,8 @@
       "kicker": "ACCESSIBLE PARKING PERMIT REQUIRED",
       "header": "This bay is reserved for permit holders",
       "copy": "Parking here without a valid accessible parking permit clearly displayed is an offence. In Victoria the fine is $400 or more, and the bay is reserved for people who need it. If you don't have one, scan a different spot.",
-      "ack": "I have a valid accessible parking permit clearly displayed in my vehicle"
+      "ack": "I have a valid accessible parking permit clearly displayed in my vehicle",
+      "copyNoAmount": "Parking here without a valid accessible parking permit clearly displayed is an offence. You can be fined, and the bay is reserved for people who need it. If you don't have one, scan a different spot."
     },
     "permitZone": {
       "kicker": "PERMIT ZONE",
@@ -328,7 +329,8 @@
       "timeLabel": "Your permit time on this sign ends at",
       "timeHint": "Read it from the sign. ParkProof doesn't work out permit times.",
       "timeSet": "Your reminders will count down to {{time}}, the time you entered, with one more when the standard limit ends.",
-      "timeNotLater": "That time isn't later than the standard limit, so your reminders stay with the standard limit."
+      "timeNotLater": "That time isn't later than the standard limit, so your reminders stay with the standard limit.",
+      "accessibleHolderQuestion": "The permit holder (me, or someone in the car with me) is getting out here, and the permit is displayed."
     },
     "answer": {
       "accessibleOnly": "Accessible permit holders only",
